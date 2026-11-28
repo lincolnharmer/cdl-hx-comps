@@ -173,10 +173,13 @@ UNITS = {"K": "K", "SEC": "s", "UNITLESS": "1", "DEG_C": "°C", "PA": "Pa", "PER
          # MBL 14.0.0: the gains and the change rate of the G36 controllers (AHU kTSup, the terminal units'
          # kVal and chaRat, the fan coil unit's kCoo), which modelica-json writes as S231:1/K and S231:s/K when qudt
          # has no unit for them.
-         "1/K": "1/K", "s/K": "s/K"}
+         "1/K": "1/K", "s/K": "s/K",
+         # A specific heat capacity and a length, as qudt J-PER-KiloGM-K and M.
+         "J-PER-KiloGM-K": "J/kg°K", "M": "m"}
 # Modelica unit strings, as the json output carries them, to the same symbols UNITS gives the qudt keys.
 MODELICA_UNITS = {"K": "K", "s": "s", "1": "1", "Pa": "Pa", "m3/s": "m³/s", "degC": "°C", "W": "W", "h": "h",
-                  "min": "min", "Hz": "Hz", "rad": "rad", "J/kg": "J/kg", "1/s": "1/s", "1/K": "1/K", "s/K": "s/K"}
+                  "min": "min", "Hz": "Hz", "rad": "rad", "J/kg": "J/kg", "1/s": "1/s", "1/K": "1/K", "s/K": "s/K",
+                  "J/(kg.K)": "J/kg°K", "m": "m"}
 # camelCase, from sys::UnitQuantity ("temperature differential" is a compile error)
 QUANTITY = {"ThermodynamicTemperature": "temperature", "TemperatureDifference": "temperatureDifferential",
             "Time": "time", "VolumeFlowRate": "volumetricFlow"}
@@ -186,7 +189,7 @@ QUANTITY = {"ThermodynamicTemperature": "temperature", "TemperatureDifference": 
 # None means the `unitless` marker. A cdlUnit missing here, or a K with no quantity, refuses generation by name.
 # A slot with no cdlUnit gets no unit and no unitless: absence means polymorphic, typed per instance.
 XETO_UNIT = {"s": "sec", "1": None, "1/s": "/s", "Pa": "Pa", "Hz": "Hz", "rad": "rad", "J/kg": "J/kg",
-             "m³/s": "m³/s"}
+             "m³/s": "m³/s", "W": "W", "J/kg°K": "J/kg°K", "m": "m"}
 XETO_KELVIN = {"temperature": "K", "temperatureDifferential": "ΔK"}
 # The units whose values a resolver shows in the unit of the point bound to them (a block shows values in the
 # bound point's unit, anything else is SI). A slot in one of them carries cdlUnit and
@@ -781,8 +784,31 @@ def _kind(ci, ep, classes):
     raise CxfError("%s: %s is not a connector" % (ci.path, ep))
 
 
-def load_classes(root, override=None):
-    """Every class the generator knows, from the pinned CXF. `override` maps a class path to a CXF document (tests)."""
+QUANTITY_SECTIONS = ("decisions", "pointUnits", "literalUnits", "unitOverrides")
+
+
+def add_quantities(base, extra):
+    """quantities.json's decisions with a caller's added: `extra` holds any of QUANTITY_SECTIONS, each keyed and
+    shaped as quantities.json keys and shapes it, for classes a caller generates beyond the pinned source. A decision
+    only adds: one for a key quantities.json already decides, or a section it does not have, refuses by name."""
+    if not extra:
+        return base
+    out = {k: dict(v) if isinstance(v, dict) else v for k, v in base.items()}
+    for section, recs in extra.items():
+        if section not in QUANTITY_SECTIONS:
+            raise CxfError("added quantity decisions name section %s; the sections are %s"
+                           % (section, ", ".join(QUANTITY_SECTIONS)))
+        mine = out.setdefault(section, {})
+        for key, rec in recs.items():
+            if key in mine:
+                raise CxfError("added quantity decision %s.%s: quantities.json already decides it" % (section, key))
+            mine[key] = rec
+    return out
+
+
+def load_classes(root, override=None, quantities=None):
+    """Every class the generator knows, from the pinned CXF. `override` maps a class path to a CXF document (tests).
+    `quantities` adds a caller's decisions to quantities.json's, in its shape (add_quantities)."""
     override = override or {}
     docs = [cxf.Cxf.load(root / "kw.cdl/cdl-elementary.jsonld")]
     for f in g36_sources(root, "cxf"):
@@ -807,7 +833,7 @@ def load_classes(root, override=None):
                 if v is not None and not isinstance(v, str):
                     CDL_CONSTANTS[local(nid)] = literal(v)[0]
     CLAUSE7 = clause7()
-    quantities = json.loads((HERE / "quantities.json").read_text(encoding="utf-8"))
+    quantities = add_quantities(json.loads((HERE / "quantities.json").read_text(encoding="utf-8")), quantities)
     QUANTITY_DECISIONS, POINT_UNITS = quantities["decisions"], quantities.get("pointUnits", {})
     LITERAL_UNITS.clear()
     LITERAL_UNITS.update(quantities.get("literalUnits", {}))
