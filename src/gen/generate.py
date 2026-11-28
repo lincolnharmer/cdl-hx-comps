@@ -452,6 +452,54 @@ def base_name(part):
     return part.split("[", 1)[0]
 
 
+# A link into one element of a contained instance's vector input (connect(x.y, inst.u[1])) is written in the
+# instance's body as a slot named after that element, the way an expander names the elements of an array connector:
+# u_1 for u[1], u_1_2 for u[1,2]. It carries the same link meta as a link into a whole connector. A Xeto name holds no
+# brackets, so the CDL index cannot stay in the slot name; a source element keeps it in the link text (link:"x.y[2]").
+ELEMENT_INDEX = re.compile(r"\[\s*(\d+)\s*(?:,\s*(\d+)\s*)?\]")
+ELEMENT_SLOT = re.compile(r"([A-Za-z]\w*?)_(\d+)(?:_(\d+))?")
+
+
+def sink_slot(sub, subnames, conn, owner):
+    """The body slot of a link into `conn` of an instance of `sub`: the connector's slot, or for an element of an
+    array connector (u[1]) the element slot (u_1). An index that is not integer literals, a connector that is not an
+    array, an index count that differs from its dimensions, or an element slot that is already a slot of `sub`,
+    refuses by name."""
+    name = base_name(conn)
+    if name == conn:
+        return subnames[conn]
+    c = sub.conn(name)
+    m = ELEMENT_INDEX.fullmatch(conn[len(name):])
+    if m is None:
+        raise CxfError("%s: element %s is not indexed by integer literals" % (owner, conn))
+    idx = [x for x in m.groups() if x]
+    if c is None or c.size is None:
+        raise CxfError("%s: %s links an element of %s.%s, which is not an array connector" % (owner, conn, sub.path, name))
+    if len(idx) != c.dims:
+        raise CxfError("%s: %s gives %d indices, but %s.%s has %d dimensions" % (owner, conn, len(idx), sub.path, name,
+                                                                              c.dims))
+    slot = "_".join([subnames[name]] + idx)
+    if slot in subnames.values():
+        raise CxfError("%s: the element %s would be the slot %s, which %s already has" % (owner, conn, slot, sub.path))
+    return slot
+
+
+def element_of(slot, sub):
+    """The connector element a body slot names, read back: `tZon_2` -> `tZon[2]` when tZon is an array connector of
+    `sub` and tZon_2 is none of its slots; else None."""
+    if sub is None:
+        return None
+    names = slot_names([p.name for p in sub.params] + [c.name for c in sub.conns] + [x.name for x in sub.insts],
+                       sub.path)
+    m = ELEMENT_SLOT.fullmatch(slot)
+    if m is None or slot in names.values():
+        return None
+    conn = next((c for c in sub.conns if names[c.name] == m.group(1) and c.size is not None), None)
+    if conn is None:
+        return None
+    return "%s[%s]" % (m.group(1), ",".join(x for x in m.groups()[1:] if x))
+
+
 def read_class(doc, cid, known, enums, decls=None, design=False):
     """One CXF class node into ClassInfo. `known` holds every class path the generator knows. `decls` is the class's
     declarations from modelica-json's json output (mjson.read), None for a class with no pinned json output (the
@@ -1707,7 +1755,8 @@ def emit_class(ci, classes, stamp, facts=None):
             meta.append("cdlConnUnits:{" + ", ".join("%s:%s" % (subnames[k], xs(i.units[k])) for k in sorted(i.units)) + "}")
         if i.cond:
             meta.append("cdlCondition:" + xs(i.cond))
-        links = [(subnames[b.split(".")[1]], sinks[b], alts.get(b)) for b in sorted(sinks) if b.split(".")[0] == i.name]
+        links = [(sink_slot(sub, subnames, b.split(".")[1], ci.path), sinks[b], alts.get(b)) for b in sorted(sinks)
+                 if b.split(".")[0] == i.name]
         if i.desc:
             out.append("  // " + i.desc)
         if links:
@@ -2152,7 +2201,9 @@ def _meta(s):
     return out, i + 1
 
 
-def parse_generated(text, cls):
+def parse_generated(text, cls, classes=None):
+    """The generated spec of `cls` (emit_class's form) read back for compare. With `classes`, an element slot in a
+    child's body (u_1) reads back as the element it links (u[1])."""
     start = text.find('cdlClass:"%s"' % cls)
     if start < 0:
         raise CxfError("no generated spec for " + cls)
@@ -2200,12 +2251,21 @@ def parse_generated(text, cls):
                 while not lines[i].strip() == "}":
                     lm = re.match(r'^\s+(\w+): (<.*>)\s*$', lines[i])
                     sub, _ = _meta(lm.group(2))
+                    tgt = slot + "." + (element_of(lm.group(1), instance_class(classes, cls, meta)) or lm.group(1))
                     for src in [sub["link"]] + (sub["cdlAltLink"].split(",") if "cdlAltLink" in sub else []):
-                        res["connects"].add(frozenset((lower_path(src), slot + "." + lm.group(1))))
-                        res["links"].add((lower_path(src), slot + "." + lm.group(1)))
+                        res["connects"].add(frozenset((lower_path(src), tgt)))
+                        res["links"].add((lower_path(src), tgt))
                     i += 1
                 i += 1
     return res
+
+
+def instance_class(classes, cls, meta):
+    """The class of the instance whose meta is `meta` in `cls`, by its cdlName; None without `classes`."""
+    if not classes or cls not in classes:
+        return None
+    inst = classes[cls].inst(meta.get("cdlName", ""))
+    return classes.get(inst.cls) if inst is not None else None
 
 
 def _norm(e):

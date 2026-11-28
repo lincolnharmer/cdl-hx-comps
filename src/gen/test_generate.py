@@ -938,7 +938,7 @@ def test_every_loadable_g36_composite_round_trips_with_its_dialog_annotations():
     assert len(paths) >= 80, len(paths)
     bad, gated, source_gates = {}, 0, 0
     for cls in paths:
-        got = generate.parse_generated("\n".join(generate.emit_class(classes[cls], classes, stamp)), cls)
+        got = generate.parse_generated("\n".join(generate.emit_class(classes[cls], classes, stamp)), cls, classes)
         want = mo_reader.read((MBL_DIR / (cls.replace(".", "/") + ".mo")).read_text(encoding="utf-8"), cls, MBL_DIR)
         problems = generate.compare(want, got)
         gated += sum(1 for v in got["params"].values() if "enable" in v["dialog"])
@@ -2122,3 +2122,100 @@ def test_a_parameter_whose_unit_rule_joins_two_units_refuses_its_class(monkeypat
     monkeypatch.setattr(generate, "hx_rows", lambda c: ({}, {}))
     refused = generate.infer_bound_units(classes)
     assert list(refused) == ["Top"] and "joins two different units" in str(refused["Top"])
+
+
+# ---- links into one element of an instance's vector input ----
+
+EX = OBC + "ASHRAE.G36.Example."
+
+
+def _element_classes():
+    """Two hand-built composites under a package the generator does not hold: Example.Vec has a vector input u[2] and an output y; Example.Top drives sub.u[1]
+    from a and sub.u[2] from b, and reads sub.y."""
+    vec = generate.ClassInfo(EX + "Vec", "composite", "")
+    vec.conns = [generate.Conn("u", "in", "Real", None, None, None, "", raw_size="(2)", size="2", dims=1),
+                 generate.Conn("y", "out", "Real", None, None, None, "")]
+    top = generate.ClassInfo(EX + "Top", "composite", "")
+    top.conns = [generate.Conn("a", "in", "Real", None, None, None, ""),
+                 generate.Conn("b", "in", "Real", None, None, None, ""),
+                 generate.Conn("y", "out", "Real", None, None, None, "")]
+    top.insts = [generate.Inst("sub", EX + "Vec", {}, None, "")]
+    top.edges = [("a", "sub.u[1]"), ("b", "sub.u[2]"), ("sub.y", "y")]
+    return {EX + "Vec": vec, EX + "Top": top}
+
+
+STAMP = {"mbl": "x", "mblCommit": "0" * 40}
+
+
+def _emit_both(classes, monkeypatch):
+    import hxemit
+    monkeypatch.setattr(generate, "spec_ref", lambda c: "example::" + c.rsplit(".", 1)[1])
+    plain = "\n".join(generate.emit_class(classes[EX + "Top"], classes, STAMP))
+    mapped = "\n".join(hxemit.Mapper(classes[EX + "Top"], classes, {}).emit(STAMP, "Top", "kw.cdl::CdlBlock", True))
+    return plain, mapped
+
+
+def test_an_element_link_is_an_element_slot_in_both_forms(monkeypatch):
+    """Red when a link into sub.u[1] crashes, is written under a name Xeto refuses (u[1]), is dropped, or lands on
+    the whole connector u, in emit_class's form or the hx.comps form."""
+    plain, mapped = _emit_both(_element_classes(), monkeypatch)
+    for text in (plain, mapped):
+        assert '    u_1: <link:"a">' in text and '    u_2: <link:"b">' in text, text
+        assert "u[" not in text and not re.search(r"^    u: ", text, re.M), text
+
+
+def test_an_element_slot_reads_back_as_the_element_it_links(monkeypatch):
+    """Red when the round trip reads u_1 back as a connector named u_1, so compare would call connect(a, sub.u[1])
+    dropped and invent connect(a, sub.u_1)."""
+    import hxemit
+    classes = _element_classes()
+    plain, mapped = _emit_both(classes, monkeypatch)
+    want = {("a", "sub.u[1]"), ("b", "sub.u[2]"), ("sub.y", "y")}
+    assert generate.parse_generated(plain, EX + "Top", classes)["links"] == want
+    assert hxemit.parse_mapped(mapped, EX + "Top", {}, classes)["links"] == want
+
+
+@pytest.mark.parametrize("edge,match", [
+    ("sub.w[1]", "links an element of %sVec.w, which is not an array connector"),
+    ("sub.u[k]", "is not indexed by integer literals"),
+    ("sub.u[1,2]", "gives 2 indices, but %sVec.u has 1 dimensions"),
+])
+def test_an_element_link_that_names_no_array_element_refuses_by_name(edge, match, monkeypatch):
+    """Red when an element of a scalar connector, an index the expander cannot read, or an index count that differs
+    from the connector's dimensions is written as an element slot instead of refusing."""
+    classes = _element_classes()
+    classes[EX + "Vec"].conns.append(generate.Conn("w", "in", "Real", None, None, None, ""))
+    top = classes[EX + "Top"]
+    top.edges = [e for e in top.edges if e[0] != "b"] + [("b", edge)]
+    with pytest.raises(cxf.CxfError, match=re.escape(match.replace("%s", EX))):
+        _emit_both(classes, monkeypatch)
+
+
+def test_an_element_slot_that_is_already_a_slot_refuses(monkeypatch):
+    """Red when an element slot u_1 is written into a body whose class already has a slot u_1, so a reader could not
+    tell the element link from a link into that connector."""
+    classes = _element_classes()
+    classes[EX + "Vec"].conns.append(generate.Conn("u_1", "in", "Real", None, None, None, ""))
+    with pytest.raises(cxf.CxfError, match=re.escape("would be the slot u_1, which %sVec already has" % EX)):
+        _emit_both(classes, monkeypatch)
+
+
+@pytest.mark.inputs
+def test_the_array_fixture_writes_its_element_links_as_element_slots(tmp_path):
+    """Red when an element link into a vector input of a composite child (seq.TZon[2]) or of an array class child
+    (intSum.u[1], an Integers.MultiSum) is not written as an element slot, on the fixture's own CXF."""
+    import hxemit
+    _, allc = _load_probe(tmp_path)
+    _, mapped = generate.hx_rows(allc)
+    allc = dict(allc, **hxemit.composed(allc, mapped))
+    stamp = generate.load_stamp()
+    old = generate.spec_ref
+    try:
+        generate.spec_ref = lambda c: "example::" + c.rsplit(".", 1)[1] if c.startswith("Probe.") else old(c)
+        wrap = "\n".join(hxemit.Mapper(allc["Probe.ArrWrap"], allc, mapped).emit(stamp, "ArrWrap", "kw.cdl::CdlBlock", True))
+        arr = "\n".join(hxemit.Mapper(allc["Probe.ArrSum"], allc, mapped).emit(stamp, "ArrSum", "kw.cdl::CdlBlock", True))
+    finally:
+        generate.spec_ref = old
+    assert re.search(r'^    tZon_2: <link:"t2">', wrap, re.M), wrap
+    assert re.search(r'^    u_1: <link:"req1">', arr, re.M) and re.search(r'^    u_2: <link:"req2">', arr, re.M), arr
+    assert hxemit.parse_mapped(wrap, "Probe.ArrWrap", mapped, allc)["links"] >= {("t2", "seq.tZon[2]")}
