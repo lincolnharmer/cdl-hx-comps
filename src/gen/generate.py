@@ -107,8 +107,36 @@ OPEN_DEPENDS = {"kw.cdl": ("sys", "sys.comp", "hx.comps"),
                 "kw.cdl.g36.terminal": G36_DEPENDS + ("kw.cdl.g36.common",)}
 
 
+# Packages outside G36 and outside CDL whose classes a G36 sequence instantiates, by their name under OBC, and the
+# open lib that holds them. Utilities (PIDWithEnable, PIDWithInputGains) holds composites of CDL blocks that name no
+# G36 class, so common holds it: every G36 lib that can name one depends on common, and common depends on kw.cdl alone,
+# so no lib gains a depend and no dependency direction changes. A class held here is named from Buildings.Controls, so
+# its spec name keeps Obc (ObcUtilitiesPidWithEnable) and no G36 package can collide with it. regen_cxf.sh pins
+# none: no class the committed libs hold instantiates one.
+OBC_PACKAGES = {"Utilities": "kw.cdl.g36.common"}
+OBC_NAME_PREFIX = "Buildings.Controls."
+
+
+def obc_package(cls):
+    """The OBC_PACKAGES key a class sits under, or None."""
+    pkg = cls[len(OBC):].split(".", 1)[0] if cls.startswith(OBC) else None
+    return pkg if pkg in OBC_PACKAGES else None
+
+
+def held(cls):
+    """Whether a G36 lib holds the class: a G36 class, or one under OBC_PACKAGES."""
+    return cls.startswith(G36_PREFIX) or obc_package(cls) is not None
+
+
+def held_name(cls):
+    """The spec name of a class a G36 lib holds."""
+    return spec_name(cls, G36_PREFIX if cls.startswith(G36_PREFIX) else OBC_NAME_PREFIX)
+
+
 def g36_lib(cls):
-    """The open lib that holds a G36 class, by its first package under G36."""
+    """The open lib that holds a G36 class, by its first package under G36, or a class under OBC_PACKAGES."""
+    if obc_package(cls) is not None:
+        return OBC_PACKAGES[obc_package(cls)]
     if not cls.startswith(G36_PREFIX):
         raise CxfError("%s is not a G36 class" % cls)
     pkg = cls[len(G36_PREFIX):].split(".", 1)[0]
@@ -807,7 +835,7 @@ def load_classes(root, override=None):
         try:
             if path in bad_json:
                 raise bad_json[path]
-            classes[path] = read_class(d, nid, known, enums, decls.get(path) if path.startswith(G36_PREFIX) else None)
+            classes[path] = read_class(d, nid, known, enums, decls.get(path) if held(path) else None)
         except CxfError as e:
             # A class the generator cannot read is left out with its reason, never half-emitted (zero
             # refusals, or each one named). Unsupported is the named, expected kind; any other CxfError is a
@@ -1656,7 +1684,7 @@ def emit_conn(c, slot, link, cls, alt=None):
 def spec_ref(cls):
     if cls.startswith(CDL_PREFIX):
         return "kw.cdl::" + spec_name(cls, CDL_PREFIX)
-    return g36_lib(cls) + "::" + spec_name(cls, G36_PREFIX)
+    return g36_lib(cls) + "::" + held_name(cls)
 
 
 def lib_refs(text):
@@ -1695,14 +1723,14 @@ def emit_class(ci, classes, stamp, facts=None):
     out = ["// " + ci.desc] if ci.desc else []
     out += header(ci.path, stamp)
     if ci.kind == "enum":
-        name = spec_name(ci.path, CDL_PREFIX if ci.path.startswith(CDL_PREFIX) else G36_PREFIX)
+        name = spec_name(ci.path, CDL_PREFIX) if ci.path.startswith(CDL_PREFIX) else held_name(ci.path)
         out.append("%s: Enum <cdlClass:%s> {" % (name, xs(ci.path)))
         for item in ci.items:
             out.append("  %s <key:%s>" % (lower(item), xs(item)))
         out.append("}")
         return out
     prefix = CDL_PREFIX if ci.kind == "elementary" else G36_PREFIX
-    name = spec_name(ci.path, prefix)
+    name = spec_name(ci.path, prefix) if prefix == CDL_PREFIX else held_name(ci.path)
     names = slot_names([p.name for p in ci.params] + [c.name for c in ci.conns] + [i.name for i in ci.insts], ci.path)
     base = "kw.cdl::CdlBlock" if prefix == G36_PREFIX else "CdlBlock"
     tags = "cdlClass:%s%s" % (xs(ci.path), ", cdlElementary" if ci.kind == "elementary" else "")
@@ -1899,7 +1927,7 @@ def main(argv=None):
                                              newline="\n")
     # Every pinned G36 class the generator reads (the 126 classes outside Plants), enumerations first, each lib's
     # classes in path order. A class left out is named in the report above, never dropped silently.
-    g36 = sorted((p for p in classes if p.startswith(G36_PREFIX)), key=lambda p: (classes[p].kind != "enum", p))
+    g36 = sorted((p for p in classes if held(p)), key=lambda p: (classes[p].kind != "enum", p))
     consts = load_constants(src)
     bad = unresolved_names(classes, g36 + elem, consts)
     if bad:
@@ -1911,9 +1939,9 @@ def main(argv=None):
     def g36_emit(ci):
         if ci.kind == "enum":
             return emit_class(ci, classes, stamp)
-        return hxemit.Mapper(ci, allc, mapped, points).emit(stamp, spec_name(ci.path, G36_PREFIX), "kw.cdl::CdlBlock",
+        return hxemit.Mapper(ci, allc, mapped, points).emit(stamp, held_name(ci.path), "kw.cdl::CdlBlock",
                                                            ci.path in expand)
-    known = {spec_name(p, G36_PREFIX) for p in g36}
+    known = {held_name(p) for p in g36}
     stray = sorted({c for c, _ in points} - known)
     if stray:
         raise CxfError("the point table names composites the generator has not: " + ", ".join(stray))
@@ -2137,7 +2165,7 @@ def read_generated_from_sources(root, cls, override):
     allc, mapped = mapped_classes(root, override)
     ci = allc[cls]
     if ci.kind == "composite":
-        lines = hxemit.Mapper(ci, allc, mapped).emit(stamp, spec_name(cls, G36_PREFIX), "kw.cdl::CdlBlock", False)
+        lines = hxemit.Mapper(ci, allc, mapped).emit(stamp, held_name(cls), "kw.cdl::CdlBlock", False)
         return hxemit.parse_mapped("\n".join(lines), cls, mapped, allc)
     return parse_generated("\n".join(emit_class(ci, allc, stamp)), cls)
 

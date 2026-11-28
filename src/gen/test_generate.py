@@ -2219,3 +2219,39 @@ def test_the_array_fixture_writes_its_element_links_as_element_slots(tmp_path):
     assert re.search(r'^    tZon_2: <link:"t2">', wrap, re.M), wrap
     assert re.search(r'^    u_1: <link:"req1">', arr, re.M) and re.search(r'^    u_2: <link:"req2">', arr, re.M), arr
     assert hxemit.parse_mapped(wrap, "Probe.ArrWrap", mapped, allc)["links"] >= {("t2", "seq.tZon[2]")}
+
+
+# ---- classes under OBC.Utilities ----
+
+def test_a_utilities_class_is_held_by_common_and_named_from_obc():
+    """Red when a class under OBC.Utilities resolves to no lib, lands in a lib that ahu, terminal or a later G36 lib
+    cannot depend on, or takes a spec name a G36 package could also produce; or when the rule reaches CDL.Utilities
+    or a G36 class."""
+    pid = OBC + "Utilities.PIDWithEnable"
+    assert generate.held(pid) and generate.spec_ref(pid) == "kw.cdl.g36.common::ObcUtilitiesPidWithEnable"
+    assert generate.spec_ref(generate.CDL_PREFIX + "Utilities.Assert") == "kw.cdl::UtilitiesAssert"
+    assert generate.spec_ref(OBC + "ASHRAE.G36.Generic.TrimAndRespond") == "kw.cdl.g36.common::GenericTrimAndRespond"
+    assert not generate.held(generate.CDL_PREFIX + "Utilities.Assert")
+    for lib in ("kw.cdl.g36.ahu", "kw.cdl.g36.terminal"):
+        assert "kw.cdl.g36.common" in generate.OPEN_DEPENDS[lib]
+    with pytest.raises(cxf.CxfError, match="is not a G36 class"):
+        generate.g36_lib(OBC + "Other.Block")
+
+
+def test_a_composite_that_instantiates_a_utilities_class_names_it_in_common():
+    """Red when a composite's child of an OBC.Utilities class crashes emit_class or names a spec in no lib, or when
+    the Utilities class itself is emitted under another name than the one its users reference."""
+    pid = generate.ClassInfo(OBC + "Utilities.PIDWithEnable", "composite", "")
+    pid.conns = [generate.Conn("u_s", "in", "Real", None, None, None, ""),
+                 generate.Conn("y", "out", "Real", None, None, None, "")]
+    top = generate.ClassInfo(OBC + "ASHRAE.G36.Example.Loop", "composite", "")
+    top.conns = [generate.Conn("set", "in", "Real", None, None, None, ""),
+                 generate.Conn("y", "out", "Real", None, None, None, "")]
+    top.insts = [generate.Inst("conPID", pid.path, {}, None, "")]
+    top.edges = [("set", "conPID.u_s"), ("conPID.y", "y")]
+    classes = {pid.path: pid, top.path: top}
+    text = "\n".join(generate.emit_class(top, classes, STAMP))
+    assert "conPID: kw.cdl.g36.common::ObcUtilitiesPidWithEnable? <" in text, text
+    generate.check_lib_refs("kw.cdl.g36.ahu", text)
+    own = generate.emit_class(pid, classes, STAMP)
+    assert any(line.startswith("ObcUtilitiesPidWithEnable: kw.cdl::CdlBlock <") for line in own), own
