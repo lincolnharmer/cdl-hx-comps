@@ -10,7 +10,8 @@ __cdl annotation. The json output keeps all three. This module reads, for each d
 - its type specifier, so an enumeration-typed parameter with no default gets its type;
 - Dialog(enable, group, tab): the MBL author's statement of when a parameter applies and where a form shows it;
   the enable expression tree is rendered back to the CDL expression text both evaluators parse;
-- __cdl(ValueInReference): whether a parameter's value is part of MBL's reference results.
+- __cdl(ValueInReference): whether a parameter's value is part of MBL's reference results. The value is a Boolean
+  literal, true or false; True and False, as some sources spell them, read as the same Booleans.
 
 The pinned copies are pruned to these annotations (cxf.py JSON_ANNOTATIONS). Every shape this reader does not know
 refuses with the class, the declaration and the shape, never silently: a guessed enable gate would show a
@@ -109,12 +110,16 @@ def _dialog(path, d, em):
             raise CxfError("%s.%s: Dialog(%s) is not read (enable, group and tab are)" % (path, d.name, key))
 
 
+# The Boolean literals __cdl(ValueInReference) takes: true and false, and True and False for the same Booleans.
+BOOLEANS = {"true": True, "false": False, "True": True, "False": False}
+
+
 def _cdl(path, d, em):
     for key, ex in _subs(path, d, em):
-        if key != "ValueInReference" or ex not in ("true", "false"):
+        if key != "ValueInReference" or ex not in BOOLEANS:
             raise CxfError("%s.%s: __cdl(%s = %s) is not read (ValueInReference = true or false is)"
                            % (path, d.name, key, ex))
-        d.value_in_reference = ex == "true"
+        d.value_in_reference = BOOLEANS[ex]
 
 
 def _string(ex, where):

@@ -2291,3 +2291,35 @@ def test_a_callers_quantity_decisions_add_to_quantities_json(monkeypatch):
         generate.load_classes(SRC, quantities={"units": {}})
     generate.load_classes(SRC)
     assert "Example.C.dTLif" not in generate.QUANTITY_DECISIONS and recorded in generate.QUANTITY_DECISIONS
+
+
+# ---- a Boolean spelled with a capital letter ----
+
+def _cdl_json(value):
+    """A json output of one block with one parameter k annotated __cdl(ValueInReference=<value>)."""
+    sub = {"element_modification_or_replaceable": {"element_modification": {
+        "name": "ValueInReference", "modification": {"equal": True, "expression": {"simple_expression": value}}}}}
+    ann = {"element_modification_or_replaceable": {"element_modification": {
+        "name": "__cdl", "modification": {"class_modification": [sub]}}}}
+    comp = {"declaration": {"identifier": "k"}, "description": {"annotation": [ann]}}
+    el = {"component_clause": {"type_prefix": "parameter", "type_specifier": "Real", "component_list": [comp]}}
+    spec = {"long_class_specifier": {"identifier": "Blk", "composition": {"element_list": [el]}}}
+    return {"within": "Example", "stored_class_definitions": [{"class_specifier": spec}]}
+
+
+@pytest.mark.parametrize("value,want", [("true", True), ("false", False), ("True", True), ("False", False)])
+def test_value_in_reference_reads_a_capitalized_boolean_as_that_boolean(value, want):
+    """Red when __cdl(ValueInReference=False) refuses the class, or a capitalized Boolean reads as its opposite,
+    in the json reader or in the source reader the round trip compares it with."""
+    import mjson
+    import mo_reader
+    assert mjson.read(_cdl_json(value))["k"].value_in_reference is want
+    src = "block Blk\n  parameter Real k = 1 annotation (__cdl(ValueInReference=%s));\nend Blk;\n" % value
+    assert mo_reader.read(src, "Example.Blk")["params"]["k"]["dialog"] == {"valueInReference": want}
+
+
+def test_value_in_reference_still_refuses_a_value_that_is_no_boolean():
+    """Red when accepting True and False widened the reader to any word."""
+    import mjson
+    with pytest.raises(cxf.CxfError, match=r"__cdl\(ValueInReference = TRUE\) is not read"):
+        mjson.read(_cdl_json("TRUE"))
