@@ -107,8 +107,36 @@ OPEN_DEPENDS = {"kw.cdl": ("sys", "sys.comp", "hx.comps"),
                 "kw.cdl.g36.terminal": G36_DEPENDS + ("kw.cdl.g36.common",)}
 
 
+# Packages outside G36 and outside CDL whose classes a G36 sequence instantiates, by their name under OBC, and the
+# open lib that holds them. Utilities (PIDWithEnable, PIDWithInputGains) holds composites of CDL blocks that name no
+# G36 class, so common holds it: every G36 lib that can name one depends on common, and common depends on kw.cdl alone,
+# so no lib gains a depend and no dependency direction changes. A class held here is named from Buildings.Controls, so
+# its spec name keeps Obc (ObcUtilitiesPidWithEnable) and no G36 package can collide with it. regen_cxf.sh pins
+# none: no class the committed libs hold instantiates one.
+OBC_PACKAGES = {"Utilities": "kw.cdl.g36.common"}
+OBC_NAME_PREFIX = "Buildings.Controls."
+
+
+def obc_package(cls):
+    """The OBC_PACKAGES key a class sits under, or None."""
+    pkg = cls[len(OBC):].split(".", 1)[0] if cls.startswith(OBC) else None
+    return pkg if pkg in OBC_PACKAGES else None
+
+
+def held(cls):
+    """Whether a G36 lib holds the class: a G36 class, or one under OBC_PACKAGES."""
+    return cls.startswith(G36_PREFIX) or obc_package(cls) is not None
+
+
+def held_name(cls):
+    """The spec name of a class a G36 lib holds."""
+    return spec_name(cls, G36_PREFIX if cls.startswith(G36_PREFIX) else OBC_NAME_PREFIX)
+
+
 def g36_lib(cls):
-    """The open lib that holds a G36 class, by its first package under G36."""
+    """The open lib that holds a G36 class, by its first package under G36, or a class under OBC_PACKAGES."""
+    if obc_package(cls) is not None:
+        return OBC_PACKAGES[obc_package(cls)]
     if not cls.startswith(G36_PREFIX):
         raise CxfError("%s is not a G36 class" % cls)
     pkg = cls[len(G36_PREFIX):].split(".", 1)[0]
@@ -145,10 +173,13 @@ UNITS = {"K": "K", "SEC": "s", "UNITLESS": "1", "DEG_C": "°C", "PA": "Pa", "PER
          # MBL 14.0.0: the gains and the change rate of the G36 controllers (AHU kTSup, the terminal units'
          # kVal and chaRat, the fan coil unit's kCoo), which modelica-json writes as S231:1/K and S231:s/K when qudt
          # has no unit for them.
-         "1/K": "1/K", "s/K": "s/K"}
+         "1/K": "1/K", "s/K": "s/K",
+         # A specific heat capacity and a length, as qudt J-PER-KiloGM-K and M.
+         "J-PER-KiloGM-K": "J/kg°K", "M": "m"}
 # Modelica unit strings, as the json output carries them, to the same symbols UNITS gives the qudt keys.
 MODELICA_UNITS = {"K": "K", "s": "s", "1": "1", "Pa": "Pa", "m3/s": "m³/s", "degC": "°C", "W": "W", "h": "h",
-                  "min": "min", "Hz": "Hz", "rad": "rad", "J/kg": "J/kg", "1/s": "1/s", "1/K": "1/K", "s/K": "s/K"}
+                  "min": "min", "Hz": "Hz", "rad": "rad", "J/kg": "J/kg", "1/s": "1/s", "1/K": "1/K", "s/K": "s/K",
+                  "J/(kg.K)": "J/kg°K", "m": "m"}
 # camelCase, from sys::UnitQuantity ("temperature differential" is a compile error)
 QUANTITY = {"ThermodynamicTemperature": "temperature", "TemperatureDifference": "temperatureDifferential",
             "Time": "time", "VolumeFlowRate": "volumetricFlow"}
@@ -158,7 +189,7 @@ QUANTITY = {"ThermodynamicTemperature": "temperature", "TemperatureDifference": 
 # None means the `unitless` marker. A cdlUnit missing here, or a K with no quantity, refuses generation by name.
 # A slot with no cdlUnit gets no unit and no unitless: absence means polymorphic, typed per instance.
 XETO_UNIT = {"s": "sec", "1": None, "1/s": "/s", "Pa": "Pa", "Hz": "Hz", "rad": "rad", "J/kg": "J/kg",
-             "m³/s": "m³/s"}
+             "m³/s": "m³/s", "W": "W", "J/kg°K": "J/kg°K", "m": "m"}
 XETO_KELVIN = {"temperature": "K", "temperatureDifferential": "ΔK"}
 # The units whose values a resolver shows in the unit of the point bound to them (a block shows values in the
 # bound point's unit, anything else is SI). A slot in one of them carries cdlUnit and
@@ -452,6 +483,54 @@ def base_name(part):
     return part.split("[", 1)[0]
 
 
+# A link into one element of a contained instance's vector input (connect(x.y, inst.u[1])) is written in the
+# instance's body as a slot named after that element, the way an expander names the elements of an array connector:
+# u_1 for u[1], u_1_2 for u[1,2]. It carries the same link meta as a link into a whole connector. A Xeto name holds no
+# brackets, so the CDL index cannot stay in the slot name; a source element keeps it in the link text (link:"x.y[2]").
+ELEMENT_INDEX = re.compile(r"\[\s*(\d+)\s*(?:,\s*(\d+)\s*)?\]")
+ELEMENT_SLOT = re.compile(r"([A-Za-z]\w*?)_(\d+)(?:_(\d+))?")
+
+
+def sink_slot(sub, subnames, conn, owner):
+    """The body slot of a link into `conn` of an instance of `sub`: the connector's slot, or for an element of an
+    array connector (u[1]) the element slot (u_1). An index that is not integer literals, a connector that is not an
+    array, an index count that differs from its dimensions, or an element slot that is already a slot of `sub`,
+    refuses by name."""
+    name = base_name(conn)
+    if name == conn:
+        return subnames[conn]
+    c = sub.conn(name)
+    m = ELEMENT_INDEX.fullmatch(conn[len(name):])
+    if m is None:
+        raise CxfError("%s: element %s is not indexed by integer literals" % (owner, conn))
+    idx = [x for x in m.groups() if x]
+    if c is None or c.size is None:
+        raise CxfError("%s: %s links an element of %s.%s, which is not an array connector" % (owner, conn, sub.path, name))
+    if len(idx) != c.dims:
+        raise CxfError("%s: %s gives %d indices, but %s.%s has %d dimensions" % (owner, conn, len(idx), sub.path, name,
+                                                                              c.dims))
+    slot = "_".join([subnames[name]] + idx)
+    if slot in subnames.values():
+        raise CxfError("%s: the element %s would be the slot %s, which %s already has" % (owner, conn, slot, sub.path))
+    return slot
+
+
+def element_of(slot, sub):
+    """The connector element a body slot names, read back: `tZon_2` -> `tZon[2]` when tZon is an array connector of
+    `sub` and tZon_2 is none of its slots; else None."""
+    if sub is None:
+        return None
+    names = slot_names([p.name for p in sub.params] + [c.name for c in sub.conns] + [x.name for x in sub.insts],
+                       sub.path)
+    m = ELEMENT_SLOT.fullmatch(slot)
+    if m is None or slot in names.values():
+        return None
+    conn = next((c for c in sub.conns if names[c.name] == m.group(1) and c.size is not None), None)
+    if conn is None:
+        return None
+    return "%s[%s]" % (m.group(1), ",".join(x for x in m.groups()[1:] if x))
+
+
 def read_class(doc, cid, known, enums, decls=None, design=False):
     """One CXF class node into ClassInfo. `known` holds every class path the generator knows. `decls` is the class's
     declarations from modelica-json's json output (mjson.read), None for a class with no pinned json output (the
@@ -705,8 +784,36 @@ def _kind(ci, ep, classes):
     raise CxfError("%s: %s is not a connector" % (ci.path, ep))
 
 
-def load_classes(root, override=None):
-    """Every class the generator knows, from the pinned CXF. `override` maps a class path to a CXF document (tests)."""
+QUANTITY_SECTIONS = ("decisions", "pointUnits", "literalUnits", "unitOverrides")
+
+
+def add_quantities(base, extra):
+    """quantities.json's decisions with a caller's added: `extra` holds any of QUANTITY_SECTIONS, each keyed and
+    shaped as quantities.json keys and shapes it, for classes a caller generates beyond the pinned source. A decision
+    only adds: one for a key quantities.json already decides, or a section it does not have, refuses by name."""
+    if not extra:
+        return base
+    out = {k: dict(v) if isinstance(v, dict) else v for k, v in base.items()}
+    for section, recs in extra.items():
+        if section not in QUANTITY_SECTIONS:
+            raise CxfError("added quantity decisions name section %s; the sections are %s"
+                           % (section, ", ".join(QUANTITY_SECTIONS)))
+        if section not in out:
+            raise CxfError("added quantity decisions name section %s, which quantities.json does not have" % section)
+        if not isinstance(recs, dict):
+            raise CxfError("added quantity decisions for section %s must be an object keyed by slot, not %s"
+                           % (section, type(recs).__name__))
+        mine = out[section]
+        for key, rec in recs.items():
+            if key in mine:
+                raise CxfError("added quantity decision %s.%s: quantities.json already decides it" % (section, key))
+            mine[key] = rec
+    return out
+
+
+def load_classes(root, override=None, quantities=None):
+    """Every class the generator knows, from the pinned CXF. `override` maps a class path to a CXF document (tests).
+    `quantities` adds a caller's decisions to quantities.json's, in its shape (add_quantities)."""
     override = override or {}
     docs = [cxf.Cxf.load(root / "kw.cdl/cdl-elementary.jsonld")]
     for f in g36_sources(root, "cxf"):
@@ -731,7 +838,7 @@ def load_classes(root, override=None):
                 if v is not None and not isinstance(v, str):
                     CDL_CONSTANTS[local(nid)] = literal(v)[0]
     CLAUSE7 = clause7()
-    quantities = json.loads((HERE / "quantities.json").read_text(encoding="utf-8"))
+    quantities = add_quantities(json.loads((HERE / "quantities.json").read_text(encoding="utf-8")), quantities)
     QUANTITY_DECISIONS, POINT_UNITS = quantities["decisions"], quantities.get("pointUnits", {})
     LITERAL_UNITS.clear()
     LITERAL_UNITS.update(quantities.get("literalUnits", {}))
@@ -759,7 +866,7 @@ def load_classes(root, override=None):
         try:
             if path in bad_json:
                 raise bad_json[path]
-            classes[path] = read_class(d, nid, known, enums, decls.get(path) if path.startswith(G36_PREFIX) else None)
+            classes[path] = read_class(d, nid, known, enums, decls.get(path) if held(path) else None)
         except CxfError as e:
             # A class the generator cannot read is left out with its reason, never half-emitted (zero
             # refusals, or each one named). Unsupported is the named, expected kind; any other CxfError is a
@@ -1608,7 +1715,7 @@ def emit_conn(c, slot, link, cls, alt=None):
 def spec_ref(cls):
     if cls.startswith(CDL_PREFIX):
         return "kw.cdl::" + spec_name(cls, CDL_PREFIX)
-    return g36_lib(cls) + "::" + spec_name(cls, G36_PREFIX)
+    return g36_lib(cls) + "::" + held_name(cls)
 
 
 def lib_refs(text):
@@ -1647,14 +1754,14 @@ def emit_class(ci, classes, stamp, facts=None):
     out = ["// " + ci.desc] if ci.desc else []
     out += header(ci.path, stamp)
     if ci.kind == "enum":
-        name = spec_name(ci.path, CDL_PREFIX if ci.path.startswith(CDL_PREFIX) else G36_PREFIX)
+        name = spec_name(ci.path, CDL_PREFIX) if ci.path.startswith(CDL_PREFIX) else held_name(ci.path)
         out.append("%s: Enum <cdlClass:%s> {" % (name, xs(ci.path)))
         for item in ci.items:
             out.append("  %s <key:%s>" % (lower(item), xs(item)))
         out.append("}")
         return out
     prefix = CDL_PREFIX if ci.kind == "elementary" else G36_PREFIX
-    name = spec_name(ci.path, prefix)
+    name = spec_name(ci.path, prefix) if prefix == CDL_PREFIX else held_name(ci.path)
     names = slot_names([p.name for p in ci.params] + [c.name for c in ci.conns] + [i.name for i in ci.insts], ci.path)
     base = "kw.cdl::CdlBlock" if prefix == G36_PREFIX else "CdlBlock"
     tags = "cdlClass:%s%s" % (xs(ci.path), ", cdlElementary" if ci.kind == "elementary" else "")
@@ -1707,7 +1814,8 @@ def emit_class(ci, classes, stamp, facts=None):
             meta.append("cdlConnUnits:{" + ", ".join("%s:%s" % (subnames[k], xs(i.units[k])) for k in sorted(i.units)) + "}")
         if i.cond:
             meta.append("cdlCondition:" + xs(i.cond))
-        links = [(subnames[b.split(".")[1]], sinks[b], alts.get(b)) for b in sorted(sinks) if b.split(".")[0] == i.name]
+        links = [(sink_slot(sub, subnames, b.split(".")[1], ci.path), sinks[b], alts.get(b)) for b in sorted(sinks)
+                 if b.split(".")[0] == i.name]
         if i.desc:
             out.append("  // " + i.desc)
         if links:
@@ -1850,7 +1958,7 @@ def main(argv=None):
                                              newline="\n")
     # Every pinned G36 class the generator reads (the 126 classes outside Plants), enumerations first, each lib's
     # classes in path order. A class left out is named in the report above, never dropped silently.
-    g36 = sorted((p for p in classes if p.startswith(G36_PREFIX)), key=lambda p: (classes[p].kind != "enum", p))
+    g36 = sorted((p for p in classes if held(p)), key=lambda p: (classes[p].kind != "enum", p))
     consts = load_constants(src)
     bad = unresolved_names(classes, g36 + elem, consts)
     if bad:
@@ -1862,9 +1970,9 @@ def main(argv=None):
     def g36_emit(ci):
         if ci.kind == "enum":
             return emit_class(ci, classes, stamp)
-        return hxemit.Mapper(ci, allc, mapped, points).emit(stamp, spec_name(ci.path, G36_PREFIX), "kw.cdl::CdlBlock",
+        return hxemit.Mapper(ci, allc, mapped, points).emit(stamp, held_name(ci.path), "kw.cdl::CdlBlock",
                                                            ci.path in expand)
-    known = {spec_name(p, G36_PREFIX) for p in g36}
+    known = {held_name(p) for p in g36}
     stray = sorted({c for c, _ in points} - known)
     if stray:
         raise CxfError("the point table names composites the generator has not: " + ", ".join(stray))
@@ -2088,7 +2196,7 @@ def read_generated_from_sources(root, cls, override):
     allc, mapped = mapped_classes(root, override)
     ci = allc[cls]
     if ci.kind == "composite":
-        lines = hxemit.Mapper(ci, allc, mapped).emit(stamp, spec_name(cls, G36_PREFIX), "kw.cdl::CdlBlock", False)
+        lines = hxemit.Mapper(ci, allc, mapped).emit(stamp, held_name(cls), "kw.cdl::CdlBlock", False)
         return hxemit.parse_mapped("\n".join(lines), cls, mapped, allc)
     return parse_generated("\n".join(emit_class(ci, allc, stamp)), cls)
 
@@ -2152,7 +2260,9 @@ def _meta(s):
     return out, i + 1
 
 
-def parse_generated(text, cls):
+def parse_generated(text, cls, classes=None):
+    """The generated spec of `cls` (emit_class's form) read back for compare. With `classes`, an element slot in a
+    child's body (u_1) reads back as the element it links (u[1])."""
     start = text.find('cdlClass:"%s"' % cls)
     if start < 0:
         raise CxfError("no generated spec for " + cls)
@@ -2200,12 +2310,21 @@ def parse_generated(text, cls):
                 while not lines[i].strip() == "}":
                     lm = re.match(r'^\s+(\w+): (<.*>)\s*$', lines[i])
                     sub, _ = _meta(lm.group(2))
+                    tgt = slot + "." + (element_of(lm.group(1), instance_class(classes, cls, meta)) or lm.group(1))
                     for src in [sub["link"]] + (sub["cdlAltLink"].split(",") if "cdlAltLink" in sub else []):
-                        res["connects"].add(frozenset((lower_path(src), slot + "." + lm.group(1))))
-                        res["links"].add((lower_path(src), slot + "." + lm.group(1)))
+                        res["connects"].add(frozenset((lower_path(src), tgt)))
+                        res["links"].add((lower_path(src), tgt))
                     i += 1
                 i += 1
     return res
+
+
+def instance_class(classes, cls, meta):
+    """The class of the instance whose meta is `meta` in `cls`, by its cdlName; None without `classes`."""
+    if not classes or cls not in classes:
+        return None
+    inst = classes[cls].inst(meta.get("cdlName", ""))
+    return classes.get(inst.cls) if inst is not None else None
 
 
 def _norm(e):

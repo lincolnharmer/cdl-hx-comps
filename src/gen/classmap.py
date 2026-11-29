@@ -324,7 +324,7 @@ def cdl_slots(classes):
 
 def g36_counts(classes):
     """CDL class path -> how many instances of it the G36 composites hold, read from the pinned CXF."""
-    return Counter(i.cls for p, c in classes.items() if p.startswith(generate.G36_PREFIX) for i in c.insts)
+    return Counter(i.cls for p, c in classes.items() if generate.held(p) for i in c.insts)
 
 
 def hx_index():
