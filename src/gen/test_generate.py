@@ -2185,6 +2185,37 @@ def test_an_element_slot_reads_back_as_the_element_it_links(monkeypatch):
     assert hxemit.parse_mapped(mapped, EX + "Top", {}, classes)["links"] == want
 
 
+def test_a_vector_enumeration_parameter_carries_the_enumeration_s_spec_ref(monkeypatch):
+    """Red when a vector parameter of an enumeration, stages[nSta], is written with cdlType the enumeration's dotted
+    class name while the scalar one beside it, stage, carries the spec ref (a resolver looks the type up as a qname
+    and cannot give the vector a value), in either form or either reader, or when its default is not each item
+    written as the scalar default's item, under the enumeration's class."""
+    import hxemit
+    enum = OBC + "ASHRAE.G36.Types.ExampleStages"
+    ref = "kw.cdl.g36.common::TypesExampleStages"
+    assert generate.spec_ref(enum) == ref
+    stages = generate.ClassInfo(enum, "enum", "")
+    stages.items = ["Off", "One", "Two"]
+    top = generate.ClassInfo(EX + "Top", "composite", "")
+    top.params = [generate.Param("nSta", "Integer", 2.0, None, None, None, False, False, ""),
+                  generate.Param("stage", enum, None, enum + ".One", None, None, False, False, ""),
+                  generate.Param("stages", enum, None, "{%s.One,%s.Two}" % (enum, enum), None, None, False, False, "")]
+    top.params[2].raw_size, top.params[2].size, top.params[2].dims = "(nSta)", "nSta", 1
+    classes = {enum: stages, EX + "Top": top}
+    plain = "\n".join(generate.emit_class(top, classes, STAMP))
+    hx = "\n".join(hxemit.Mapper(top, classes, {}).emit(STAMP, "Top", "kw.cdl::CdlBlock", True))
+    for text in (plain, hx):
+        assert '  stage: %s? <cdlParam, cdlName:"stage", cdlType:"%s">' % (ref, ref) in text, text
+        assert re.search(r'(?m)^  stages: List\? <cdlParam, cdlName:"stages", cdlType:"%s", ' % re.escape(ref), text), text
+        assert 'cdlType:"%s' % OBC not in text, text
+    for got in (generate.parse_generated(plain, EX + "Top", classes), hxemit.parse_mapped(hx, EX + "Top", {}, classes)):
+        assert got["params"]["stage"]["type"] == got["params"]["stages"]["type"] == ref
+        assert got["params"]["stage"]["default"] == "One"
+        items = got["params"]["stages"]["default"].strip("{}").split(",")
+        assert [i.rsplit(".", 1) for i in items] == [[enum, "One"], [enum, "Two"]]
+        assert all(i.rsplit(".", 1)[1] in stages.items for i in items)
+
+
 @pytest.mark.parametrize("edge,match", [
     ("sub.w[1]", "links an element of %sVec.w, which is not an array connector"),
     ("sub.u[k]", "is not indexed by integer literals"),
