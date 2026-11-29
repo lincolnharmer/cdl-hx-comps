@@ -515,6 +515,21 @@ def sink_slot(sub, subnames, conn, owner):
     return slot
 
 
+def refuse_instance_element_sinks(ci):
+    """Refuse a class that links into one element of an instance, connect(a, mul[1].u1), naming the connect and the
+    index. A vectorized child has one body for every element, and the resolver slices each sink's driver by element,
+    so no generated form carries a link into one element alone. A source element (mul[1].y) keeps its index in the
+    link text and is read as written."""
+    for a, b in sorted(ci.edges):
+        head = b.split(".")[0]
+        if "." in b and head != base_name(head):
+            inst = ci.inst(base_name(head))
+            kind = "the vectorized instance " if inst is not None and inst.size is not None else ""
+            raise CxfError("%s: connect(%s, %s) links into element %s of %s%s; no generated form carries a link into "
+                           "one element of an instance" % (ci.path, a, b, head[len(base_name(head)):].strip("[]"),
+                                                           kind, base_name(head)))
+
+
 def element_of(slot, sub):
     """The connector element a body slot names, read back: `tZon_2` -> `tZon[2]` when tZon is an array connector of
     `sub` and tZon_2 is none of its slots; else None."""
@@ -1777,6 +1792,7 @@ def emit_class(ci, classes, stamp, facts=None):
     # instance or connector (MBL wires mutually exclusive alternatives, for example TrimAndRespond's
     # notHol.u from truHol.y if have_hol and from fal.y otherwise). The first is the `link`; the rest are
     # `cdlAltLink`, comma-separated. The expander keeps whichever survives the guards, and refuses two.
+    refuse_instance_element_sinks(ci)
     drivers = {}
     for a, b in ci.edges:
         drivers.setdefault(b, []).append(a)

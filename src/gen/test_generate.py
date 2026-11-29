@@ -2351,3 +2351,73 @@ def test_value_in_reference_still_refuses_a_value_that_is_no_boolean():
     import mjson
     with pytest.raises(cxf.CxfError, match=r"__cdl\(ValueInReference = TRUE\) is not read"):
         mjson.read(_cdl_json("TRUE"))
+
+
+# ---- links into and out of one element of a vectorized instance ----
+
+MUL = OBC + "CDL.Reals.Multiply"
+
+
+def _vector_classes(edges):
+    """Example.Top holds mul, a vectorized Reals.Multiply mul[3] (hand-built: u1, u2 and y), with scalar inputs
+    a1, a2, a3, vector inputs v and w of size 3, and scalar outputs y1 and y2, linked by `edges`."""
+    mul = generate.ClassInfo(MUL, "elementary", "")
+    mul.conns = [generate.Conn(n, d, "Real", None, None, None, "") for n, d in (("u1", "in"), ("u2", "in"), ("y", "out"))]
+    top = generate.ClassInfo(EX + "Top", "composite", "")
+    vec = dict(raw_size="(3)", size="3", dims=1)
+    top.conns = [generate.Conn(n, "in", "Real", None, None, None, "") for n in ("a1", "a2", "a3")] + \
+        [generate.Conn(n, "in", "Real", None, None, None, "", **vec) for n in ("v", "w")] + \
+        [generate.Conn(n, "out", "Real", None, None, None, "") for n in ("y1", "y2")]
+    top.insts = [generate.Inst("mul", MUL, {}, None, "", size="3", dims=1)]
+    top.edges = list(edges)
+    return {MUL: mul, EX + "Top": top}
+
+
+def _emit_vector(classes, monkeypatch):
+    import hxemit
+    rows = json.loads((HERE / "class-map.json").read_text(encoding="utf-8"))["classes"]
+    mapped = {MUL: dict(rows["RealsMultiply"], name="RealsMultiply")}
+    monkeypatch.setattr(generate, "spec_ref", lambda c: "example::" + c.rsplit(".", 1)[1])
+    plain = lambda: "\n".join(generate.emit_class(classes[EX + "Top"], classes, STAMP))  # noqa: E731
+    hx = lambda: "\n".join(hxemit.Mapper(classes[EX + "Top"], classes, mapped).emit(  # noqa: E731
+        STAMP, "Top", "kw.cdl::CdlBlock", True))
+    return plain, hx, mapped
+
+
+def test_a_link_into_one_element_of_a_vectorized_instance_refuses_its_class_in_both_forms(monkeypatch):
+    """Red when connect(a1, mul[1].u1), connect(a2, mul[2].u1) and connect(a3, mul[3].u1) are written as one link
+    into mul.u1, the last one winning (the hx.comps form), or are left out of the body (emit_class's form), so two
+    of three links vanish with no error. The resolver gives every element of a vectorized child one body, sliced
+    from a driver of the child's shape, so no generated form can carry a link into one element."""
+    classes = _vector_classes([("a1", "mul[1].u1"), ("a2", "mul[2].u1"), ("a3", "mul[3].u1"),
+                               ("v", "mul.u2"), ("mul.y", "y1")])
+    plain, hx, _ = _emit_vector(classes, monkeypatch)
+    want = re.escape("%sTop: connect(a1, mul[1].u1) links into element 1 of the vectorized instance mul" % EX)
+    for emit in (plain, hx):
+        with pytest.raises(cxf.CxfError, match=want):
+            emit()
+
+
+def test_a_link_into_an_indexed_instance_that_is_not_vectorized_refuses_too(monkeypatch):
+    """Red when an index on a scalar instance's sink (mul[1].u1 where mul is no array) is dropped instead of
+    refused, so the link lands on the whole instance or nowhere."""
+    classes = _vector_classes([("a1", "mul[1].u1"), ("a2", "mul.u2"), ("mul.y", "y1")])
+    classes[EX + "Top"].insts[0].size, classes[EX + "Top"].insts[0].dims = None, 0
+    plain, hx, _ = _emit_vector(classes, monkeypatch)
+    for emit in (plain, hx):
+        with pytest.raises(cxf.CxfError, match=re.escape("connect(a1, mul[1].u1) links into element 1 of mul")):
+            emit()
+
+
+def test_a_link_out_of_one_element_of_a_vectorized_instance_keeps_its_index_in_both_forms(monkeypatch):
+    """Red when connect(mul[1].y, y1) and connect(mul[2].y, y2) lose the instance index on the source side, so
+    both outputs read the whole vector or one element, in either form or in either round-trip reader."""
+    import hxemit
+    classes = _vector_classes([("v", "mul.u1"), ("w", "mul.u2"), ("mul[1].y", "y1"), ("mul[2].y", "y2")])
+    plain, hx, mapped = _emit_vector(classes, monkeypatch)
+    p, h = plain(), hx()
+    assert re.search(r'^  y1: .*link:"mul\[1\]\.y"', p, re.M) and re.search(r'^  y2: .*link:"mul\[2\]\.y"', p, re.M), p
+    assert re.search(r'^  y1: .*link:"mul\[1\]\.out"', h, re.M) and re.search(r'^  y2: .*link:"mul\[2\]\.out"', h, re.M), h
+    want = {("v", "mul.u1"), ("w", "mul.u2"), ("mul[1].y", "y1"), ("mul[2].y", "y2")}
+    assert generate.parse_generated(p, EX + "Top", classes)["links"] == want
+    assert hxemit.parse_mapped(h, EX + "Top", mapped, classes)["links"] == want
