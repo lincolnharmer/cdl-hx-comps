@@ -860,6 +860,22 @@ def add_quantities(base, extra):
     return out
 
 
+def drop_incomplete(classes, report):
+    """Leave out each composite whose instance names a class that was left out, naming that class in `report`.
+    Returns whether any dropped."""
+    dropped = False
+    for p in sorted(classes):
+        ci = classes[p]
+        if ci.kind != "composite":
+            continue
+        gone = sorted({i.cls for i in ci.insts if i.cls not in classes})
+        if gone:
+            report.append("%s: instantiates %s, left out above" % (p, ", ".join(gone)))
+            del classes[p]
+            dropped = True
+    return dropped
+
+
 def load_classes(root, override=None, quantities=None):
     """Every class the generator knows, from the pinned CXF. `override` maps a class path to a CXF document (tests).
     `quantities` adds a caller's decisions to quantities.json's, in its shape (add_quantities)."""
@@ -921,6 +937,9 @@ def load_classes(root, override=None, quantities=None):
             # refusals, or each one named). Unsupported is the named, expected kind; any other CxfError is a
             # reader refusal and reads the same way in the report.
             report.append(str(e))
+    # Units are inferred over complete composites only: the unit model looks up every child's class.
+    while drop_incomplete(classes, report):
+        pass
     for path, err in infer_bound_units(classes).items():
         report.append(str(err))
         del classes[path]
@@ -930,16 +949,7 @@ def load_classes(root, override=None, quantities=None):
         # A composite whose instance names a class that was left out is left out too, naming that class, and an
         # orient refusal leaves its class out; repeat until nothing more drops. orient is idempotent, so a class
         # oriented in an earlier round is not oriented again.
-        dropped = False
-        for p in sorted(classes):
-            ci = classes[p]
-            if ci.kind != "composite":
-                continue
-            gone = sorted({i.cls for i in ci.insts if i.cls not in classes})
-            if gone:
-                report.append("%s: instantiates %s, left out above" % (p, ", ".join(gone)))
-                del classes[p]
-                dropped = True
+        dropped = drop_incomplete(classes, report)
         for p in sorted(classes):
             ci = classes[p]
             if ci.kind != "composite" or p in oriented:

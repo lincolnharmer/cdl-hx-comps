@@ -2498,3 +2498,46 @@ def test_a_redeclare_still_refuses_by_name():
     doc.nodes["http://example.org#%sBlk" % EX][cxf.S231 + "redeclare"] = "x"
     with pytest.raises(generate.Unsupported, match="uses S231:redeclare, refused by name"):
         _read_extends(doc)
+
+
+# ---- a composite whose child failed to read, before units are inferred ----
+
+GT = OBC + "CDL.Reals.GreaterThreshold"
+
+
+def _failed_child_override():
+    """CXF overrides for load_classes: Example.Top binds its untyped parameter x into gre.t, a Reals.GreaterThreshold
+    (an elementary block, so its unit comes from the unit model), and holds bad, an Example.Bad that carries a
+    redeclare and so fails to read."""
+    ctx = {"S231": cxf.S231, "ex": "http://example.org#"}
+    top = {"@context": ctx, "@graph": [
+        {"@id": "ex:%sTop" % EX, "@type": "S231:Block", "S231:hasParameter": {"@id": "ex:%sTop.x" % EX},
+         "S231:containsBlock": [{"@id": "ex:%sTop.gre" % EX}, {"@id": "ex:%sTop.bad" % EX}]},
+        {"@id": "ex:%sTop.x" % EX, "@type": "S231:Parameter", "S231:isOfDataType": {"@id": "S231:Real"}},
+        {"@id": "ex:%sTop.gre" % EX, "@type": "ex:" + GT, "S231:hasInstance": {"@id": "ex:%sTop.gre.t" % EX}},
+        {"@id": "ex:%sTop.gre.t" % EX, "S231:value": "x"},
+        {"@id": "ex:%sTop.bad" % EX, "@type": "ex:%sBad" % EX}]}
+    gre = {"@context": ctx, "@graph": [
+        {"@id": "ex:" + GT, "@type": "S231:ElementaryBlock", "S231:hasParameter": {"@id": "ex:%s.t" % GT},
+         "S231:hasInput": {"@id": "ex:%s.u" % GT}, "S231:hasOutput": {"@id": "ex:%s.y" % GT}},
+        {"@id": "ex:%s.t" % GT, "@type": "S231:Parameter", "S231:isOfDataType": {"@id": "S231:Real"}, "S231:value": 0},
+        {"@id": "ex:%s.u" % GT, "@type": "S231:RealInput"},
+        {"@id": "ex:%s.y" % GT, "@type": "S231:BooleanOutput"}]}
+    bad = {"@context": ctx, "@graph": [{"@id": "ex:%sBad" % EX, "@type": "S231:Block", "S231:redeclare": "x"}]}
+    return {EX + "Top": top, GT: gre, EX + "Bad": bad}
+
+
+def test_a_composite_whose_child_failed_to_read_is_named_before_units_are_inferred(monkeypatch):
+    """Red when load_classes infers units for a composite whose child class failed to read, so the unit model
+    looks the missing class up and the load ends in a KeyError traceback, instead of leaving the composite out with
+    a line naming the class that failed and the composite that needed it."""
+    import hxemit
+    monkeypatch.setattr(cxf.Cxf, "load", staticmethod(lambda f: cxf.Cxf({"@graph": []})))
+    monkeypatch.setattr(generate, "g36_sources", lambda root, kind: [])
+    monkeypatch.setattr(generate, "hx_rows", lambda c: ({}, {}))
+    monkeypatch.setattr(hxemit, "composed", lambda c, m: {})
+    classes = generate.load_classes(SRC, override=_failed_child_override())
+    report = generate.load_classes.report
+    assert EX + "Top" not in classes and EX + "Bad" not in classes and GT in classes, sorted(classes)
+    assert any(r.startswith(EX + "Bad uses S231:redeclare") for r in report), report
+    assert "%sTop: instantiates %sBad, left out above" % (EX, EX) in report, report
