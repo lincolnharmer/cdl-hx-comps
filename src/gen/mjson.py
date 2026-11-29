@@ -44,6 +44,81 @@ def class_path(doc):
     return (doc["within"] + "." if doc.get("within") else "") + ident
 
 
+def _ident(defn):
+    spec = defn.get("class_specifier") if isinstance(defn, dict) else None
+    if not isinstance(spec, dict):
+        return None
+    return next((s.get("identifier") for s in spec.values() if isinstance(s, dict)), None)
+
+
+def classes(doc):
+    """Qualified name -> definition for every class a json output declares: its stored class and every class nested
+    in it, as a package file nests its classes."""
+    out = {}
+
+    def walk(defn, scope):
+        ident = _ident(defn)
+        if not ident:
+            return
+        out[scope + ident] = defn
+        if isinstance((defn["class_specifier"].get("long_class_specifier") or {}).get("composition"), dict):
+            for el, _ in _elements(defn):
+                if isinstance(el, dict) and isinstance(el.get("class_definition"), dict):
+                    walk(el["class_definition"], scope + ident + ".")
+    for d in doc.get("stored_class_definitions") or []:
+        walk(d, doc["within"] + "." if doc.get("within") else "")
+    return out
+
+
+def _what(el):
+    """One element of a class, named for a refusal: `parameter k`, `component add`, `class Inner`, or its keys."""
+    cc, cd = el.get("component_clause"), el.get("class_definition")
+    if isinstance(cc, dict):
+        names = [str((c.get("declaration") or {}).get("identifier")) for c in cc.get("component_list") or []
+                 if isinstance(c, dict)]
+        return "%s %s" % (cc.get("type_prefix") or "component", ", ".join(names))
+    if isinstance(cd, dict):
+        return "class %s" % _ident(cd)
+    return ", ".join(sorted(k for k in el if k != "description"))
+
+
+def annotation_only(defn):
+    """Why a json class definition is not a block of annotations and a description only, as a phrase, or None when
+    it is. Every element, section, clause or class modification counts, and a __cdl class annotation does (the CXF
+    reader refuses its keys). Refuses a shape this reader does not know."""
+    if not isinstance(defn, dict) or not set(defn) <= {"final", "encapsulated", "class_prefixes", "class_specifier"}:
+        raise CxfError("a class definition of shape %s" % _shape(defn))
+    if defn.get("class_prefixes") not in ("block", "partial block"):
+        return "is a %s, not a block" % defn.get("class_prefixes")
+    spec = defn.get("class_specifier")
+    if not (isinstance(spec, dict) and len(spec) == 1 and isinstance(next(iter(spec.values())), dict)):
+        raise CxfError("a class specifier of shape %s" % _shape(spec))
+    if "long_class_specifier" not in spec:
+        return "is declared by a %s" % next(iter(spec))
+    long = spec["long_class_specifier"]
+    comp = long.get("composition") or {}
+    if not isinstance(comp, dict) or not all(isinstance(comp.get(k) or [], list)
+                                             for k in ("element_list", "element_sections", "annotation")):
+        raise CxfError("a composition of shape %s" % _shape(comp))
+    carried = sorted(set(long) - {"identifier", "description_string", "composition"})
+    carried += sorted(set(comp) - {"element_list", "element_sections", "annotation"})
+    for el in comp.get("element_list") or []:
+        carried.append(_what(el) if isinstance(el, dict) else type(el).__name__)
+    for sec in comp.get("element_sections") or []:
+        if not isinstance(sec, dict):
+            raise CxfError("an element section of shape %s" % _shape(sec))
+        for k in sorted(sec):
+            if k in ("public_element_list", "protected_element_list") and isinstance(sec[k], list):
+                carried += [_what(el) if isinstance(el, dict) else type(el).__name__ for el in sec[k]]
+            else:
+                carried.append(k.replace("_", " "))
+    for a in comp.get("annotation") or []:
+        em = isinstance(a, dict) and (a.get("element_modification_or_replaceable") or {}).get("element_modification")
+        if isinstance(em, dict) and em.get("name") == "__cdl":
+            carried.append("a __cdl annotation")
+    return "carries " + ", ".join(carried) if carried else None
+
+
 def _elements(defn):
     """(element, protected) for every element of a long class definition, public and protected."""
     comp = (defn["class_specifier"].get("long_class_specifier") or {}).get("composition") or {}

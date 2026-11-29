@@ -550,11 +550,15 @@ def element_of(slot, sub):
 ANNOTATION_KEYS = {"@id", "@type", cxf.S231 + "label", cxf.S231 + "description"}
 
 
-def annotation_base(doc, ext, path, known, bases=None):
+def annotation_base(doc, ext, path, known, bases=None, jclasses=None):
     """Check that the base class of one S231:extends of `path` contributes nothing but annotations: a block whose
     node holds a label and a description only, and no node under its name (a parameter, connector, child or
     connection). Decided from the base's content, never its name. Anything else, or a base that cannot be found,
-    refuses by name. `bases` maps a class path to (document, node id); the base is otherwise sought in `doc`."""
+    refuses by name. `bases` maps a class path to (document, node id); the base is otherwise sought in `doc`.
+    An extends written as the base's name, as the converter's CXF writes one, is checked against the base's json
+    declaration in `jclasses` (mjson.classes, mjson.annotation_only)."""
+    if isinstance(ext, str):
+        return _json_annotation_base(ext, path, jclasses or {})
     if not (isinstance(ext, dict) and set(ext) == {"@id"}):
         raise Unsupported("%s extends %r, a form the generator does not read; refused by name" % (path, ext))
     name = local(ext["@id"])
@@ -579,11 +583,33 @@ def annotation_base(doc, ext, path, known, bases=None):
                           % (path, base, ", ".join(members)))
 
 
-def read_class(doc, cid, known, enums, decls=None, design=False, bases=None):
+def _json_annotation_base(name, path, jclasses):
+    """annotation_base for an extends written as a name: the dotted name of a class whose json declaration carries
+    annotations and a description only. A modification, a base with no json declaration, or one of a shape the json
+    reader does not know refuses by name."""
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*", name):
+        raise Unsupported("%s extends %r, a form the generator does not read; refused by name" % (path, name))
+    try:
+        base = resolve_class(name, path, jclasses.keys())
+    except CxfError:
+        raise Unsupported("%s extends %s, which has no json declaration the generator read; refused by name"
+                          % (path, name))
+    try:
+        why = mjson.annotation_only(jclasses[base])
+    except CxfError as e:
+        raise Unsupported("%s extends %s, whose json declaration is %s, which the generator does not read; refused "
+                          "by name" % (path, base, e))
+    if why:
+        raise Unsupported("%s extends %s, which %s; only an extends of annotations is read, refused by name"
+                          % (path, base, why))
+
+
+def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jclasses=None):
     """One CXF class node into ClassInfo. `known` holds every class path the generator knows. `decls` is the class's
     declarations from modelica-json's json output (mjson.read), None for a class with no pinned json output (the
     CDL elementary blocks: Dialog meta is generated for the G36 libs). `design` marks a class from a design package,
-    read under the array refusals of _array. `bases` finds the base class of an extends (annotation_base)."""
+    read under the array refusals of _array. `bases` and `jclasses` find the base class of an extends
+    (annotation_base)."""
     node = doc.node(cid)
     path = local(cid)
     t = local(node.get("@type", ""))
@@ -603,7 +629,7 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None):
     if doc.get(node, "redeclare") is not None:
         raise Unsupported("%s uses S231:redeclare, refused by name" % path)
     for ext in as_list(doc.get(node, "extends")):
-        annotation_base(doc, ext, path, known, bases)
+        annotation_base(doc, ext, path, known, bases, jclasses)
     for k in node:
         lk = k.lower()
         if lk.endswith("hasfmupath") or "extensionblock" in lk or "extenstion" in lk:
@@ -883,9 +909,10 @@ def load_classes(root, override=None, quantities=None):
     docs = [cxf.Cxf.load(root / "kw.cdl/cdl-elementary.jsonld")]
     for f in g36_sources(root, "cxf"):
         docs.append(cxf.Cxf.load(f))
-    decls, bad_json = {}, {}
+    decls, bad_json, jclasses = {}, {}, {}
     for f in g36_sources(root, "json"):
         jdoc = json.loads(f.read_text(encoding="utf-8"))
+        jclasses.update(mjson.classes(jdoc))
         cls = mjson.class_path(jdoc)
         try:
             decls[cls] = mjson.read(jdoc)
@@ -931,7 +958,8 @@ def load_classes(root, override=None, quantities=None):
         try:
             if path in bad_json:
                 raise bad_json[path]
-            classes[path] = read_class(d, nid, known, enums, decls.get(path) if held(path) else None, bases=where)
+            classes[path] = read_class(d, nid, known, enums, decls.get(path) if held(path) else None, bases=where,
+                                       jclasses=jclasses)
         except CxfError as e:
             # A class the generator cannot read is left out with its reason, never half-emitted (zero
             # refusals, or each one named). Unsupported is the named, expected kind; any other CxfError is a
