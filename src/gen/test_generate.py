@@ -100,6 +100,16 @@ def test_old_continuous_names_refuse_naming_the_clause7_class():
         cxf.resolve_class("CDL.Continuous.PID", OBC + "ASHRAE.G36.Generic.TrimAndRespond", {OBC + "CDL.Reals.PID"})
 
 
+def test_a_string_with_line_breaks_is_one_literal_that_reads_back():
+    """Red when a multi-line string, such as an Assert message that runs over several lines, is written with raw line
+    breaks, which no Xeto string literal may hold, so the lib fails to compile; or when the escapes do not read back
+    to the same text."""
+    s = 'Staging order\r\nmay be "wrong" \\ check\nthe table'
+    lit = generate.xs(s)
+    assert "\n" not in lit and "\r" not in lit, lit
+    assert json.loads(lit) == s
+
+
 @pytest.mark.parametrize("case", EXPRESSIONS["refuse"], ids=lambda c: c["src"][:60])
 def test_expression_outside_the_grammar_refuses_quoting_it(case):
     with pytest.raises(cxf.CxfError) as e:

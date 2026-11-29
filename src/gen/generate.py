@@ -1619,7 +1619,8 @@ def fmt_num(v):
 
 
 def xs(s):
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    """A Xeto string literal: a literal may not span lines, so a line break is written as its escape."""
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n") + '"'
 
 
 def header(cls, stamp):
