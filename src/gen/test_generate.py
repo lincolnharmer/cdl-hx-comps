@@ -2439,24 +2439,26 @@ def test_a_link_out_of_one_element_of_a_vectorized_instance_keeps_its_index_in_b
 ICON = EX + "Icon"
 
 
-def _extends_doc(icon=None, members=(), ext=None):
+def _extends_doc(icon=None, members=(), ext=None, raw=False):
     """A CXF document of Example.Blk, a block with input u and output y that extends Example.Icon, and the icon:
     a block carrying a label and a description only, unless `icon` gives its node's other keys. `members` adds
-    nodes under the icon's name; `ext` replaces the extends value."""
+    nodes under the icon's name; `ext` replaces the extends value. `raw` returns the document's dict."""
     node = dict({"@id": "ex:" + ICON, "@type": "S231:Block", "S231:label": "Icon",
                  "S231:description": "Graphics only"}, **(icon or {}))
     blk = {"@id": "ex:%sBlk" % EX, "@type": "S231:Block", "S231:hasInput": {"@id": "ex:%sBlk.u" % EX},
            "S231:hasOutput": {"@id": "ex:%sBlk.y" % EX}, "S231:extends": ext or {"@id": "ex:" + ICON}}
     conns = [{"@id": "ex:%sBlk.%s" % (EX, n), "@type": "S231:" + t, "S231:description": ""}
              for n, t in (("u", "RealInput"), ("y", "RealOutput"))]
-    return cxf.Cxf({"@context": {"S231": cxf.S231, "ex": "http://example.org#"},
-                    "@graph": [blk, node] + conns + [dict(m) for m in members]})
+    g = {"@context": {"S231": cxf.S231, "ex": "http://example.org#"},
+         "@graph": [blk, node] + conns + [dict(m) for m in members]}
+    return g if raw else cxf.Cxf(g)
 
 
-def _read_extends(doc, bases=None):
+def _read_extends(doc, bases=None, jclasses=None):
     known = {cxf.local(nid) for nid, n in doc.nodes.items()
              if n.get("@type") in (cxf.S231 + "Block", cxf.S231 + "ElementaryBlock")}
-    return generate.read_class(doc, "http://example.org#%sBlk" % EX, known, set(), design=True, bases=bases)
+    return generate.read_class(doc, "http://example.org#%sBlk" % EX, known, set(), design=True, bases=bases,
+                               jclasses=jclasses)
 
 
 def test_an_extends_of_a_class_that_carries_only_annotations_is_read():
@@ -2492,7 +2494,7 @@ def test_an_extends_finds_its_base_in_another_document():
     ({"@type": "S231:ElementaryBlock"}, (), None, "whose type is ElementaryBlock"),
     ({}, ({"@id": "ex:%s.y" % ICON, "S231:isConnectedTo": {"@id": "ex:%s.u" % ICON}},), None, "has members %s.y" % ICON),
     ({}, (), {"@id": "ex:%sMissing" % EX}, "extends %sMissing, which the generator cannot find or read" % EX),
-    ({}, (), "Icon", "extends 'Icon', a form the generator does not read"),
+    ({}, (), "Icon(k=1)", "extends 'Icon(k=1)', a form the generator does not read"),
 ])
 def test_an_extends_whose_base_carries_more_than_annotations_refuses_by_name(icon, members, ext, match):
     """Red when an extends whose base contributes parameters, connectors, constants, children, connections, its own
@@ -2910,3 +2912,149 @@ def test_load_classes_unrolls_a_class_that_links_into_an_element(monkeypatch):
     ci = classes[EX + "Top"]
     assert [(i.name, i.cdl_name) for i in ci.insts] == [("sub1_1", "sub1[1]"), ("sub1_2", "sub1[2]")]
     assert set(ci.edges) == {("a1", "sub1_1.u1"), ("a2", "sub1_1.u2"), ("a3", "sub1_2.u1"), ("sub1_1.y", "y1")}
+
+
+# ---- an extends written as the base's name, read from the base's json declaration ----
+
+def _em(name, mod):
+    return {"element_modification_or_replaceable": {"element_modification": {"name": name, "modification": mod}}}
+
+
+ICON_ANNOTATIONS = [
+    _em("Icon", {"class_modification": [{"element_modification_or_replaceable": {"element_modification": {
+        "graphics": [{"name": "Rectangle",
+                      "attribute": {"extent": [{"x": -100, "y": -100}, {"x": 100, "y": 100}]}}]}}}]}),
+    _em("Documentation", {"class_modification": [_em("info", {"equal": True, "expression": {
+        "simple_expression": "\"<html><p>Graphics only.</p></html>\""}})]})]
+
+
+def _icons_json(elements=(), sections=(), prefixes="partial block", annotations=()):
+    """The json output of the package Lib.Icons in the shape the converter writes a package file: an extends clause,
+    then two nested partial blocks, Block and BooleanBlock, each with a description and an Icon and a Documentation
+    annotation only. `elements`, `sections` and `annotations` add to Block's composition; `prefixes` replaces its
+    class prefixes."""
+    def block(ident, comp):
+        return {"class_definition": {"class_prefixes": "partial block", "class_specifier": {"long_class_specifier": {
+            "identifier": ident, "description_string": "Basic graphical layout", "composition": comp}}}}
+    comp = {"annotation": ICON_ANNOTATIONS + list(annotations)}
+    if elements:
+        comp["element_list"] = list(elements)
+    if sections:
+        comp["element_sections"] = list(sections)
+    blk = block("Block", comp)
+    blk["class_definition"]["class_prefixes"] = prefixes
+    pkg = {"identifier": "Icons", "description_string": "Icons for blocks", "composition": {"element_list": [
+        {"extends_clause": {"name": "Lib.Icons.IconsPackage"}}, blk,
+        block("BooleanBlock", {"annotation": ICON_ANNOTATIONS})]}}
+    return {"within": "Lib", "stored_class_definitions": [{"class_prefixes": "package",
+                                                           "class_specifier": {"long_class_specifier": pkg}}]}
+
+
+def _snapshot(ci):
+    """Everything a read class holds, as text: two reads of one class compare equal only if they read alike."""
+    return json.dumps(vars(ci), sort_keys=True, default=lambda o: sorted(o) if isinstance(o, set) else vars(o))
+
+
+def test_an_extends_named_as_text_of_an_annotation_only_block_in_a_package_json_is_read():
+    """Red when an extends that the CXF writes as the base's name refuses its class although the base, a partial
+    block nested in its package's json output, carries only a description and icon and documentation annotations,
+    or when accepting it makes the class read as anything other than the class without the extends."""
+    jclasses = mjson.classes(_icons_json())
+    assert {"Lib.Icons", "Lib.Icons.Block", "Lib.Icons.BooleanBlock"} <= set(jclasses), sorted(jclasses)
+    ci = _read_extends(_extends_doc(ext="Lib.Icons.Block"), jclasses=jclasses)
+    plain = _extends_doc()
+    del plain.nodes["http://example.org#%sBlk" % EX][cxf.S231 + "extends"]
+    assert _snapshot(ci) == _snapshot(_read_extends(plain))
+
+
+PARAM_K = {"component_clause": {"type_prefix": "parameter", "type_specifier": "Real", "component_list": [
+    {"declaration": {"identifier": "k", "modification": {"equal": True, "expression": {"simple_expression": "1"}}},
+     "description": {"description_string": "Gain"}}]}}
+CHILD_ADD = {"component_clause": {"type_specifier": "Buildings.Controls.OBC.CDL.Reals.Add",
+                                  "component_list": [{"declaration": {"identifier": "add"}}]}}
+INPUT_U = {"component_clause": {"type_specifier": "Buildings.Controls.OBC.CDL.Interfaces.RealInput",
+                                "component_list": [{"declaration": {"identifier": "u"}}]}}
+EQUATION = {"equation_section": {"equation": [
+    {"assignment_equation": {"lhs": "y", "rhs": {"simple_expression": "u"}}}]}}
+ALGORITHM = {"algorithm_section": {"statement": [{"assignment_statement": {"identifier": "y", "value": "u"}}]}}
+
+
+@pytest.mark.parametrize("kw,match", [
+    ({"elements": [PARAM_K]}, "carries parameter k"),
+    ({"elements": [CHILD_ADD]}, "carries component add"),
+    ({"elements": [INPUT_U]}, "carries component u"),
+    ({"sections": [{"protected_element_list": [PARAM_K]}]}, "carries parameter k"),
+    ({"sections": [EQUATION]}, "carries equation section"),
+    ({"sections": [ALGORITHM]}, "carries algorithm section"),
+    ({"elements": [{"extends_clause": {"name": "Lib.Icons.Other"}}]}, "carries extends_clause"),
+    ({"annotations": [_em("__cdl", {"class_modification": [_em("extensionBlock", {"equal": True, "expression": {
+        "simple_expression": "true"}})]})]}, "carries a __cdl annotation"),
+    ({"prefixes": "partial model"}, "is a partial model, not a block"),
+])
+def test_an_extends_named_as_text_whose_json_base_carries_more_than_annotations_refuses_by_name(kw, match):
+    """Red when an extends written as the base's name is read although the base's json declaration carries a
+    parameter, a child, a connector, an equation, an algorithm, its own extends or a __cdl annotation, or is no
+    block, so the class would be generated without what its base contributes."""
+    with pytest.raises(generate.Unsupported, match=re.escape("%sBlk extends Lib.Icons.Block, which %s; only an "
+                                                             "extends of annotations is read" % (EX, match))):
+        _read_extends(_extends_doc(ext="Lib.Icons.Block"), jclasses=mjson.classes(_icons_json(**kw)))
+
+
+@pytest.mark.parametrize("ext,jclasses,match", [
+    ("Lib.Icons.Missing", "package", "extends Lib.Icons.Missing, which has no json declaration the generator read"),
+    ("Lib.Icons.Block", None, "extends Lib.Icons.Block, which has no json declaration the generator read"),
+    ("Lib.Icons.Block", "odd", "extends Lib.Icons.Block, whose json declaration is a class definition of shape"),
+])
+def test_an_extends_named_as_text_with_no_readable_json_base_refuses_by_name(ext, jclasses, match):
+    """Red when an extends written as a name is read with no json declaration of the base to check, or with one in a
+    shape the reader does not know, instead of refusing by name and naming the base."""
+    js = {"package": mjson.classes(_icons_json()), "odd": {"Lib.Icons.Block": {"class_prefixes": "partial block",
+                                                                              "class_specifier": {}, "odd": 1}}}
+    with pytest.raises(generate.Unsupported, match=re.escape(match)) as e:
+        _read_extends(_extends_doc(ext=ext), jclasses=js.get(jclasses))
+    assert str(e.value).startswith(EX + "Blk") and str(e.value).endswith("refused by name"), e.value
+
+
+def _composite_blk(ext):
+    """Example.Blk as a composite for load_classes: u into gre, a Reals.GreaterThreshold, whose y is Blk's y. `ext`
+    is its S231:extends, or None for none."""
+    blk = EX + "Blk"
+    g = _extends_doc(ext=ext, raw=True)
+    g["@graph"] = [n for n in g["@graph"] if n["@id"] != "ex:" + ICON]
+    for n in g["@graph"]:
+        if n["@id"] == "ex:" + blk:
+            n["S231:containsBlock"] = {"@id": "ex:%s.gre" % blk}
+            if ext is None:
+                del n["S231:extends"]
+        elif n["@id"] == "ex:%s.u" % blk:
+            n["S231:isConnectedTo"] = {"@id": "ex:%s.gre.u" % blk}
+        elif n["@id"] == "ex:%s.y" % blk:
+            n["@type"] = "S231:BooleanOutput"
+    g["@graph"] += [{"@id": "ex:%s.gre" % blk, "@type": "ex:" + GT, "S231:hasInstance": {"@id": "ex:%s.gre.t" % blk}},
+                    {"@id": "ex:%s.gre.t" % blk, "S231:value": 0},
+                    {"@id": "ex:%s.gre.y" % blk, "S231:isConnectedTo": {"@id": "ex:%s.y" % blk}}]
+    return {blk: g, GT: _failed_child_override()[GT]}
+
+
+def test_a_base_package_json_beside_the_sources_is_read_but_never_generated(monkeypatch, tmp_path, restore_load_tables):
+    """Red when load_classes does not find a base in a package json file placed among the json sources, so the class
+    that extends it refuses; when it treats that file as a class to generate, emitting or reporting it or a
+    declaration in it the json reader refuses; or when the class that extends the base emits anything other than
+    the same class without the extends."""
+    f = tmp_path / "kw.cdl.g36.common/json/Lib/Icons.json"
+    f.parent.mkdir(parents=True)
+    pkg = _icons_json()
+    pkg["stored_class_definitions"][0]["class_specifier"]["long_class_specifier"]["composition"]["element_list"].append(
+        {"component_clause": {"type_prefix": "parameter", "type_specifier": "Real", "component_list": [
+            {"declaration": {"identifier": "k"}, "description": {"annotation": [_em("Dialog", {"class_modification": [
+                _em("connectorSizing", {"equal": True, "expression": {"simple_expression": "true"}})]})]}}]}})
+    f.write_text(json.dumps(pkg), encoding="utf-8")
+    monkeypatch.setattr(cxf.Cxf, "load", staticmethod(lambda p: cxf.Cxf({"@graph": []})))
+    monkeypatch.setattr(generate, "g36_sources", lambda root, kind: [f] if kind == "json" else [])
+    blk, stamp = EX + "Blk", _stamp()
+    classes = generate.load_classes(SRC, override=_composite_blk("Lib.Icons.Block"))
+    report = generate.load_classes.report
+    assert sorted(classes) == [blk, GT] and not report, (sorted(classes), report)
+    got = generate.emit_class(classes[blk], classes, stamp)
+    plain = generate.load_classes(SRC, override=_composite_blk(None))
+    assert got == generate.emit_class(plain[blk], plain, stamp)
