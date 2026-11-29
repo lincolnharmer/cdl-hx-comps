@@ -695,9 +695,7 @@ def unroll_element_sinks(ci, classes):
             if _kind(ci, x, classes) == "sink":
                 raise err(owner, a, b, "no generated form carries a link into %s[%s], one element of the class's own "
                                        "connector %s" % (x, i, x))
-            # the resolver reads an element source only as an element of a vectorized child (gai[1].y)
-            raise err(owner, a, b, "no generated form carries a link from %s[%s], one element of the class's own "
-                                   "connector %s" % (x, i, x))
+            return "%s[%s]" % (x, i)
         inst = ci.inst(head)
         c = classes[inst.cls].conn(conn) if inst is not None else None
         if c is None:
@@ -711,9 +709,6 @@ def unroll_element_sinks(ci, classes):
             return "%s[%s].%s" % (head, i, conn)
         if c.size is None or _conn_shape(inst, classes[inst.cls], c) != shape:
             raise err(owner, a, b, "%s is not of size %s" % (x, size))
-        if _kind(ci, x, classes) != "sink":
-            raise err(owner, a, b, "no generated form carries a link from %s.%s[%s], one element of the vector "
-                                   "output of %s" % (head, conn, i, head))
         return "%s.%s[%s]" % (head, conn, i)
 
     def rename(x, a, b):

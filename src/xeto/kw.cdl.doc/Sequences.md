@@ -121,16 +121,14 @@ seq: example::ArrSum? <cdlInstance, cdlName:"seq", cdlBind:{nZon:"3"}> {
 }
 ```
 
-A link into one element of a vectorized child, CDL's `connect(a1, sub1[1].u1)` for `sub1[2]`, unrolls that child. Every element of a vectorized child shares one body, so the generator writes one scalar child per element instead. The elements are named and ordered as the resolver names the elements it expands: `sub1_1` and `sub1_2`, row by row, and `x_1_2` for two dimensions. Each carries its CDL name and its own element's bindings. A brace literal such as `k={1.5,2}` gives each element its item. A scalar, an `each` modifier or a `fill` of the child's size gives every element the same value. Every connect that touches the child moves onto its elements. `sub1[1].u1` becomes `sub1_1.u1`, and a whole-vector `connect(gai.y, sub1.u2)` from a vectorized child `gai[2]` becomes one link per element, from `gai[1].y` into `sub1_1.u2` and from `gai[2].y` into `sub1_2.u2`:
+A link into one element of a vectorized child, CDL's `connect(a1, sub1[1].u1)` for `sub1[2]`, unrolls that child. Every element of a vectorized child shares one body, so the generator writes one scalar child per element instead. The elements are named and ordered as the resolver names the elements it expands: `sub1_1` and `sub1_2`, row by row, and `x_1_2` for two dimensions. Each carries its CDL name and its own element's bindings. A brace literal such as `k={1.5,2}` gives each element its item. A scalar, an `each` modifier or a `fill` of the child's size gives every element the same value. Every connect that touches the child moves onto its elements. `sub1[1].u1` becomes `sub1_1.u1`, and a whole-vector `connect(v, sub1.u2)` becomes one link per element, from `v[1]` into `sub1_1.u2` and from `v[2]` into `sub1_2.u2`:
 
 ```
 sub1_1: hx.comps::Subtract? <cdlInstance, cdlName:"sub1[1]", cdlOf:@kw.cdl::cdl-RealsSubtract> {
   inA: <link:"a1">
-  inB: <link:"gai[1].out">
+  inB: <link:"v[1]">
 }
 ```
-
-A whole-vector connect whose elements would come from one element of the class's own vector input (`v[1]`) or of a scalar child's vector output (`x.y[1]`) refuses by name, because the resolver reads an element source only as an element of a vectorized child.
 
 A child whose elements are only read is not unrolled. A link out of one element keeps its index in the link text, as in `link:"mul[1].out"`, and the resolver reads it from that element. What the generator cannot split or write refuses the class by name, naming the connect, so no link is lost: a size that is no integer literal, a binding that may be an array, a link into one element of the class's own output, or a link into an element of a vectorized child that is not unrolled.
 
