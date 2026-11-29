@@ -2389,8 +2389,7 @@ def test_a_link_into_one_element_of_a_vectorized_instance_unrolls_it_in_both_for
     into mul.u1, the last one winning (the hx.comps form), or are left out of the body (emit_class's form), so two
     of three links vanish with no error. The unroll makes each element its own instance, mul_1 to mul_3, and an
     emit that meets an element link the unroll did not rewrite still refuses the class by name."""
-    classes = _vector_classes([("a1", "mul[1].u1"), ("a2", "mul[2].u1"), ("a3", "mul[3].u1"),
-                               ("v", "mul.u2"), ("mul[1].y", "y1")])
+    classes = _vector_classes([("a1", "mul[1].u1"), ("a2", "mul[2].u1"), ("a3", "mul[3].u1"), ("mul[1].y", "y1")])
     plain, hx, _ = _emit_vector(classes, monkeypatch)
     want = re.escape("%sTop: connect(a1, mul[1].u1) links into element 1 of the vectorized instance mul" % EX)
     for emit in (plain, hx):
@@ -2399,11 +2398,10 @@ def test_a_link_into_one_element_of_a_vectorized_instance_unrolls_it_in_both_for
     generate.unroll_element_sinks(classes[EX + "Top"], classes)
     p, h = plain(), hx()
     for i, a in ((1, "a1"), (2, "a2"), (3, "a3")):
-        assert re.search(r'(?m)^  mul_%d: \S+ <cdlInstance, cdlName:"mul\[%d\]"> \{\n    u1: <link:"%s">\n'
-                         r'    u2: <link:"v\[%d\]">\n  \}' % (i, i, a, i), p), p
+        assert re.search(r'(?m)^  mul_%d: \S+ <cdlInstance, cdlName:"mul\[%d\]"> \{\n    u1: <link:"%s">\n  \}'
+                         % (i, i, a), p), p
         assert re.search(r'(?m)^  mul_%d: hx\.comps::Multiply\? <cdlInstance, cdlName:"mul\[%d\]", '
-                         r'cdlOf:@kw\.cdl::cdl-RealsMultiply> \{\n    inA: <link:"%s">\n    inB: <link:"v\[%d\]">\n  \}'
-                         % (i, i, a, i), h), h
+                         r'cdlOf:@kw\.cdl::cdl-RealsMultiply> \{\n    inA: <link:"%s">\n  \}' % (i, i, a), h), h
     assert re.search(r'^  y1: .*link:"mul_1\.y"', p, re.M) and re.search(r'^  y1: .*link:"mul_1\.out"', h, re.M)
     assert not re.search(r"^  mul:", p + h, re.M)
 
@@ -2645,13 +2643,12 @@ def test_an_each_or_scalar_modifier_gives_every_element_the_same_value(k, monkey
 
 
 @pytest.mark.parametrize("src,extra,want", [
-    ("v", [], "v[%d]"),                                                  # a vector input of the class
     ("gai.y", [("a1", "gai[1].u"), ("a2", "gai[2].u")], "gai_%d.y"),     # another unrolled instance
     ("gai.y", [("v", "gai.u")], "gai[%d].y"),                            # a vectorized instance left as it is
 ])
 def test_a_whole_vector_connect_into_an_unrolled_instance_becomes_one_link_per_element(src, extra, want, monkeypatch):
-    """Red when connect(v, sub1.u2) into an unrolled sub1 is dropped, lands on one element, or is written for both
-    elements from the whole vector v instead of from v[1] and v[2]."""
+    """Red when connect(gai.y, sub1.u2) into an unrolled sub1 is dropped, lands on one element, or is written for
+    both elements from the whole vector instead of from each element of it."""
     classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), (src, "sub1.u2"),
                                ("sub1[1].y", "y1")] + extra)
     plain, hx, _ = _emit_unrolled(classes, monkeypatch)
@@ -2662,10 +2659,19 @@ def test_a_whole_vector_connect_into_an_unrolled_instance_becomes_one_link_per_e
         assert '    inB: <link:"%s">' % (want % i).replace(".y", ".out") in hx, hx
 
 
+def test_a_whole_vector_connect_from_an_element_no_resolver_reads_refuses_by_name():
+    """Red when connect(v, sub1.u2), from the class's own vector input, is expanded to links from v[1] and v[2], a
+    link text no resolver reads, so the class generates and fails far from the cause. It must refuse by name."""
+    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("v", "sub1.u2"), ("sub1[1].y", "y1")])
+    with pytest.raises(cxf.CxfError, match=re.escape("no generated form carries a link from v[1], one element of "
+                                                     "the class's own connector v")):
+        generate.unroll_element_sinks(classes[EX + "Top"], classes)
+
+
 def test_an_element_source_of_an_unrolled_instance_moves_and_a_source_only_instance_stays(monkeypatch):
     """Red when connect(sub1[1].y, y1) keeps reading sub1[1] after sub1 is unrolled (a link to a slot that no longer
     exists), or when gai, whose elements are only read as sources, is unrolled although its vectorized form works."""
-    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("v", "sub1.u2"), ("sub1[1].y", "y1"),
+    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("sub1[1].y", "y1"),
                                ("v", "gai.u"), ("gai[2].y", "y2")])
     plain, hx, _ = _emit_unrolled(classes, monkeypatch)
     top = classes[EX + "Top"]
@@ -2712,7 +2718,7 @@ def test_an_unroll_the_generator_cannot_write_refuses_its_class_by_name(k, size,
 ])
 def test_the_unrolled_form_round_trips_against_the_source_in_both_readers(mod, k, ok, monkeypatch):
     """Red when either round-trip reader reads sub1_1 and sub1_2 back as two components the source does not declare,
-    reads their links on sub1_1 instead of sub1[1], loses k={1.5,2}, cannot match the whole-vector connect(v,
+    reads their links on sub1_1 instead of sub1[1], loses k={1.5,2}, cannot match the whole-vector connect(gai.y,
     sub1.u2) with its two element links, or reads one value on every element as different from the source's
     `each`, fill or brace spelling of it. Swapped values of k must show as a binding difference, so the check is
     not vacuous."""
@@ -2721,24 +2727,23 @@ def test_the_unrolled_form_round_trips_against_the_source_in_both_readers(mod, k
     src = """block Top
   Buildings.Controls.OBC.CDL.Interfaces.RealInput a1;
   Buildings.Controls.OBC.CDL.Interfaces.RealInput a2;
-  Buildings.Controls.OBC.CDL.Interfaces.RealInput v[2];
   Buildings.Controls.OBC.CDL.Interfaces.RealOutput y1;
   Buildings.Controls.OBC.CDL.Reals.Subtract sub1[2];
   Buildings.Controls.OBC.CDL.Reals.MultiplyByParameter gai[2](%s);
 equation
   connect(a1, sub1[1].u1);
   connect(a2, sub1[2].u1);
-  connect(v, sub1.u2);
+  connect(gai.y, sub1.u2);
   connect(a1, gai[1].u);
   connect(a2, gai[2].u);
   connect(gai[1].y, y1);
 end Top;""" % mod
     want = mo_reader.read(src, EX + "Top")
     want["ports"] = {"sub1.u1": "in", "sub1.u2": "in", "sub1.y": "out", "gai.u": "in", "gai.y": "out"}
-    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("v", "sub1.u2"), ("a1", "gai[1].u"),
+    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("gai.y", "sub1.u2"), ("a1", "gai[1].u"),
                                ("a2", "gai[2].u"), ("gai[1].y", "y1")], k=k)
     top = classes[EX + "Top"]
-    top.params, top.conns = [], [c for c in top.conns if c.name in ("a1", "a2", "v", "y1")]
+    top.params, top.conns = [], [c for c in top.conns if c.name in ("a1", "a2", "y1")]
     plain, hx, mapped = _emit_unrolled(classes, monkeypatch)
     for got in (generate.parse_generated(plain, EX + "Top", classes),
                 hxemit.parse_mapped(hx, EX + "Top", mapped, classes)):
