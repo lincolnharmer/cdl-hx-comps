@@ -2421,3 +2421,80 @@ def test_a_link_out_of_one_element_of_a_vectorized_instance_keeps_its_index_in_b
     want = {("v", "mul.u1"), ("w", "mul.u2"), ("mul[1].y", "y1"), ("mul[2].y", "y2")}
     assert generate.parse_generated(p, EX + "Top", classes)["links"] == want
     assert hxemit.parse_mapped(h, EX + "Top", mapped, classes)["links"] == want
+
+
+# ---- an extends of a class that carries only annotations ----
+
+ICON = EX + "Icon"
+
+
+def _extends_doc(icon=None, members=(), ext=None):
+    """A CXF document of Example.Blk, a block with input u and output y that extends Example.Icon, and the icon:
+    a block carrying a label and a description only, unless `icon` gives its node's other keys. `members` adds
+    nodes under the icon's name; `ext` replaces the extends value."""
+    node = dict({"@id": "ex:" + ICON, "@type": "S231:Block", "S231:label": "Icon",
+                 "S231:description": "Graphics only"}, **(icon or {}))
+    blk = {"@id": "ex:%sBlk" % EX, "@type": "S231:Block", "S231:hasInput": {"@id": "ex:%sBlk.u" % EX},
+           "S231:hasOutput": {"@id": "ex:%sBlk.y" % EX}, "S231:extends": ext or {"@id": "ex:" + ICON}}
+    conns = [{"@id": "ex:%sBlk.%s" % (EX, n), "@type": "S231:" + t, "S231:description": ""}
+             for n, t in (("u", "RealInput"), ("y", "RealOutput"))]
+    return cxf.Cxf({"@context": {"S231": cxf.S231, "ex": "http://example.org#"},
+                    "@graph": [blk, node] + conns + [dict(m) for m in members]})
+
+
+def _read_extends(doc, bases=None):
+    known = {cxf.local(nid) for nid, n in doc.nodes.items()
+             if n.get("@type") in (cxf.S231 + "Block", cxf.S231 + "ElementaryBlock")}
+    return generate.read_class(doc, "http://example.org#%sBlk" % EX, known, set(), design=True, bases=bases)
+
+
+def test_an_extends_of_a_class_that_carries_only_annotations_is_read():
+    """Red when every extends refuses its class, even one whose base contributes nothing but its label and
+    description, or when accepting it drops or invents a connector."""
+    ci = _read_extends(_extends_doc())
+    assert [(c.name, c.direction) for c in ci.conns] == [("u", "in"), ("y", "out")] and not ci.params
+
+
+def test_an_extends_finds_its_base_in_another_document():
+    """Red when a base class defined in another CXF document, the way load_classes holds every class, is not
+    found and the extends refuses, or is found by its name without reading its content."""
+    doc = _extends_doc()
+    other = cxf.Cxf({"@context": {"S231": cxf.S231, "ex": "http://example.org#"},
+                     "@graph": [dict(doc.nodes["http://example.org#" + ICON])]})
+    del doc.nodes["http://example.org#" + ICON]
+    known = {EX + "Blk", ICON}
+    bases = {ICON: (other, "http://example.org#" + ICON)}
+    ci = generate.read_class(doc, "http://example.org#%sBlk" % EX, known, set(), design=True, bases=bases)
+    assert [c.name for c in ci.conns] == ["u", "y"]
+    other.nodes["http://example.org#" + ICON][cxf.S231 + "hasParameter"] = {"@id": "ex:%s.k" % ICON}
+    with pytest.raises(generate.Unsupported, match="carries hasParameter"):
+        generate.read_class(doc, "http://example.org#%sBlk" % EX, known, set(), design=True, bases=bases)
+
+
+@pytest.mark.parametrize("icon,members,ext,match", [
+    ({"S231:hasParameter": {"@id": "ex:%s.k" % ICON}}, (), None, "carries hasParameter"),
+    ({"S231:hasInput": {"@id": "ex:%s.u2" % ICON}}, (), None, "carries hasInput"),
+    ({"S231:hasOutput": {"@id": "ex:%s.y2" % ICON}}, (), None, "carries hasOutput"),
+    ({"S231:hasConstant": {"@id": "ex:%s.c" % ICON}}, (), None, "carries hasConstant"),
+    ({"S231:containsBlock": {"@id": "ex:%s.add" % ICON}}, (), None, "carries containsBlock"),
+    ({"S231:extends": {"@id": "ex:%sOther" % EX}}, (), None, "carries extends"),
+    ({"@type": "S231:ElementaryBlock"}, (), None, "whose type is ElementaryBlock"),
+    ({}, ({"@id": "ex:%s.y" % ICON, "S231:isConnectedTo": {"@id": "ex:%s.u" % ICON}},), None, "has members %s.y" % ICON),
+    ({}, (), {"@id": "ex:%sMissing" % EX}, "extends %sMissing, which the generator cannot find or read" % EX),
+    ({}, (), "Icon", "extends 'Icon', a form the generator does not read"),
+])
+def test_an_extends_whose_base_carries_more_than_annotations_refuses_by_name(icon, members, ext, match):
+    """Red when an extends whose base contributes parameters, connectors, constants, children, connections, its own
+    extends or the behavior of an elementary block is read as if it contributed nothing, or when a base the
+    generator cannot find, or an extends it cannot read, is accepted instead of refused by name."""
+    with pytest.raises(generate.Unsupported, match=re.escape(match)) as e:
+        _read_extends(_extends_doc(icon, members, ext))
+    assert str(e.value).startswith(EX + "Blk"), e.value
+
+
+def test_a_redeclare_still_refuses_by_name():
+    """Red when reading an extends also let a redeclare through."""
+    doc = _extends_doc()
+    doc.nodes["http://example.org#%sBlk" % EX][cxf.S231 + "redeclare"] = "x"
+    with pytest.raises(generate.Unsupported, match="uses S231:redeclare, refused by name"):
+        _read_extends(doc)

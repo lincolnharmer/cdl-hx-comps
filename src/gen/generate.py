@@ -546,11 +546,44 @@ def element_of(slot, sub):
     return "%s[%s]" % (m.group(1), ",".join(x for x in m.groups()[1:] if x))
 
 
-def read_class(doc, cid, known, enums, decls=None, design=False):
+# The keys of a class node that carry no content of the class: what an extends of it may hold and still be read.
+ANNOTATION_KEYS = {"@id", "@type", cxf.S231 + "label", cxf.S231 + "description"}
+
+
+def annotation_base(doc, ext, path, known, bases=None):
+    """Check that the base class of one S231:extends of `path` contributes nothing but annotations: a block whose
+    node holds a label and a description only, and no node under its name (a parameter, connector, child or
+    connection). Decided from the base's content, never its name. Anything else, or a base that cannot be found,
+    refuses by name. `bases` maps a class path to (document, node id); the base is otherwise sought in `doc`."""
+    if not (isinstance(ext, dict) and set(ext) == {"@id"}):
+        raise Unsupported("%s extends %r, a form the generator does not read; refused by name" % (path, ext))
+    name = local(ext["@id"])
+    try:
+        base = resolve_class(name, path, known)
+    except CxfError:
+        base = None
+    bdoc, bid = (bases or {}).get(base) or (doc, next((n for n in doc.nodes if local(n) == base), None))
+    bnode = bdoc.nodes.get(bid) if base is not None and bid is not None else None
+    if bnode is None:
+        raise Unsupported("%s extends %s, which the generator cannot find or read; refused by name" % (path, name))
+    if bnode.get("@type") != cxf.S231 + "Block":
+        raise Unsupported("%s extends %s, whose type is %s, not a block of annotations only; refused by name"
+                          % (path, base, local(bnode.get("@type")) or "missing"))
+    extra = sorted(k.replace(cxf.S231, "") for k in bnode if k not in ANNOTATION_KEYS)
+    if extra:
+        raise Unsupported("%s extends %s, which carries %s; only an extends of annotations is read, refused by name"
+                          % (path, base, ", ".join(extra)))
+    members = sorted(local(n) for n in bdoc.nodes if local(n).startswith(base + "."))
+    if members:
+        raise Unsupported("%s extends %s, which has members %s; only an extends of annotations is read, refused by name"
+                          % (path, base, ", ".join(members)))
+
+
+def read_class(doc, cid, known, enums, decls=None, design=False, bases=None):
     """One CXF class node into ClassInfo. `known` holds every class path the generator knows. `decls` is the class's
     declarations from modelica-json's json output (mjson.read), None for a class with no pinned json output (the
     CDL elementary blocks: Dialog meta is generated for the G36 libs). `design` marks a class from a design package,
-    read under the array refusals of _array."""
+    read under the array refusals of _array. `bases` finds the base class of an extends (annotation_base)."""
     node = doc.node(cid)
     path = local(cid)
     t = local(node.get("@type", ""))
@@ -567,9 +600,10 @@ def read_class(doc, cid, known, enums, decls=None, design=False):
                 pass
         ci.items.sort()
         return ci
-    for refused in ("extends", "redeclare"):
-        if doc.get(node, refused) is not None:
-            raise Unsupported("%s uses S231:%s, refused by name" % (path, refused))
+    if doc.get(node, "redeclare") is not None:
+        raise Unsupported("%s uses S231:redeclare, refused by name" % path)
+    for ext in as_list(doc.get(node, "extends")):
+        annotation_base(doc, ext, path, known, bases)
     for k in node:
         lk = k.lower()
         if lk.endswith("hasfmupath") or "extensionblock" in lk or "extenstion" in lk:
@@ -881,7 +915,7 @@ def load_classes(root, override=None, quantities=None):
         try:
             if path in bad_json:
                 raise bad_json[path]
-            classes[path] = read_class(d, nid, known, enums, decls.get(path) if held(path) else None)
+            classes[path] = read_class(d, nid, known, enums, decls.get(path) if held(path) else None, bases=where)
         except CxfError as e:
             # A class the generator cannot read is left out with its reason, never half-emitted (zero
             # refusals, or each one named). Unsupported is the named, expected kind; any other CxfError is a
