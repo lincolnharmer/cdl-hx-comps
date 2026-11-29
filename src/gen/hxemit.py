@@ -648,7 +648,7 @@ class Mapper:
         subnames = g.slot_names([p.name for p in sub.params] + [c.name for c in sub.conns] + [x.name for x in sub.insts],
                                 sub.path)
         slot = self.names[inst.name]
-        meta = ["cdlInstance", "cdlName:" + g.xs(inst.name)]
+        meta = ["cdlInstance", "cdlName:" + g.xs(inst.cdl_name)]
         row = self.row_of(inst)
         if row is not None:
             meta.append("cdlOf:@kw.cdl::cdl-" + row["name"])
@@ -1211,4 +1211,4 @@ def parse_mapped(text, cls, mapped, classes):
             comp["binds"].pop(d, None)
     for slot, meta in conn_links:
         add_link(meta.get("link"), slot, meta)
-    return res
+    return g.fold_elements(res)
