@@ -629,8 +629,10 @@ def unroll_element_sinks(ci, classes):
     instance per element: sub1_1 and sub1_2 (x_1_2 for two dimensions), named and ordered row-major as the resolver
     names the elements it expands, each with cdlName sub1[1] and its element's bindings. Every connect that touches
     the instance moves onto the elements: sub1[1].u1 to sub1_1.u1, and a whole-vector connect(v, sub1.u2) to one
-    connect per element, v[1] to sub1_1.u2. An instance whose elements are only read is left as it is. Whatever the
-    generator cannot split per element or write refuses the class by name, naming the connect."""
+    connect per element, v[1] to sub1_1.u2. The set grows to a fixpoint: a vectorized instance a whole-vector connect
+    joins to one in the set, connect(sub1.y, abs2.u), joins it, since its elements would otherwise take links one by
+    one. An instance whose elements are only read, or that joins only instances left vectorized, is left as it is.
+    Whatever the generator cannot split per element or write refuses the class by name, naming the connect."""
     trigger = {}
     for a, b in sorted(ci.edges):
         for x in (a, b):
@@ -639,6 +641,19 @@ def unroll_element_sinks(ci, classes):
             if "." in x and head != base_name(head) and inst is not None and inst.size is not None \
                     and _kind(ci, x, classes) == "sink":
                 trigger.setdefault(inst.name, (a, b))
+
+    def whole(x):
+        """The vectorized instance a whole-vector endpoint (abs2.u, no index) names; else None."""
+        inst = ci.inst(x.split(".")[0]) if "." in x and "[" not in x else None
+        return inst.name if inst is not None and inst.size is not None else None
+    grown = bool(trigger)
+    while grown:
+        grown = False
+        for a, b in sorted(ci.edges):
+            ends = [whole(a), whole(b)]
+            if None not in ends and (ends[0] in trigger) != (ends[1] in trigger):
+                trigger[ends[1] if ends[0] in trigger else ends[0]] = (a, b)
+                grown = True
     if not trigger:
         return
 
@@ -701,11 +716,8 @@ def unroll_element_sinks(ci, classes):
         if c is None:
             raise err(owner, a, b, "%s is not a connector" % x)
         if inst.size is not None:
-            if c.size is not None or (shapes.get(head) or literal_shape(inst.size)) != shape:
+            if c.size is not None or shapes[head] != shape:     # the fixpoint unrolled every instance joined here
                 raise err(owner, a, b, "%s is not of size %s" % (x, size))
-            if head not in shapes and _kind(ci, x, classes) == "sink":
-                raise err(owner, a, b, "no generated form carries a link into %s[%s].%s, one element of the "
-                                       "vectorized instance %s, which is not unrolled" % (head, i, conn, head))
             return "%s[%s].%s" % (head, i, conn)
         if c.size is None or _conn_shape(inst, classes[inst.cls], c) != shape:
             raise err(owner, a, b, "%s is not of size %s" % (x, size))

@@ -130,7 +130,7 @@ sub1_1: hx.comps::Subtract? <cdlInstance, cdlName:"sub1[1]", cdlOf:@kw.cdl::cdl-
 }
 ```
 
-A child whose elements are only read is not unrolled. A link out of one element keeps its index in the link text, as in `link:"mul[1].out"`, and the resolver reads it from that element. What the generator cannot split or write refuses the class by name, naming the connect, so no link is lost: a size that is no integer literal, a binding that may be an array, a link into one element of the class's own output, or a link into an element of a vectorized child that is not unrolled.
+The unroll spreads along whole-vector connects. A vectorized child that one joins to an unrolled child, `connect(sub1.y, abs2.u)` for `abs2[2]`, unrolls too, and so does any child joined to it, until no more join. `sub1_1.y` then links into `abs2_1.u`. A child whose elements are only read, or that joins only children left vectorized, is not unrolled. A link out of one element keeps its index in the link text, as in `link:"mul[1].out"`, and the resolver reads it from that element. What the generator cannot split or write refuses the class by name, naming the connect, so no link is lost: a size that is no integer literal, a binding that may be an array, or a link into one element of the class's own output.
 
 # Top-level composites
 
