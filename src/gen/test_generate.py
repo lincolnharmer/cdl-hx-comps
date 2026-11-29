@@ -100,6 +100,16 @@ def test_old_continuous_names_refuse_naming_the_clause7_class():
         cxf.resolve_class("CDL.Continuous.PID", OBC + "ASHRAE.G36.Generic.TrimAndRespond", {OBC + "CDL.Reals.PID"})
 
 
+def test_a_string_with_line_breaks_is_one_literal_that_reads_back():
+    """Red when a multi-line string, such as an Assert message that runs over several lines, is written with raw line
+    breaks, which no Xeto string literal may hold, so the lib fails to compile; or when the escapes do not read back
+    to the same text."""
+    s = 'Staging order\r\nmay be "wrong" \\ check\nthe table'
+    lit = generate.xs(s)
+    assert "\n" not in lit and "\r" not in lit, lit
+    assert json.loads(lit) == s
+
+
 @pytest.mark.parametrize("case", EXPRESSIONS["refuse"], ids=lambda c: c["src"][:60])
 def test_expression_outside_the_grammar_refuses_quoting_it(case):
     with pytest.raises(cxf.CxfError) as e:
@@ -2175,6 +2185,37 @@ def test_an_element_slot_reads_back_as_the_element_it_links(monkeypatch):
     assert hxemit.parse_mapped(mapped, EX + "Top", {}, classes)["links"] == want
 
 
+def test_a_vector_enumeration_parameter_carries_the_enumeration_s_spec_ref(monkeypatch):
+    """Red when a vector parameter of an enumeration, stages[nSta], is written with cdlType the enumeration's dotted
+    class name while the scalar one beside it, stage, carries the spec ref (a resolver looks the type up as a qname
+    and cannot give the vector a value), in either form or either reader, or when its default is not each item
+    written as the scalar default's item, under the enumeration's class."""
+    import hxemit
+    enum = OBC + "ASHRAE.G36.Types.ExampleStages"
+    ref = "kw.cdl.g36.common::TypesExampleStages"
+    assert generate.spec_ref(enum) == ref
+    stages = generate.ClassInfo(enum, "enum", "")
+    stages.items = ["Off", "One", "Two"]
+    top = generate.ClassInfo(EX + "Top", "composite", "")
+    top.params = [generate.Param("nSta", "Integer", 2.0, None, None, None, False, False, ""),
+                  generate.Param("stage", enum, None, enum + ".One", None, None, False, False, ""),
+                  generate.Param("stages", enum, None, "{%s.One,%s.Two}" % (enum, enum), None, None, False, False, "")]
+    top.params[2].raw_size, top.params[2].size, top.params[2].dims = "(nSta)", "nSta", 1
+    classes = {enum: stages, EX + "Top": top}
+    plain = "\n".join(generate.emit_class(top, classes, STAMP))
+    hx = "\n".join(hxemit.Mapper(top, classes, {}).emit(STAMP, "Top", "kw.cdl::CdlBlock", True))
+    for text in (plain, hx):
+        assert '  stage: %s? <cdlParam, cdlName:"stage", cdlType:"%s">' % (ref, ref) in text, text
+        assert re.search(r'(?m)^  stages: List\? <cdlParam, cdlName:"stages", cdlType:"%s", ' % re.escape(ref), text), text
+        assert 'cdlType:"%s' % OBC not in text, text
+    for got in (generate.parse_generated(plain, EX + "Top", classes), hxemit.parse_mapped(hx, EX + "Top", {}, classes)):
+        assert got["params"]["stage"]["type"] == got["params"]["stages"]["type"] == ref
+        assert got["params"]["stage"]["default"] == "One"
+        items = got["params"]["stages"]["default"].strip("{}").split(",")
+        assert [i.rsplit(".", 1) for i in items] == [[enum, "One"], [enum, "Two"]]
+        assert all(i.rsplit(".", 1)[1] in stages.items for i in items)
+
+
 @pytest.mark.parametrize("edge,match", [
     ("sub.w[1]", "links an element of %sVec.w, which is not an array connector"),
     ("sub.u[k]", "is not indexed by integer literals"),
@@ -2384,25 +2425,36 @@ def _emit_vector(classes, monkeypatch):
     return plain, hx, mapped
 
 
-def test_a_link_into_one_element_of_a_vectorized_instance_refuses_its_class_in_both_forms(monkeypatch):
+def test_a_link_into_one_element_of_a_vectorized_instance_unrolls_it_in_both_forms(monkeypatch):
     """Red when connect(a1, mul[1].u1), connect(a2, mul[2].u1) and connect(a3, mul[3].u1) are written as one link
     into mul.u1, the last one winning (the hx.comps form), or are left out of the body (emit_class's form), so two
-    of three links vanish with no error. The resolver gives every element of a vectorized child one body, sliced
-    from a driver of the child's shape, so no generated form can carry a link into one element."""
+    of three links vanish with no error. The unroll makes each element its own instance, mul_1 to mul_3, and an
+    emit that meets an element link the unroll did not rewrite still refuses the class by name."""
     classes = _vector_classes([("a1", "mul[1].u1"), ("a2", "mul[2].u1"), ("a3", "mul[3].u1"),
-                               ("v", "mul.u2"), ("mul.y", "y1")])
+                               ("v", "mul.u2"), ("mul[1].y", "y1")])
     plain, hx, _ = _emit_vector(classes, monkeypatch)
     want = re.escape("%sTop: connect(a1, mul[1].u1) links into element 1 of the vectorized instance mul" % EX)
     for emit in (plain, hx):
         with pytest.raises(cxf.CxfError, match=want):
             emit()
+    generate.unroll_element_sinks(classes[EX + "Top"], classes)
+    p, h = plain(), hx()
+    for i, a in ((1, "a1"), (2, "a2"), (3, "a3")):
+        assert re.search(r'(?m)^  mul_%d: \S+ <cdlInstance, cdlName:"mul\[%d\]"> \{\n    u1: <link:"%s">\n'
+                         r'    u2: <link:"v\[%d\]">\n  \}' % (i, i, a, i), p), p
+        assert re.search(r'(?m)^  mul_%d: hx\.comps::Multiply\? <cdlInstance, cdlName:"mul\[%d\]", '
+                         r'cdlOf:@kw\.cdl::cdl-RealsMultiply> \{\n    inA: <link:"%s">\n    inB: <link:"v\[%d\]">\n  \}'
+                         % (i, i, a, i), h), h
+    assert re.search(r'^  y1: .*link:"mul_1\.y"', p, re.M) and re.search(r'^  y1: .*link:"mul_1\.out"', h, re.M)
+    assert not re.search(r"^  mul:", p + h, re.M)
 
 
 def test_a_link_into_an_indexed_instance_that_is_not_vectorized_refuses_too(monkeypatch):
     """Red when an index on a scalar instance's sink (mul[1].u1 where mul is no array) is dropped instead of
-    refused, so the link lands on the whole instance or nowhere."""
+    refused, so the link lands on the whole instance or nowhere. The unroll leaves a scalar instance alone."""
     classes = _vector_classes([("a1", "mul[1].u1"), ("a2", "mul.u2"), ("mul.y", "y1")])
     classes[EX + "Top"].insts[0].size, classes[EX + "Top"].insts[0].dims = None, 0
+    generate.unroll_element_sinks(classes[EX + "Top"], classes)
     plain, hx, _ = _emit_vector(classes, monkeypatch)
     for emit in (plain, hx):
         with pytest.raises(cxf.CxfError, match=re.escape("connect(a1, mul[1].u1) links into element 1 of mul")):
@@ -2543,6 +2595,364 @@ def test_a_composite_whose_child_failed_to_read_is_named_before_units_are_inferr
     assert EX + "Top" not in classes and EX + "Bad" not in classes and GT in classes, sorted(classes)
     assert any(r.startswith(EX + "Bad uses S231:redeclare") for r in report), report
     assert "%sTop: instantiates %sBad, left out above" % (EX, EX) in report, report
+
+
+# ---- unrolling a vectorized instance that a class links into by element ----
+
+SUB, GAI = OBC + "CDL.Reals.Subtract", OBC + "CDL.Reals.MultiplyByParameter"
+
+
+def _unroll_classes(edges, k=(None, "{1.5,2}"), size="2"):
+    """Example.Top holds sub1, a vectorized Reals.Subtract sub1[`size`], and gai, a vectorized
+    Reals.MultiplyByParameter gai[2] bound k = `k` (both hand-built), with scalar inputs a1, a2, a3, a vector input
+    v[2], a scalar parameter kVal, an array parameter kArr[2], scalar outputs y1, y2 and a vector output w[2],
+    linked by `edges`."""
+    real = lambda n, d, **kw: generate.Conn(n, d, "Real", None, None, None, "", **kw)  # noqa: E731
+    vec = dict(raw_size="(2)", size="2", dims=1)
+    sub = generate.ClassInfo(SUB, "elementary", "")
+    sub.conns = [real("u1", "in"), real("u2", "in"), real("y", "out")]
+    gai = generate.ClassInfo(GAI, "elementary", "")
+    gai.params = [generate.Param("k", "Real", None, None, None, None, False, False, "")]
+    gai.conns = [real("u", "in"), real("y", "out")]
+    top = generate.ClassInfo(EX + "Top", "composite", "")
+    top.params = [generate.Param("kVal", "Real", 1.0, None, None, None, False, False, ""),
+                  generate.Param("kArr", "Real", None, "{1,2}", None, None, False, False, "")]
+    top.params[1].raw_size, top.params[1].size, top.params[1].dims = "(2)", "2", 1
+    top.conns = [real(n, "in") for n in ("a1", "a2", "a3")] + [real("v", "in", **vec)] + \
+        [real(n, "out") for n in ("y1", "y2")] + [real("w", "out", **vec)]
+    top.insts = [generate.Inst("sub1", SUB, {}, None, "", size=size, dims=1),
+                 generate.Inst("gai", GAI, {"k": k}, None, "", size="2", dims=1)]
+    top.edges = list(edges)
+    return {SUB: sub, GAI: gai, EX + "Top": top}
+
+
+def _emit_unrolled(classes, monkeypatch):
+    """(emit_class's form, the hx.comps form, the class map rows) of Example.Top after the unroll."""
+    import hxemit
+    generate.unroll_element_sinks(classes[EX + "Top"], classes)
+    rows = json.loads((HERE / "class-map.json").read_text(encoding="utf-8"))["classes"]
+    mapped = {SUB: dict(rows["RealsSubtract"], name="RealsSubtract"),
+              GAI: dict(rows["RealsMultiplyByParameter"], name="RealsMultiplyByParameter")}
+    monkeypatch.setattr(generate, "spec_ref", lambda c: "example::" + c.rsplit(".", 1)[1])
+    monkeypatch.setattr(hxemit, "LITERALS", [])
+    monkeypatch.setattr(hxemit, "package_constants", lambda: {})       # the G36 constants are inputs; none is named
+    plain = "\n".join(generate.emit_class(classes[EX + "Top"], classes, STAMP))
+    hx = "\n".join(hxemit.Mapper(classes[EX + "Top"], classes, mapped).emit(STAMP, "Top", "kw.cdl::CdlBlock", True))
+    return plain, hx, mapped
+
+
+def _with_vec(classes):
+    """`classes` with x added to Example.Top: a scalar instance of the composite Example.Vec, hand-built with a
+    vector input u[2] and a vector output y[2]."""
+    vec = dict(raw_size="(2)", size="2", dims=1)
+    cls = generate.ClassInfo(EX + "Vec", "composite", "")
+    cls.conns = [generate.Conn("u", "in", "Real", None, None, None, "", **vec),
+                 generate.Conn("y", "out", "Real", None, None, None, "", **vec)]
+    classes[EX + "Top"].insts.append(generate.Inst("x", EX + "Vec", {}, None, ""))
+    return dict(classes, **{EX + "Vec": cls})
+
+
+# connect(triSam1.y, sub1[1].u1), connect(mulSum.y, sub1[1].u2), connect(triSam.y, sub1[2].u1), with a1 to a3 for
+# the three sources, sub1[2].u2 read from gai[1], and gai's elements driven one by one.
+SUBTRACT_EDGES = [("a1", "sub1[1].u1"), ("a2", "sub1[1].u2"), ("a3", "sub1[2].u1"), ("gai[1].y", "sub1[2].u2"),
+                  ("a1", "gai[1].u"), ("a2", "gai[2].u"), ("sub1[1].y", "y1"), ("sub1[2].y", "y2")]
+
+
+def test_a_vectorized_instance_linked_by_element_unrolls_with_each_element_s_parameters(monkeypatch):
+    """Red when an instance linked by element stays vectorized (one body for both elements, so links collide or
+    the class refuses), when its elements are named or ordered otherwise than the resolver names expanded elements
+    (sub1_1, sub1_2, cdlName sub1[1]), when k={1.5,2} gives both elements one value or the whole literal, or when a
+    connect keeps the vectorized endpoint sub1[1].u1 instead of moving to sub1_1.u1."""
+    classes = _unroll_classes(SUBTRACT_EDGES)
+    plain, hx, _ = _emit_unrolled(classes, monkeypatch)
+    top = classes[EX + "Top"]
+    assert [(i.name, i.cdl_name, i.size) for i in top.insts] == [
+        ("sub1_1", "sub1[1]", None), ("sub1_2", "sub1[2]", None), ("gai_1", "gai[1]", None), ("gai_2", "gai[2]", None)]
+    assert [i.binds for i in top.insts[2:]] == [{"k": (1.5, None)}, {"k": (2.0, None)}]
+    assert set(top.edges) == {("a1", "sub1_1.u1"), ("a2", "sub1_1.u2"), ("a3", "sub1_2.u1"), ("gai_1.y", "sub1_2.u2"),
+                              ("a1", "gai_1.u"), ("a2", "gai_2.u"), ("sub1_1.y", "y1"), ("sub1_2.y", "y2")}
+    assert '  sub1_1: example::Subtract? <cdlInstance, cdlName:"sub1[1]"> {\n    u1: <link:"a1">\n' \
+           '    u2: <link:"a2">\n  }' in plain, plain
+    assert '  sub1_2: example::Subtract? <cdlInstance, cdlName:"sub1[2]"> {\n    u1: <link:"a3">\n' \
+           '    u2: <link:"gai_1.y">\n  }' in plain, plain
+    assert 'gai_1: example::MultiplyByParameter? <cdlInstance, cdlName:"gai[1]", cdlBind:{k:"1.5"}>' in plain
+    assert 'gai_2: example::MultiplyByParameter? <cdlInstance, cdlName:"gai[2]", cdlBind:{k:"2"}>' in plain
+    assert '    inB: <link:"gai_1.out">' in hx and "val: 1.5 }" in hx and "val: 2 }" in hx, hx
+    assert re.search(r'(?m)^  gai_1_k: hx\.comps::NumberConst\? <cdlFeed:"gai_1\.k">', hx), hx
+    for text in (plain, hx):
+        assert "cdlArraySize" not in text.split("\n  sub1_1:")[1] and not re.search(r'link:"(sub1|gai)\[', text)
+
+
+@pytest.mark.parametrize("k", [(1.5, None), (None, "kVal")])
+def test_an_each_or_scalar_modifier_gives_every_element_the_same_value(k, monkeypatch):
+    """Red when `each k=1.5`, which CXF writes as the scalar 1.5, or a binding to the scalar parameter kVal reaches
+    only the first element, or is refused as if it could not be split. The instance no element sink names, sub1,
+    stays vectorized."""
+    classes = _unroll_classes([("a1", "gai[1].u"), ("a2", "gai[2].u"), ("gai[1].y", "y1"), ("gai[2].y", "y2")], k=k)
+    plain, hx, _ = _emit_unrolled(classes, monkeypatch)
+    top = classes[EX + "Top"]
+    assert [(i.name, i.binds) for i in top.insts] == [("sub1", {}), ("gai_1", {"k": k}), ("gai_2", {"k": k})]
+    assert top.inst("sub1").size == "2"
+    want = "1.5" if k[0] is not None else "kVal"
+    for i in (1, 2):
+        assert 'cdlName:"gai[%d]", cdlBind:{k:"%s"}' % (i, want) in plain, plain
+
+
+@pytest.mark.parametrize("src,extra,want,hx_want", [
+    ("v", [], "v[%d]", "v[%d]"),                                                   # a vector input of the class
+    ("gai.y", [("a1", "gai[1].u"), ("a2", "gai[2].u")], "gai_%d.y", "gai_%d.out"),  # another unrolled instance
+    ("gai.y", [("v", "gai.u")], "gai_%d.y", "gai_%d.out"),                         # unrolled by this connect
+    ("x.y", [], "x.y[%d]", "x.y[%d]"),                                             # a scalar child's vector output
+])
+def test_a_whole_vector_connect_into_an_unrolled_instance_becomes_one_link_per_element(src, extra, want, hx_want,
+                                                                                      monkeypatch):
+    """Red when connect(v, sub1.u2) into an unrolled sub1 is dropped, lands on one element, is written for both
+    elements from the whole vector v instead of from v[1] and v[2], or is refused although the resolver reads an
+    element of the class's own vector input (v[1]) and of a scalar child's vector output (x.y[1])."""
+    classes = _with_vec(_unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), (src, "sub1.u2"),
+                                         ("sub1[1].y", "y1")] + extra))
+    plain, hx, _ = _emit_unrolled(classes, monkeypatch)
+    edges = set(classes[EX + "Top"].edges)
+    assert (want % 1, "sub1_1.u2") in edges and (want % 2, "sub1_2.u2") in edges, edges
+    for i in (1, 2):
+        assert '    u2: <link:"%s">' % (want % i) in plain, plain
+        assert '    inB: <link:"%s">' % (hx_want % i) in hx, hx
+
+
+def test_a_vectorized_instance_a_whole_vector_connect_joins_to_an_unrolled_one_unrolls_too(monkeypatch):
+    """Red when gai, which has no element link of its own, stays vectorized although connect(sub1.y, gai.u) joins it
+    to the unrolled sub1 (the shape of a chiller plant's isolation valve sequence, sub1[2] into abs2[2]), so the
+    per-element links sub1_1.y into gai[1].u have no generated form and the class refuses; or when gai unrolls but
+    its elements do not take their own item of k={1.5,2}."""
+    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("sub1.y", "gai.u"), ("gai[1].y", "y1")])
+    plain, hx, _ = _emit_unrolled(classes, monkeypatch)
+    top = classes[EX + "Top"]
+    assert [(i.name, i.cdl_name, i.binds) for i in top.insts[2:]] == [
+        ("gai_1", "gai[1]", {"k": (1.5, None)}), ("gai_2", "gai[2]", {"k": (2.0, None)})]
+    assert {("sub1_1.y", "gai_1.u"), ("sub1_2.y", "gai_2.u"), ("gai_1.y", "y1")} <= set(top.edges), top.edges
+    for i in (1, 2):
+        assert re.search(r'(?m)^  gai_%d: \S+ <cdlInstance, cdlName:"gai\[%d\]", cdlBind:\{k:"%s"\}> \{\n'
+                         r'    u: <link:"sub1_%d\.y">' % (i, i, ("1.5", "2")[i - 1], i), plain), plain
+        assert re.search(r'(?ms)^  gai_%d: hx\.comps::Multiply\? .*?\n  \}' % i, hx) and \
+            '<link:"sub1_%d.out">' % i in re.search(r'(?ms)^  gai_%d: .*?\n  \}' % i, hx).group(0), hx
+
+
+def test_the_unroll_grows_along_whole_vector_connects_until_nothing_more_joins(monkeypatch):
+    """Red when the set of instances to unroll is grown by one pass over the connects instead of to a fixpoint, so
+    gai2, joined to the unrolled sub1 only through gai (connect(gai.y, gai2.u) sorts before connect(sub1.y, gai.u)),
+    stays vectorized and the class refuses; or when the unroll spreads to gai3 and gai4, joined to each other and to
+    no unrolled instance, whose vectorized form works."""
+    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("sub1.y", "gai.u"), ("gai.y", "gai2.u"),
+                               ("gai2[1].y", "y1"), ("v", "gai3.u"), ("gai3.y", "gai4.u"), ("gai4[2].y", "y2")])
+    top = classes[EX + "Top"]
+    top.insts += [generate.Inst(n, GAI, {"k": (1.0, None)}, None, "", size="2", dims=1)
+                  for n in ("gai2", "gai3", "gai4")]
+    _emit_unrolled(classes, monkeypatch)
+    assert [(i.name, i.size) for i in top.insts] == [
+        ("sub1_1", None), ("sub1_2", None), ("gai_1", None), ("gai_2", None), ("gai2_1", None), ("gai2_2", None),
+        ("gai3", "2"), ("gai4", "2")]
+    assert {("gai_1.y", "gai2_1.u"), ("gai_2.y", "gai2_2.u"), ("gai2_1.y", "y1"), ("gai3.y", "gai4.u"),
+            ("gai4[2].y", "y2")} <= set(top.edges), top.edges
+
+
+def test_an_instance_read_by_element_into_an_unrolled_one_stays_vectorized(monkeypatch):
+    """Red when gai, joined to the unrolled sub1 only by element sources (connect(gai[1].y, sub1[1].u2)), is
+    unrolled as if a whole-vector connect joined them, although the resolver reads gai[1].y from the vectorized
+    gai as written; or when that source loses its index."""
+    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("gai[1].y", "sub1[1].u2"),
+                               ("gai[2].y", "sub1[2].u2"), ("v", "gai.u"), ("sub1[1].y", "y1")])
+    plain, hx, _ = _emit_unrolled(classes, monkeypatch)
+    top = classes[EX + "Top"]
+    assert [i.name for i in top.insts] == ["sub1_1", "sub1_2", "gai"] and top.inst("gai").size == "2"
+    for i in (1, 2):
+        assert ("gai[%d].y" % i, "sub1_%d.u2" % i) in top.edges, top.edges
+        assert '    inB: <link:"gai[%d].out">' % i in hx, hx
+
+
+def test_a_whole_vector_connect_into_a_scalar_child_s_vector_input_is_its_element_slots(monkeypatch):
+    """Red when connect(sub1.y, x.u), into the vector input u[2] of the scalar child x, is dropped, lands on the
+    whole connector u, or names an element of x itself, instead of x.u[1] from sub1_1.y and x.u[2] from sub1_2.y,
+    which both forms write as the element slots u_1 and u_2 and both readers read back as the whole-vector connect."""
+    import hxemit
+    classes = _with_vec(_unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("sub1.y", "x.u")]))
+    plain, hx, mapped = _emit_unrolled(classes, monkeypatch)
+    assert {("sub1_1.y", "x.u[1]"), ("sub1_2.y", "x.u[2]")} <= set(classes[EX + "Top"].edges)
+    assert '    u_1: <link:"sub1_1.y">\n    u_2: <link:"sub1_2.y">' in plain, plain
+    assert '    u_1: <link:"sub1_1.out">\n    u_2: <link:"sub1_2.out">' in hx, hx
+    for got in (generate.parse_generated(plain, EX + "Top", classes),
+                hxemit.parse_mapped(hx, EX + "Top", mapped, classes)):
+        assert {("sub1[1].y", "x.u[1]"), ("sub1[2].y", "x.u[2]")} <= got["links"], got["links"]
+
+
+def test_a_two_dimensional_instance_unrolls_row_by_row_with_nested_brace_bindings(monkeypatch):
+    """Red when gai[2,2] unrolls column by column (gai_1_2 taking the item of gai[2,1]), names its elements
+    otherwise than the resolver names them (gai_1_2, cdlName gai[1,2]), reads k={{1,2},{3,4}} as one value or by
+    the wrong level, or moves connect(a1, gai[1,2].u) to another element."""
+    classes = _unroll_classes([("a1", "gai[1,2].u"), ("a2", "gai[2,1].u")], k=(None, "{{1,2},{3,4}}"))
+    gai = classes[EX + "Top"].inst("gai")
+    gai.size, gai.dims = ("2", "2"), 2
+    plain, _, _ = _emit_unrolled(classes, monkeypatch)
+    top = classes[EX + "Top"]
+    assert [(i.name, i.cdl_name, i.binds["k"][0]) for i in top.insts[1:]] == [
+        ("gai_1_1", "gai[1,1]", 1.0), ("gai_1_2", "gai[1,2]", 2.0), ("gai_2_1", "gai[2,1]", 3.0),
+        ("gai_2_2", "gai[2,2]", 4.0)]
+    assert set(top.edges) == {("a1", "gai_1_2.u"), ("a2", "gai_2_1.u")}
+    assert 'gai_1_2: example::MultiplyByParameter? <cdlInstance, cdlName:"gai[1,2]", cdlBind:{k:"2"}> {\n' \
+           '    u: <link:"a1">' in plain, plain
+
+
+def test_an_element_source_of_an_unrolled_instance_moves_and_a_source_only_instance_stays(monkeypatch):
+    """Red when connect(sub1[1].y, y1) keeps reading sub1[1] after sub1 is unrolled (a link to a slot that no longer
+    exists), or when gai, whose elements are only read as sources, is unrolled although its vectorized form works."""
+    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("v", "sub1.u2"), ("sub1[1].y", "y1"),
+                               ("v", "gai.u"), ("gai[2].y", "y2")])
+    plain, hx, _ = _emit_unrolled(classes, monkeypatch)
+    top = classes[EX + "Top"]
+    assert [i.name for i in top.insts] == ["sub1_1", "sub1_2", "gai"] and top.inst("gai").size == "2"
+    assert re.search(r'^  y1: .*link:"sub1_1\.y"', plain, re.M) and re.search(r'^  y1: .*link:"sub1_1\.out"', hx, re.M)
+    assert re.search(r'^  y2: .*link:"gai\[2\]\.y"', plain, re.M)
+    assert re.search(r'^  y2: .*link:"gai\[2\]\.out"', hx, re.M)
+    assert re.search(r'(?m)^  gai: hx\.comps::Multiply\? <[^\n]*cdlArraySize', hx), hx
+
+
+@pytest.mark.parametrize("k,size,extra,why", [
+    ((None, "{1,2,3}"), "2", [], "gai for connect(a1, gai[1].u): its binding k = {1,2,3} has 3 elements and the "
+                                 "instance 2"),
+    ((None, "kArr"), "2", [], "gai for connect(a1, gai[1].u): its binding k = kArr names the array parameter kArr"),
+    ((None, "fill(1.5,n)"), "2", [], "gai for connect(a1, gai[1].u): its binding k = fill(1.5,n) does not fill the "
+                                     "instance's size 2"),
+    ((None, "ones(2)"), "2", [], "gai for connect(a1, gai[1].u): its binding k = ones(2) may be an array"),
+    ((1.5, None), "n", [], "sub1 for connect(a3, sub1[1].u1): its size n is not an integer literal"),
+    ((1.5, None), "2", [("sub1.y", "w")], "sub1 for connect(sub1.y, w): no generated form carries a link into w[1], "
+                                          "one element of the class's own connector w"),
+    ((1.5, None), "2", [("sub1.y", "y1")], "sub1 for connect(sub1.y, y1): y1 is not of size 2"),
+    ((1.5, None), "2", [("a2", "sub1[3].u2")], "sub1 for connect(a2, sub1[3].u2): sub1[3] is past its size 2"),
+])
+def test_an_unroll_the_generator_cannot_write_refuses_its_class_by_name(k, size, extra, why):
+    """Red when a modifier that cannot be split per element (a literal of the wrong length, an array parameter, a
+    fill of another count, a function that may return an array) is guessed, when a size that is no literal is
+    unrolled to some count, or when a connect with no form after the unroll (into an element of the class's own
+    output, from a vector into a scalar, past the size) is dropped."""
+    edges = [("a3", "sub1[1].u1"), ("a1", "gai[1].u")] + extra
+    classes = _unroll_classes([e for e in edges if not (k[0] is not None and e[1].startswith("gai["))], k=k, size=size)
+    with pytest.raises(cxf.CxfError, match=re.escape("%sTop: cannot unroll the vectorized instance %s" % (EX, why))):
+        generate.unroll_element_sinks(classes[EX + "Top"], classes)
+
+
+@pytest.mark.parametrize("mod,k,ok", [
+    ("k={1.5, 2}", (None, "{1.5,2}"), True),
+    ("each k=1.5", (1.5, None), True),
+    ("k=fill(1.5, 2)", (None, "fill(1.5,2)"), True),
+    ("k={1.5, 1.5}", (None, "{1.5,1.5}"), True),
+    ("k={1.5, 2}", (None, "{2,1.5}"), False),
+])
+def test_the_unrolled_form_round_trips_against_the_source_in_both_readers(mod, k, ok, monkeypatch):
+    """Red when either round-trip reader reads sub1_1 and sub1_2 back as two components the source does not declare,
+    reads their links on sub1_1 instead of sub1[1], loses k={1.5,2}, cannot match the whole-vector connect(v,
+    sub1.u2) with its two element links, or reads one value on every element as different from the source's
+    `each`, fill or brace spelling of it. Swapped values of k must show as a binding difference, so the check is
+    not vacuous."""
+    import hxemit
+    import mo_reader
+    src = """block Top
+  Buildings.Controls.OBC.CDL.Interfaces.RealInput a1;
+  Buildings.Controls.OBC.CDL.Interfaces.RealInput a2;
+  Buildings.Controls.OBC.CDL.Interfaces.RealInput v[2];
+  Buildings.Controls.OBC.CDL.Interfaces.RealOutput y1;
+  Buildings.Controls.OBC.CDL.Reals.Subtract sub1[2];
+  Buildings.Controls.OBC.CDL.Reals.MultiplyByParameter gai[2](%s);
+equation
+  connect(a1, sub1[1].u1);
+  connect(a2, sub1[2].u1);
+  connect(v, sub1.u2);
+  connect(a1, gai[1].u);
+  connect(a2, gai[2].u);
+  connect(gai[1].y, y1);
+end Top;""" % mod
+    want = mo_reader.read(src, EX + "Top")
+    want["ports"] = {"sub1.u1": "in", "sub1.u2": "in", "sub1.y": "out", "gai.u": "in", "gai.y": "out"}
+    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("v", "sub1.u2"), ("a1", "gai[1].u"),
+                               ("a2", "gai[2].u"), ("gai[1].y", "y1")], k=k)
+    top = classes[EX + "Top"]
+    top.params, top.conns = [], [c for c in top.conns if c.name in ("a1", "a2", "v", "y1")]
+    plain, hx, mapped = _emit_unrolled(classes, monkeypatch)
+    for got in (generate.parse_generated(plain, EX + "Top", classes),
+                hxemit.parse_mapped(hx, EX + "Top", mapped, classes)):
+        problems = generate.compare(want, got)
+        if ok:
+            assert problems == [], problems
+            assert set(got["components"]) == {"sub1", "gai"} and ("a1", "sub1[1].u1") in got["links"]
+        else:
+            assert problems and all("component gai bindings" in p for p in problems), problems
+
+
+@pytest.mark.parametrize("k,ok", [((None, "{1.5,2}"), True), ((None, "{2,1.5}"), False)])
+def test_an_instance_unrolled_through_a_whole_vector_connect_round_trips_in_both_readers(k, ok, monkeypatch):
+    """Red when either reader cannot fold gai_1 and gai_2, unrolled only because connect(sub1.y, gai.u) joins gai to
+    the unrolled sub1, back into the source's gai[2], or cannot match that connect, both of whose ends are unrolled,
+    with its element links sub1[1].y into gai[1].u. Swapped values of k must show as a binding difference."""
+    import hxemit
+    import mo_reader
+    src = """block Top
+  Buildings.Controls.OBC.CDL.Interfaces.RealInput a1;
+  Buildings.Controls.OBC.CDL.Interfaces.RealInput a2;
+  Buildings.Controls.OBC.CDL.Interfaces.RealOutput y1;
+  Buildings.Controls.OBC.CDL.Reals.Subtract sub1[2];
+  Buildings.Controls.OBC.CDL.Reals.MultiplyByParameter gai[2](k={1.5, 2});
+equation
+  connect(a1, sub1[1].u1);
+  connect(a2, sub1[2].u1);
+  connect(sub1.y, gai.u);
+  connect(gai[1].y, y1);
+end Top;"""
+    want = mo_reader.read(src, EX + "Top")
+    want["ports"] = {"sub1.u1": "in", "sub1.u2": "in", "sub1.y": "out", "gai.u": "in", "gai.y": "out"}
+    classes = _unroll_classes([("a1", "sub1[1].u1"), ("a2", "sub1[2].u1"), ("sub1.y", "gai.u"), ("gai[1].y", "y1")],
+                              k=k)
+    top = classes[EX + "Top"]
+    top.params, top.conns = [], [c for c in top.conns if c.name in ("a1", "a2", "y1")]
+    plain, hx, mapped = _emit_unrolled(classes, monkeypatch)
+    for got in (generate.parse_generated(plain, EX + "Top", classes),
+                hxemit.parse_mapped(hx, EX + "Top", mapped, classes)):
+        problems = generate.compare(want, got)
+        if ok:
+            assert problems == [], problems
+            assert set(got["components"]) == {"sub1", "gai"} and ("sub1[2].y", "gai[2].u") in got["links"]
+        else:
+            assert problems and all("component gai bindings" in p for p in problems), problems
+
+
+def test_load_classes_unrolls_a_class_that_links_into_an_element(monkeypatch):
+    """Red when load_classes never runs the unroll, so a class with connect(a1, sub1[1].u1) for sub1[2] is left out
+    with the refusal instead of reading as sub1_1 and sub1_2."""
+    import hxemit
+    monkeypatch.setattr(cxf.Cxf, "load", staticmethod(lambda f: cxf.Cxf({"@graph": []})))
+    monkeypatch.setattr(generate, "g36_sources", lambda root, kind: [])
+    monkeypatch.setattr(generate, "hx_rows", lambda c: ({}, {}))
+    monkeypatch.setattr(hxemit, "composed", lambda c, m: {})
+    ctx = {"S231": cxf.S231, "ex": "http://example.org#"}
+    el = lambda i, c: "http://example.org#%sTop.sub1%%5B%d%%5D.%s" % (EX, i, c)  # noqa: E731
+    top = {"@context": ctx, "@graph": [
+        {"@id": "ex:%sTop" % EX, "@type": "S231:Block", "S231:containsBlock": {"@id": "ex:%sTop.sub1" % EX},
+         "S231:hasInput": [{"@id": "ex:%sTop.%s" % (EX, n)} for n in ("a1", "a2", "a3")],
+         "S231:hasOutput": {"@id": "ex:%sTop.y1" % EX}},
+        {"@id": "ex:%sTop.sub1" % EX, "@type": "ex:" + SUB, "S231:isArray": True, "S231:numberDimensions": 1,
+         "S231:sizeOfDimensions": "(2)"},
+        {"@id": "ex:%sTop.a1" % EX, "@type": "S231:RealInput", "S231:isConnectedTo": {"@id": el(1, "u1")}},
+        {"@id": "ex:%sTop.a2" % EX, "@type": "S231:RealInput", "S231:isConnectedTo": {"@id": el(1, "u2")}},
+        {"@id": "ex:%sTop.a3" % EX, "@type": "S231:RealInput", "S231:isConnectedTo": {"@id": el(2, "u1")}},
+        {"@id": "ex:%sTop.y1" % EX, "@type": "S231:RealOutput"},
+        {"@id": el(1, "y"), "S231:isConnectedTo": {"@id": "ex:%sTop.y1" % EX}}]}
+    sub = {"@context": ctx, "@graph": [
+        {"@id": "ex:" + SUB, "@type": "S231:ElementaryBlock", "S231:hasOutput": {"@id": "ex:%s.y" % SUB},
+         "S231:hasInput": [{"@id": "ex:%s.u1" % SUB}, {"@id": "ex:%s.u2" % SUB}]},
+        {"@id": "ex:%s.u1" % SUB, "@type": "S231:RealInput"}, {"@id": "ex:%s.u2" % SUB, "@type": "S231:RealInput"},
+        {"@id": "ex:%s.y" % SUB, "@type": "S231:RealOutput"}]}
+    classes = generate.load_classes(SRC, override={EX + "Top": top, SUB: sub})
+    assert EX + "Top" in classes, generate.load_classes.report
+    ci = classes[EX + "Top"]
+    assert [(i.name, i.cdl_name) for i in ci.insts] == [("sub1_1", "sub1[1]"), ("sub1_2", "sub1[2]")]
+    assert set(ci.edges) == {("a1", "sub1_1.u1"), ("a2", "sub1_1.u2"), ("a3", "sub1_2.u1"), ("sub1_1.y", "y1")}
 
 
 # ---- an extends written as the base's name, read from the base's json declaration ----
