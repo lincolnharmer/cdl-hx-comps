@@ -174,12 +174,12 @@ UNITS = {"K": "K", "SEC": "s", "UNITLESS": "1", "DEG_C": "°C", "PA": "Pa", "PER
          # kVal and chaRat, the fan coil unit's kCoo), which modelica-json writes as S231:1/K and S231:s/K when qudt
          # has no unit for them.
          "1/K": "1/K", "s/K": "s/K",
-         # A specific heat capacity and a length, as qudt J-PER-KiloGM-K and M.
-         "J-PER-KiloGM-K": "J/kg°K", "M": "m"}
+         # A specific heat capacity, a length and a density, as qudt J-PER-KiloGM-K, M and KiloGM-PER-M3.
+         "J-PER-KiloGM-K": "J/kg°K", "M": "m", "KiloGM-PER-M3": "kg/m³"}
 # Modelica unit strings, as the json output carries them, to the same symbols UNITS gives the qudt keys.
 MODELICA_UNITS = {"K": "K", "s": "s", "1": "1", "Pa": "Pa", "m3/s": "m³/s", "degC": "°C", "W": "W", "h": "h",
                   "min": "min", "Hz": "Hz", "rad": "rad", "J/kg": "J/kg", "1/s": "1/s", "1/K": "1/K", "s/K": "s/K",
-                  "J/(kg.K)": "J/kg°K", "m": "m"}
+                  "J/(kg.K)": "J/kg°K", "m": "m", "kg/m3": "kg/m³"}
 # camelCase, from sys::UnitQuantity ("temperature differential" is a compile error)
 QUANTITY = {"ThermodynamicTemperature": "temperature", "TemperatureDifference": "temperatureDifferential",
             "Time": "time", "VolumeFlowRate": "volumetricFlow"}
@@ -189,7 +189,7 @@ QUANTITY = {"ThermodynamicTemperature": "temperature", "TemperatureDifference": 
 # None means the `unitless` marker. A cdlUnit missing here, or a K with no quantity, refuses generation by name.
 # A slot with no cdlUnit gets no unit and no unitless: absence means polymorphic, typed per instance.
 XETO_UNIT = {"s": "sec", "1": None, "1/s": "/s", "Pa": "Pa", "Hz": "Hz", "rad": "rad", "J/kg": "J/kg",
-             "m³/s": "m³/s", "W": "W", "J/kg°K": "J/kg°K", "m": "m"}
+             "m³/s": "m³/s", "W": "W", "J/kg°K": "J/kg°K", "m": "m", "kg/m³": "kg/m³"}
 XETO_KELVIN = {"temperature": "K", "temperatureDifferential": "ΔK"}
 # The units whose values a resolver shows in the unit of the point bound to them (a block shows values in the
 # bound point's unit, anything else is SI). A slot in one of them carries cdlUnit and

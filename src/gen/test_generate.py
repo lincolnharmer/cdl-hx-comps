@@ -2259,18 +2259,18 @@ def test_a_composite_that_instantiates_a_utilities_class_names_it_in_common():
 
 # ---- power, specific heat capacity and length ----
 
-@pytest.mark.parametrize("qudt,symbol", [("J-PER-KiloGM-K", "J/kg°K"), ("M", "m")])
+@pytest.mark.parametrize("qudt,symbol", [("J-PER-KiloGM-K", "J/kg°K"), ("M", "m"), ("KiloGM-PER-M3", "kg/m³")])
 def test_the_added_qudt_units_read_as_their_haystack_symbols(qudt, symbol):
-    """Red when the qudt key of a specific heat capacity or a length refuses, or is read as
+    """Red when the qudt key of a specific heat capacity, a length or a density refuses, or is read as
     another symbol than the Haystack unit database's."""
     node = {"@id": "http://example.org#X.u", "http://qudt.org/schema/qudt/hasUnit": {"@id": "http://qudt.org/vocab/unit/" + qudt}}
     assert generate._unit(node, None) == symbol
 
 
-@pytest.mark.parametrize("unit", ["W", "J/kg°K", "m"])
+@pytest.mark.parametrize("unit", ["W", "J/kg°K", "m", "kg/m³"])
 def test_a_slot_in_an_added_unit_carries_it_as_its_xeto_unit(unit):
-    """Red when a power, specific heat capacity or length slot refuses for want of a canonical Xeto unit, or is
-    written without its unit meta."""
+    """Red when a power, specific heat capacity, length or density slot refuses for want of a canonical Xeto unit,
+    or is written without its unit meta."""
     p = generate.Param("x", "Real", 1.0, None, unit, None, False, False, "")
     line = generate.emit_param(p, "x", {}, "Example.C")[-1]
     assert _meta(line, "cdlUnit") == unit and _meta(line, "unit") == unit, line
