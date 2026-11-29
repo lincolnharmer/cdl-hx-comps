@@ -798,7 +798,12 @@ def add_quantities(base, extra):
         if section not in QUANTITY_SECTIONS:
             raise CxfError("added quantity decisions name section %s; the sections are %s"
                            % (section, ", ".join(QUANTITY_SECTIONS)))
-        mine = out.setdefault(section, {})
+        if section not in out:
+            raise CxfError("added quantity decisions name section %s, which quantities.json does not have" % section)
+        if not isinstance(recs, dict):
+            raise CxfError("added quantity decisions for section %s must be an object keyed by slot, not %s"
+                           % (section, type(recs).__name__))
+        mine = out[section]
         for key, rec in recs.items():
             if key in mine:
                 raise CxfError("added quantity decision %s.%s: quantities.json already decides it" % (section, key))

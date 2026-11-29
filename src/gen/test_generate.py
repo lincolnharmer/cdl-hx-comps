@@ -2276,7 +2276,23 @@ def test_a_slot_in_an_added_unit_carries_it_as_its_xeto_unit(unit):
     assert _meta(line, "cdlUnit") == unit and _meta(line, "unit") == unit, line
 
 
-def test_a_callers_quantity_decisions_add_to_quantities_json(monkeypatch):
+_LOAD_TABLES = ("CDL_CONSTANTS", "CLAUSE7", "QUANTITY_DECISIONS", "POINT_UNITS", "LITERAL_UNITS", "UNIT_OVERRIDES")
+
+
+@pytest.fixture
+def restore_load_tables():
+    """load_classes rebuilds these module tables; put each back, in place, after a test that loads an empty graph."""
+    saved = {n: getattr(generate, n) for n in _LOAD_TABLES}
+    copies = {n: (dict(v) if isinstance(v, dict) else v) for n, v in saved.items()}
+    yield
+    for n, v in saved.items():
+        setattr(generate, n, v)
+        if isinstance(v, dict):
+            v.clear()
+            v.update(copies[n])
+
+
+def test_a_callers_quantity_decisions_add_to_quantities_json(monkeypatch, restore_load_tables):
     """Red when load_classes ignores a caller's decision for a slot quantities.json does not cover, lets one replace
     a recorded decision, keeps it for the next load, or accepts a section quantities.json does not have."""
     monkeypatch.setattr(cxf.Cxf, "load", staticmethod(lambda f: cxf.Cxf({"@graph": []})))
@@ -2291,6 +2307,18 @@ def test_a_callers_quantity_decisions_add_to_quantities_json(monkeypatch):
         generate.load_classes(SRC, quantities={"units": {}})
     generate.load_classes(SRC)
     assert "Example.C.dTLif" not in generate.QUANTITY_DECISIONS and recorded in generate.QUANTITY_DECISIONS
+
+
+def test_a_quantity_section_the_file_lacks_refuses_by_name():
+    """Red when add_quantities creates a section its base does not have, though the docstring says it refuses."""
+    with pytest.raises(cxf.CxfError, match="pointUnits, which quantities.json does not have"):
+        generate.add_quantities({"decisions": {}}, {"pointUnits": {"Example.C.y": "K"}})
+
+
+def test_a_quantity_section_that_is_no_object_refuses_by_name():
+    """Red when a non-object section value ends in a raw AttributeError instead of a named CxfError."""
+    with pytest.raises(cxf.CxfError, match="section decisions must be an object keyed by slot, not list"):
+        generate.add_quantities({"decisions": {}}, {"decisions": []})
 
 
 # ---- a Boolean spelled with a capital letter ----
