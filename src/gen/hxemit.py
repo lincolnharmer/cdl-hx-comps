@@ -512,6 +512,7 @@ class Mapper:
 
     def sinks(self):
         """CDL sink -> [(mapped source, wires passed, cut)], the first unconditional, as emit_class orders them."""
+        g.refuse_instance_element_sinks(self.ci)
         drivers = self.drivers()
         for inst in self.ci.insts:
             if self.kind(inst) == "wire":

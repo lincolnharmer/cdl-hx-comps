@@ -121,6 +121,8 @@ seq: example::ArrSum? <cdlInstance, cdlName:"seq", cdlBind:{nZon:"3"}> {
 }
 ```
 
+A link into one element of a vectorized child, CDL's `connect(a, mul[1].u1)`, has no generated form. Every element of a vectorized child shares one body, and the resolver slices each link's driver by element. The generator refuses such a class by name, naming the connect and the index, so no link is lost. A link out of one element keeps its index in the link text, as in `link:"mul[1].out"`, and the resolver reads it from that element.
+
 # Top-level composites
 
 21 composites are top level: no other composite nests them. They are what a building instantiates. The seven that carry `cdlExpand` are all among them, and no nested composite expands.
