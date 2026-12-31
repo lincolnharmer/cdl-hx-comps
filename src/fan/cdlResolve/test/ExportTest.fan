@@ -79,7 +79,7 @@ class ExportTest : ResolveTestBase
          R6: kw.cdl::CdlBlock { k: hx.comps::NumberConst? <cdlInstance, cdlName:"k", cdlOf:@kw.cdl::cdl-RealsSourcesConstant> { out: hx.comps::StatusNumber { val: 5°F } } }
          R7: kw.cdl::CdlBlock { pid: hx.comps::CdlPid? <cdlInstance, cdlName:"pid", cdlOf:@kw.cdl::cdl-RealsPid, cdlLiteralExprs:{k:"1/4"}> { k: 0.5 } }
          R9: kw.cdl::CdlBlock { n: kw.cdl::LogicalNor? <cdlInstance, cdlName:"n", cdlOf:@kw.cdl::cdl-LogicalNand> }
-         R10: S { day: sys::Weekday? <cdlParam, cdlName:"day", cdlType:"sys::Weekday"> }
+         R10: S { day: hx.comps::PidAction? <cdlParam, cdlName:"day", cdlType:"hx.comps::PidAction"> }
          R11: kw.cdl::CdlBlock { smp: hx.comps::Sampler? <cdlInstance, cdlName:"smp", cdlOf:@kw.cdl::cdl-DiscreteSampler> }
          R12: kw.cdl::CdlBlock { a: hx.comps::AbsValue? <cdlInstance, cdlName:"a", cdlOf:@kw.cdl::cdl-RealsAbs> }
          R13: S { z: hx.comps::StatusBool? <cdlOutput, cdlName:"z", cdlType:"Boolean", transient, readonly> }
@@ -242,7 +242,7 @@ class ExportTest : ResolveTestBase
       "R7": ["pid.k", "1/4"],
       "R8": ["feed f", "supplies no child"],
       "R9": ["child n", "LogicalNor", "runs on kw.cdl::LogicalNand"],
-      "R10": ["parameter day", "sys::Weekday", "no CDL enumeration"],
+      "R10": ["parameter day", "hx.comps::PidAction", "no CDL enumeration"],
       "R11": ["smp: samplePeriod", "no value"],
       "R12": ["nothing drives", "a.u"],
       "R13": ["nothing drives", "R13.z"],

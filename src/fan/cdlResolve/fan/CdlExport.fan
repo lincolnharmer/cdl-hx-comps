@@ -493,11 +493,12 @@ internal class ExportKid
     path = cls["cdlClass"]
     required = (cls["required"] as Str ?: "").split(',').findAll { !it.isEmpty }
     fixed = gain?.get("fixed") as Dict ?: dict("fixed")
+    comp := ex.ns.spec((cls["comp"] as Ref).id)  // not slot.type: a compound gain runs on another comp
     dict("connectors").each |s, key|
     {
       names[key] = exact(key)
       conns[s.toStr] = names[key]
-      if (grade != "const" && !slot.type.slot(s.toStr).isOutput && !dict("linkAlways").has(key)) inputs.add(names[key])
+      if (grade != "const" && !comp.slot(s.toStr).isOutput && !dict("linkAlways").has(key)) inputs.add(names[key])
     }
     dict("params").each |s, key| { params[s.toStr] = key; names[key] = exact(key) }
     dict("feeds").each |f, key|
