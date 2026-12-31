@@ -35,6 +35,7 @@ CdlClass: Dict {
                           // "enum A=a ..." (each CDL enum key to the comp's key)
   paramTypes: Dict?       // CDL parameter to its CDL data type or enumeration class path, where the comp slot does not
                           // say it: an enumeration, and every parameter of a link class
+  required: Str?          // CDL parameters with no CDL default, comma-separated
   fixed: Dict?            // comp slot to the value it always takes
   cdlDefaults: Dict?      // CDL parameter to the CDL default written when an instance leaves it unbound
   linkAlways: Dict?       // CDL input to the constant linked into it where CDL leaves it unconnected

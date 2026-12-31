@@ -976,6 +976,9 @@ def render_classes(rows, facts, stamp, classes):
                             if e["grade"] == "link" or key(p.name) in conv and p.dtype not in g.XETO_TYPE)
         if types:
             f["paramTypes"] = xdict(types)
+        required = [key(k) for k, v in e["params"].items() if v["defaultStatus"] == "cdlRequired"]
+        if required:
+            f["required"] = g.xs(",".join(required))
         if e["fixedSlots"]:
             f["fixed"] = xdict(OrderedDict((k, fixed_value(v)) for k, v in e["fixedSlots"].items()))
         if cdef:

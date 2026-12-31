@@ -50,6 +50,7 @@ internal class CdlExport
     }
     kids.each |k| { writeKid(top, k) }
     feeds.each |f, n| { if (!used.containsKey(n)) throw err("feed $n supplies no child") }
+    sinks.each |id| { if (!drivers.containsKey(id)) throw err("nothing drives $id") }
 
     // the LBL prefix is there only when a term of it is
     cx := map
@@ -70,9 +71,10 @@ internal class CdlExport
   static Str classPath(Spec t)
   {
     mbl := t.metaOwn["cdlClass"] as Str
-    lib := t.lib.name
-    return mbl != null && (lib == "kw.cdl" || lib.startsWith("kw.cdl.g36.")) ? mbl : "${lib}.${t.name}"
+    return mbl != null && mblLibs.contains(t.lib.name) ? mbl : "${t.lib.name}.${t.name}"
   }
+
+  private static const Str[] mblLibs := ["kw.cdl", "kw.cdl.g36.common", "kw.cdl.g36.ahu", "kw.cdl.g36.terminal"]
 
 //////////////////////////////////////////////////////////////////////////
 // Declarations
@@ -99,10 +101,10 @@ internal class CdlExport
   {
     n := member(top, "hasParameter", s)
     n["@type"] = "S231:Parameter"
-    n["S231:accessSpecifier"] = s.meta.has("cdlProtected") ? "protected" : "public"
     t := s.meta["cdlType"].toStr
     e := t.contains("::") ? ns.spec(t) : null
-    n["S231:isOfDataType"] = ref(e == null ? "S231:$t" : "ex:" + e.meta["cdlClass"])
+    if (e != null && !e.metaOwn.has("cdlClass")) throw err("parameter ${s.name}: ${e.qname} is no CDL enumeration")
+    n["S231:isOfDataType"] = ref(e == null ? "S231:$t" : "ex:" + e.metaOwn["cdlClass"])
     v := paramVal(s, e)
     if (v != null) n["S231:value"] = v
     if (s.meta.has("cdlFinal")) n["S231:isFinal"] = true
@@ -130,6 +132,7 @@ internal class CdlExport
     n := member(top, isIn ? "hasInput" : "hasOutput", s)
     n["@type"] = "S231:" + s.meta["cdlType"] + (isIn ? "Input" : "Output")
     condition(n, s)
+    if (!isIn) sinks.add(n["@id"])
     wire(n["@id"], s.meta, null)
   }
 
@@ -138,6 +141,7 @@ internal class CdlExport
   {
     n := node("${me}.${ParamEnv.cdlName(s)}")
     n["S231:label"] = ParamEnv.cdlName(s)
+    n["S231:accessSpecifier"] = s.meta.has("cdlProtected") ? "protected" : "public"
     add(top, prop, n["@id"])
     doc := own(s, "doc") as Str
     if (doc != null) n["S231:description"] = doc.splitLines.join(" ")
@@ -199,7 +203,6 @@ internal class CdlExport
     s := k.slot
     n := member(top, "containsBlock", s)
     n["@type"] = "ex:${k.path}"
-    n["S231:accessSpecifier"] = s.meta.has("cdlProtected") ? "protected" : "public"
     condition(n, s)
     binds := Str:Obj[:]
     s.slotsOwn.each |ss| { readSlot(k, ss, binds) }
@@ -207,6 +210,7 @@ internal class CdlExport
     // a CDL default the generator wrote out is no binding, unless it was changed since
     skip := csv(s.meta, "cdlDefaulted").findAll { isDefault(k, it, binds) }
     skip.each { binds.remove(it) }
+    k.required.each |key| { if (!binds.containsKey(key)) throw err("${s.name}: $key of ${k.path} has no value and no CDL default") }
     binds.each |v, key| { sub(n, k, key)["S231:value"] = v }
     csv(s.meta, "cdlFinalBind").each |key|
     {
@@ -214,6 +218,7 @@ internal class CdlExport
       sub(n, k, key)["S231:isFinal"] = true
     }
     k.conns.each |cdl| { add(n, "hasInstance", node("${k.id}.$cdl")["@id"]) }
+    k.inputs.each |cdl| { sinks.add("${k.id}.$cdl") }
     (s.meta["cdlConnUnits"] as Dict)?.each |u, key| { unit(sub(n, k, key), u.toStr) }
   }
 
@@ -231,6 +236,7 @@ internal class CdlExport
     n := ss.name
     m := ss.metaOwn
     what := "${k.slot.name}.$n"
+    if (m.has("link") && (m.has("val") || !ss.slotsOwn.isEmpty)) throw err("$what has both a link and a value")
     feedName := (m["link"] as Str)?.split('.')?.first
     feed := feedName == null ? null : feeds[feedName]
     if (feed == null)
@@ -243,6 +249,11 @@ internal class CdlExport
     used[feedName] = true
     odd := feed.slotsOwn.list.find { it.name != "in" && it.name != "out" && it.name != "whenNull" }
     if (odd != null) throw err("feed $feedName: slot ${odd.name} has no CDL form")
+    if (m.has("loopCut") || m.has("cdlLinkVia") || m.has("cdlAltLink")) throw err("$what: the link of feed $feedName has tags with no CDL form")
+    if (feed.meta["cdlCondition"] != k.slot.meta["cdlCondition"] || feed.meta["cdlArraySize"] != k.slot.meta["cdlArraySize"])
+      throw err("feed $feedName: its condition or size is not that of ${k.slot.name}")
+    whenNull := feed.slotOwn("whenNull", false)
+    if (!same(whenNull == null ? null : value(whenNull), k.classVal("whenNull", n))) throw err("feed $feedName: its whenNull is not that of ${k.path}")
     in  := feed.slotOwn("in", false)
     out := feed.slotOwn("out", false)
     key := k.params[n]
@@ -255,7 +266,7 @@ internal class CdlExport
     if (in != null && k.conns[n] != null) wire("${k.id}." + k.conns[n], in.metaOwn, k)
     else if (key != null && out != null) binds[key] = literal(feed, out, null)
     else if (key != null && (k.slot.meta["cdlBind"] as Dict)?.has(key) == true) return
-    else if (out == null || !same(value(out), k.linkAlways(n))) throw err("$what: feed $feedName has no CDL form")
+    else if (out == null || !same(value(out), k.classVal("linkAlways", n))) throw err("$what: feed $feedName has no CDL form")
   }
 
   ** A literal of a child or feed as CXF writes it: the expression it was
@@ -264,14 +275,14 @@ internal class CdlExport
   {
     what := "${holder.name}.${ss.name}"
     v := value(ss)
+    u := (v as Number)?.unit?.symbol
+    if (u != null && u != (holder.meta["cdlLiteralUnits"] as Dict)?.get(ss.name)) throw err("$what is $v, not in its cdlLiteralUnits")
     expr := (holder.meta["cdlLiteralExprs"] as Dict)?.get(ss.name)?.toStr
     if (expr != null)
     {
       if (!same(v, Expression.eval(expr, Str:Obj?[:], lib.dottedFunc))) throw err("$what is $v, and its cdlLiteralExprs is $expr")
       return exprVal(expr)
     }
-    u := (v as Number)?.unit?.symbol
-    if (u != null && u != (holder.meta["cdlLiteralUnits"] as Dict)?.get(ss.name)) throw err("$what is $v, not in its cdlLiteralUnits")
     return k?.enumVal(ss.name, v) ?: literalVal(v, what)
   }
 
@@ -280,7 +291,7 @@ internal class CdlExport
   {
     expr := (k.cls["cdlDefaults"] as Dict)?.get(key)?.toStr
     if (expr == null) return same(binds[key], k.compDefault(key))
-    if (binds[expr] != null) return binds[expr] == binds[key]
+    if (binds[expr] != null) return ParamEnv.stripParens(binds[expr].toStr) == ParamEnv.stripParens(binds[key]?.toStr ?: "")
     env := Str:Obj?[:]
     Expression.names(expr).each |n| { env[n] = Values.toEnv(plain(binds[n] ?: k.compDefault(n))) }
     try return same(binds[key], Expression.eval(expr, env, lib.dottedFunc))
@@ -307,7 +318,12 @@ internal class CdlExport
       connect("${w.id}." + w.cls["linkTo"], end)
       end = "${w.id}." + w.cls["linkFrom"]
     }
-    if (m.has("link")) connect(endpoint(m["link"], to), end)
+    if (m.has("link"))
+    {
+      from := endpoint(m["link"], to)
+      if (drivers.get(end, from) != from) throw err("$end is driven by both ${drivers[end]} and $from")
+      connect(from, end)
+    }
     else if (!vias.isEmpty) throw err("$to: cdlLinkVia with no link")
     csv(m, "cdlAltLink").each |a| { if (a != m["link"]) connect(endpoint(a, to), to) }
   }
@@ -328,14 +344,18 @@ internal class CdlExport
     throw err("$to: its link $path names no connector")
   }
 
-  private Void connect(Str from, Str to) { add(node(from), "isConnectedTo", to) }
+  private Void connect(Str from, Str to)
+  {
+    drivers[to] = from
+    add(node(from), "isConnectedTo", to)
+  }
 
 //////////////////////////////////////////////////////////////////////////
 // Utils
 //////////////////////////////////////////////////////////////////////////
 
   ** A slot's own meta tag, or that of the slot it overrides
-  private static Obj? own(Spec s, Str tag)
+  internal static Obj? own(Spec s, Str tag)
   {
     for (Spec? x := s; x != null; x = x.base)
     {
@@ -363,7 +383,7 @@ internal class CdlExport
   }
 
   ** A Modelica expression as CXF writes it: a Bool or number, else its text
-  private static Obj exprVal(Str s)
+  internal static Obj exprVal(Str s)
   {
     if (s == "true") return true
     if (s == "false") return false
@@ -415,6 +435,9 @@ internal class CdlExport
   private Str:ExportKid kids := Str:ExportKid[:] { ordered = true }
   private Str:Spec feeds := [:]
   private Str:Bool used := [:]
+  ** Node ids of the connectors CDL wants driven, and what drives each
+  private Str[] sinks := [,]
+  private Str:Str drivers := [:]
 }
 
 **
@@ -430,9 +453,12 @@ internal class ExportKid
     this.cls = ex.lib.classOf(slot)
     if (slot.base?.isMember == true) throw ex.err("child ${slot.name} overrides an inherited child")
     grade := cls?.get("grade")?.toStr
+    gain := slot.meta.has("cdlCompoundGain") ? dict("compoundGain") : null
+    want := gain?.get("comp")?.toStr ?: ((cls?.get("comp") as Ref)?.id ?: "kw.cdl::CdlWire")
+    if (cls != null && slot.type.qname != want) throw ex.err("child ${slot.name} is a ${slot.type.qname}, and " + cls["cdlClass"] + " runs on $want")
     if (cls == null || grade == "array" || grade == "composite") bySpec
     else if (grade == "link") byLink
-    else byComp
+    else byComp(grade, gain)
   }
 
   ** A composite or array class: its own spec names its slots
@@ -446,6 +472,8 @@ internal class ExportKid
       isConn := s.meta.has("cdlInput") || s.meta.has("cdlOutput")
       if (isConn || s.meta.has("cdlParam")) names[s.name] = ParamEnv.cdlName(s)
       if (isConn) conns[s.name] = ParamEnv.cdlName(s)
+      if (s.meta.has("cdlInput") && !s.meta.has("cdlCondition")) inputs.add(ParamEnv.cdlName(s))
+      if (s.meta.has("cdlParam") && CdlExport.own(s, "val") == null && !s.meta.has("cdlDefault") && !s.meta.has("cdlEnable")) required.add(s.name)
     }
   }
 
@@ -455,18 +483,22 @@ internal class ExportKid
     path = cls["cdlClass"]
     ends := [cls["linkFrom"].toStr, cls["linkTo"].toStr]
     ends.each |n| { names[n] = exact(n); conns[n] = names[n] }
+    inputs.add(names[ends.first])
     dict("paramTypes").each |v, key| { names[key] = exact(key) }
   }
 
   ** A class run by one comp: its CdlClass maps the comp's slots
-  private Void byComp()
+  private Void byComp(Str? grade, Dict? gain)
   {
     path = cls["cdlClass"]
-    gain := slot.meta.has("cdlCompoundGain") ? dict("compoundGain") : null
-    want := gain?.get("comp")?.toStr ?: (cls["comp"] as Ref)?.id
-    if (slot.type.qname != want) throw ex.err("child ${slot.name} is a ${slot.type.qname}, and $path runs on $want")
+    required = (cls["required"] as Str ?: "").split(',').findAll { !it.isEmpty }
     fixed = gain?.get("fixed") as Dict ?: dict("fixed")
-    dict("connectors").each |s, key| { names[key] = exact(key); conns[s.toStr] = names[key] }
+    dict("connectors").each |s, key|
+    {
+      names[key] = exact(key)
+      conns[s.toStr] = names[key]
+      if (grade != "const" && !slot.type.slot(s.toStr).isOutput && !dict("linkAlways").has(key)) inputs.add(names[key])
+    }
     dict("params").each |s, key| { params[s.toStr] = key; names[key] = exact(key) }
     dict("feeds").each |f, key|
     {
@@ -474,7 +506,11 @@ internal class ExportKid
       names[key] = exact(key)
       via := (((Dict)f)["via"] as Ref)?.id
       if (via == "hx.comps::NumberConst" || via == "hx.comps::BoolConst") params[s] = key
-      else conns[s] = exact(key)
+      else
+      {
+        conns[s] = exact(key)
+        if (!dict("linkAlways").has(key)) inputs.add(exact(key))
+      }
     }
     if (gain == null) return
     // the class runs on a line through zero: its input and output are the line's, its gain the second point
@@ -485,7 +521,7 @@ internal class ExportKid
     gainLine[gain["per"].toStr] = 1f
   }
 
-  private Dict dict(Str tag) { cls[tag] as Dict ?: Etc.dict0 }
+  private Dict dict(Str tag) { cls?.get(tag) as Dict ?: Etc.dict0 }
 
   private Str exact(Str key) { dict("cdlNames")[key]?.toStr ?: key }
 
@@ -497,11 +533,11 @@ internal class ExportKid
     return v is Str && t.qname != "sys::Str" ? t.binding.decodeScalar(v) : v
   }
 
-  ** The constant the class links into an input CDL leaves open, or null
-  Obj? linkAlways(Str n)
+  ** What a CdlClass dict gives the connector a comp slot carries, or null
+  Obj? classVal(Str tag, Str n)
   {
-    v := dict("linkAlways").eachWhile |x, key| { exact(key) == conns[n] ? x : null }
-    return v is Str ? v == "true" : v
+    v := dict(tag).eachWhile |x, key| { exact(key) == conns[n] ? x : null }
+    return v is Str ? CdlExport.exprVal(v) : v
   }
 
   ** True when the class itself cuts the loop at this input
@@ -537,6 +573,10 @@ internal class ExportKid
   Str:Str params := [:]
   ** CDL key, first letter lowered, to exact CDL name
   Str:Str names := [:]
+  ** CDL names of the inputs CDL wants driven
+  Str[] inputs := [,]
+  ** CDL keys of the parameters with no CDL default
+  Str[] required := [,]
   ** Comp slots the class fixes
   Dict fixed := Etc.dict0
   ** Comp slots of a compound gain's line, and the constant each must hold

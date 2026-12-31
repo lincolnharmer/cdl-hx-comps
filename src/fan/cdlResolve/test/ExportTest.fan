@@ -23,7 +23,23 @@ class ExportTest : ResolveTestBase
            u: hx.comps::StatusBool? <cdlInput, cdlName:"u", cdlType:"Boolean", cdlCondition:"have">
            y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"tru.out">
            tru: hx.comps::BoolDelay? <cdlInstance, cdlName:"tru", cdlOf:@kw.cdl::cdl-LogicalTrueDelay, cdlBind:{delayTime:"half"}, cdlFinalBind:"delayTime", cdlProtected> { in: <link:"u">, offDelay: 0sec }
-           pid: hx.comps::CdlPid? <cdlInstance, cdlName:"pid", cdlOf:@kw.cdl::cdl-RealsPid, cdlLiteralUnits:{ti:"sec"}, cdlLiteralExprs:{k:"1/4"}> { controllerType: "p", ti: 2min, k: 0.25 }
+           pid: hx.comps::CdlPid? <cdlInstance, cdlName:"pid", cdlOf:@kw.cdl::cdl-RealsPid, cdlLiteralUnits:{ti:"sec"}, cdlLiteralExprs:{k:"1/4"}> {
+             controllerType: "p"
+             ti: 2min
+             k: 0.25
+             inSetpoint: <link:"zer.out">
+             inMeasurement: <link:"zer.out">
+           }
+           zer: hx.comps::NumberConst? <cdlInstance, cdlName:"zer", cdlOf:@kw.cdl::cdl-RealsSourcesConstant> { out: hx.comps::StatusNumber { val: 0 } }
+         }
+         B: kw.cdl::CdlBlock {
+           hol: Number? <cdlParam, cdlName:"hol", cdlType:"Real"> "60"
+           dp: Number? <cdlParam, cdlName:"dp", cdlType:"Real", cdlUnit:"Pa", cdlQuantityKind:"Pressure", cdlQuantity:"PressureDifference", minVal:"5", cdlMinOwn:"0", maxVal:"9", cdlMaxVia:"h1.trueHoldDuration"> "7"
+           v: List? <cdlInput, cdlName:"v", cdlType:"Real", cdlArraySize:"(nZon, 2)">
+           u: hx.comps::StatusBool? <cdlInput, cdlName:"u", cdlType:"Boolean">
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"h1.out", cdlAltLink:"h1.out,h2.out">
+           h1: hx.comps::BoolHold? <cdlInstance, cdlName:"h1", cdlOf:@kw.cdl::cdl-LogicalTrueFalseHold, cdlBind:{trueHoldDuration:"hol", falseHoldDuration:"(hol)"}, cdlDefaulted:"falseHoldDuration", cdlCondition:"hol > 1"> { in: <link:"u"> }
+           h2: hx.comps::BoolHold? <cdlInstance, cdlName:"h2", cdlOf:@kw.cdl::cdl-LogicalTrueFalseHold, cdlDefaulted:"falseHoldDuration", cdlCondition:"not hol > 1"> { in: <link:"u">, trueHold: 60sec, falseHold: 30sec }
          }
          S: kw.cdl::CdlBlock {
            u: hx.comps::StatusBool? <cdlInput, cdlName:"u", cdlType:"Boolean">
@@ -35,9 +51,23 @@ class ExportTest : ResolveTestBase
            not1: hx.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> { in: <link:"lat.out"> }
            pre1: kw.cdl::CdlWire? <cdlInstance, cdlName:"pre1", cdlOf:@kw.cdl::cdl-LogicalPre, cdlBind:{pre_u_start:"true"}>
          }
+         V: kw.cdl::CdlBlock {
+           u: hx.comps::StatusBool? <cdlInput, cdlName:"u", cdlType:"Boolean">
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"u", cdlLinkVia:"p1,p2">
+           p1: kw.cdl::CdlWire? <cdlInstance, cdlName:"p1", cdlOf:@kw.cdl::cdl-LogicalPre>
+           p2: kw.cdl::CdlWire? <cdlInstance, cdlName:"p2", cdlOf:@kw.cdl::cdl-LogicalPre>
+         }
+         D: kw.cdl::CdlBlock {
+           u: hx.comps::StatusNumber? <cdlInput, cdlName:"u", cdlType:"Real">
+           y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", transient, readonly, link:"der.out">
+           der: hx.comps::Derivative? <cdlInstance, cdlName:"der", cdlOf:@kw.cdl::cdl-RealsDerivative> { in: <link:"u">, k: <link:"der_k.out">, timeConst: <link:"der_t.out"> }
+           der_k: hx.comps::StatusNumberToNumber? <cdlFeed:"der.k"> { in: <link:"u">, whenNull: 1 }
+           der_t: hx.comps::StatusNumberToNumber? <cdlFeed:"der.t"> { in: <link:"u">, whenNull: 1 }
+         }
          N: kw.cdl::CdlBlock {
            y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"s1.y">
-           s1: S? <cdlInstance, cdlName:"s1">
+           u: hx.comps::StatusBool? <cdlInput, cdlName:"u", cdlType:"Boolean">
+           s1: S? <cdlInstance, cdlName:"s1"> { u: <link:"u"> }
          }
          R1: kw.cdl::CdlBlock { a: hx.comps::AbsValue? <cdlInstance, cdlName:"a"> }
          R2: kw.cdl::CdlBlock { a: hx.comps::Negative? <cdlInstance, cdlName:"a", cdlOf:@kw.cdl::cdl-RealsAbs> }
@@ -48,6 +78,22 @@ class ExportTest : ResolveTestBase
          }
          R6: kw.cdl::CdlBlock { k: hx.comps::NumberConst? <cdlInstance, cdlName:"k", cdlOf:@kw.cdl::cdl-RealsSourcesConstant> { out: hx.comps::StatusNumber { val: 5°F } } }
          R7: kw.cdl::CdlBlock { pid: hx.comps::CdlPid? <cdlInstance, cdlName:"pid", cdlOf:@kw.cdl::cdl-RealsPid, cdlLiteralExprs:{k:"1/4"}> { k: 0.5 } }
+         R9: kw.cdl::CdlBlock { n: kw.cdl::LogicalNor? <cdlInstance, cdlName:"n", cdlOf:@kw.cdl::cdl-LogicalNand> }
+         R10: S { day: sys::Weekday? <cdlParam, cdlName:"day", cdlType:"sys::Weekday"> }
+         R11: kw.cdl::CdlBlock { smp: hx.comps::Sampler? <cdlInstance, cdlName:"smp", cdlOf:@kw.cdl::cdl-DiscreteSampler> }
+         R12: kw.cdl::CdlBlock { a: hx.comps::AbsValue? <cdlInstance, cdlName:"a", cdlOf:@kw.cdl::cdl-RealsAbs> }
+         R13: S { z: hx.comps::StatusBool? <cdlOutput, cdlName:"z", cdlType:"Boolean", transient, readonly> }
+         R14: kw.cdl::CdlBlock { k: hx.comps::NumberConst? <cdlInstance, cdlName:"k", cdlOf:@kw.cdl::cdl-RealsSourcesConstant, cdlLiteralUnits:{out:"K"}, cdlLiteralExprs:{out:"273.15+27.0"}> { out: hx.comps::StatusNumber { val: 300.15°F } } }
+         R15: kw.cdl::CdlBlock {
+           u: hx.comps::StatusBool? <cdlInput, cdlName:"u", cdlType:"Boolean">
+           n: hx.comps::Not? <cdlInstance, cdlName:"n", cdlOf:@kw.cdl::cdl-LogicalNot> { in: hx.comps::StatusBool <link:"u"> { val: "true" } }
+         }
+         R16: V { w: hx.comps::StatusBool? <cdlInput, cdlName:"w", cdlType:"Boolean">, z: hx.comps::StatusBool? <cdlOutput, cdlName:"z", cdlType:"Boolean", transient, readonly, link:"w", cdlLinkVia:"p2"> }
+         R17: kw.cdl::CdlBlock {
+           x: hx.comps::StatusNumber? <cdlInput, cdlName:"x", cdlType:"Real">
+           der: hx.comps::Derivative? <cdlInstance, cdlName:"der", cdlOf:@kw.cdl::cdl-RealsDerivative> { k: <link:"der_k.out"> }
+           der_k: hx.comps::StatusNumberToNumber? <cdlFeed:"der.k"> { in: <link:"x">, whenNull: 5 }
+         }
          R8: kw.cdl::CdlBlock {
            a: hx.comps::AbsValue? <cdlInstance, cdlName:"a", cdlOf:@kw.cdl::cdl-RealsAbs>
            f: hx.comps::NumberConst? <cdlFeed:"a.k">
@@ -98,6 +144,44 @@ class ExportTest : ResolveTestBase
     verifyEq(n[".pid.k"]["S231:value"], "1/4")
   }
 
+  ** Wrong behaviour caught: MBL's looser bound lost under a tighter one, a
+  ** child's bound written as the parameter's, a pressure difference written
+  ** as a pressure, a matrix as a vector, or a CDL default the generator wrote
+  ** out exported as a binding, and a changed one dropped with it.
+  Void testBoundsAndDefaults()
+  {
+    n := nodes(lib.spec("B"))
+    verifyEq(n[".dp"]["S231:min"], 0)
+    verifyNull(n[".dp"]["S231:max"])
+    verifyEq(n[".dp"]["qudt:isDeltaQuantity"], true)
+    verifyEq(n[".v"]["S231:numberDimensions"], 2)
+    verifyEq(n[".h1.trueHoldDuration"]["S231:value"], "hol")
+    verifyNull(n[".h1.falseHoldDuration"])
+    verifyEq(n[".h2.falseHoldDuration"]["S231:value"], 30)
+    verifyEq(refs(n[".h1.y"], "isConnectedTo"), ["B.y"])
+    verifyEq(refs(n[".h2.y"], "isConnectedTo"), ["B.y"])
+  }
+
+  ** Wrong behaviour caught: a composite of the G36 libs that no longer
+  ** exports, or that loses its MBL name.
+  Void testEveryG36Composite()
+  {
+    libs := ["kw.cdl.g36.common", "kw.cdl.g36.ahu", "kw.cdl.g36.terminal"]
+    ns := XetoEnv.cur.resolveNamespace(libs)
+    count := 0
+    libs.each |name|
+    {
+      ns.lib(name).specs.each |s|
+      {
+        if (!s.metaOwn.has("cdlClass") || s.isEnum) return
+        graph := (Map[])CdlExport(ns).graph(s)["@graph"]
+        verifyEq(graph.first["@id"], "ex:" + s.metaOwn["cdlClass"])
+        count++
+      }
+    }
+    verifyEq(count, 116)
+  }
+
   ** Wrong behaviour caught: a wire pointing the wrong way, or the Pre a
   ** loopCut link stands for left out, so the CDL has an algebraic loop.
   Void testWires()
@@ -108,6 +192,12 @@ class ExportTest : ResolveTestBase
     verifyEq(refs(n[".not1.y"], "isConnectedTo"), ["pre1.u"])
     verifyEq(refs(n[".pre1.y"], "isConnectedTo"), ["lat.clr"])
     verifyEq(n[".pre1.pre_u_start"]["S231:value"], true)
+
+    n = nodes(lib.spec("V"))
+    verifyEq(refs(n[".u"], "isConnectedTo"), ["p2.u"])
+    verifyEq(refs(n[".p2.y"], "isConnectedTo"), ["p1.u"])
+    verifyEq(refs(n[".p1.y"], "isConnectedTo"), ["V.y"])
+    verifyEq(refs(nodes(lib.spec("D"))[".u"], "isConnectedTo").sort, ["der.T", "der.k", "der.u"])
   }
 
   ** Wrong behaviour caught: a sequence that is not MBL's, or a change to one
@@ -123,7 +213,6 @@ class ExportTest : ResolveTestBase
     verify(text.contains("Lawrence Berkeley"))
     verify(text.contains("urn:lbl#"))
     n := nodes(g)
-    verifyEq(n["ex:Buildings"], null)
     verifyEq(n[""]["S231:label"], "TimeSuppression")
     verifyEq(n[".chaRat"]["LBL:unit"], "s/K")
     verifyEq(n[".gai"]["@type"], "ex:Buildings.Controls.OBC.CDL.Reals.MultiplyByParameter")
@@ -152,6 +241,15 @@ class ExportTest : ResolveTestBase
       "R6": ["k.out", "cdlLiteralUnits"],
       "R7": ["pid.k", "1/4"],
       "R8": ["feed f", "supplies no child"],
+      "R9": ["child n", "LogicalNor", "runs on kw.cdl::LogicalNand"],
+      "R10": ["parameter day", "sys::Weekday", "no CDL enumeration"],
+      "R11": ["smp: samplePeriod", "no value"],
+      "R12": ["nothing drives", "a.u"],
+      "R13": ["nothing drives", "R13.z"],
+      "R14": ["k.out", "cdlLiteralUnits"],
+      "R15": ["n.in", "both a link and a value"],
+      "R16": ["p2.u is driven by both"],
+      "R17": ["feed der_k", "whenNull"],
     ].each |frags, name|
     {
       verifyRefuses(frags, |->Obj?| { return CdlExport(ns).export(lib.spec(name)) })

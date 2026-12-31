@@ -63,6 +63,7 @@
   connectors: {u:"in", y:"out"}
   params: {samplePeriod:"period"}
   convert: {samplePeriod:"sec"}
+  required: "samplePeriod"
   departures: {"Until the first instant `out` is the first `in`.", "Between instants `out` updates every second, not continuously.", "Cut in a loop, the line starts from 0 and is off CDL by up to one cycle of slope.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,y"}
   bounds: {samplePeriod:{minVal:"0.001"}}
@@ -79,6 +80,7 @@
   connectors: {u:"in", y:"out"}
   params: {samplePeriod:"period"}
   convert: {samplePeriod:"sec"}
+  required: "samplePeriod"
   departures: {"Direct feedthrough. Never cut a loop at it.", "An instant takes the value of `in` on the first execute at or after it.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,y"}
   bounds: {samplePeriod:{minVal:"0.001"}}
@@ -108,6 +110,7 @@
   connectors: {trigger:"trigger", u:"in", y:"out"}
   params: {n:"n"}
   convert: {n:"int"}
+  required: "n"
   departures: {"The first execute takes a sample, and until `n` samples the mean is over those taken.", "A change of `n` starts the mean again.", "CDL `n` has no default. The comp defaults it to 1.", "TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,y"}
   bounds: {n:{minVal:"1"}}
@@ -139,6 +142,7 @@
   connectors: {u:"in", y:"out"}
   params: {samplePeriod:"period", y_start:"yStart"}
   convert: {samplePeriod:"sec"}
+  required: "samplePeriod"
   loopCut: "u"
   departures: {"It captures `in` on the cycle after an instant and emits it at the next.", "A null, invalid or NaN `in` keeps the last capture and `out` stays ok.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,y,y_start"}
@@ -157,6 +161,7 @@
   connectors: {u:"in", y:"out"}
   params: {samplePeriod:"period"}
   convert: {samplePeriod:"sec"}
+  required: "samplePeriod"
   departures: {"A loop may be cut at it with a `loopCut` marker on the link into `in`. The spec carries `loopBreak`.", "Uncut, `out` is null before the first sample. CDL holds `y = pre(ySample)` from the start.", "Cut, a null, invalid or NaN `in` takes no sample and `out` is 0 and ok until the first valid `in`.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,y"}
   bounds: {samplePeriod:{minVal:"0.001"}}
@@ -195,6 +200,7 @@
   comp: hx.comps::Add
   connectors: {u:"inA", y:"out"}
   feeds: {p:{slot:"inB", via:hx.comps::NumberConst}}
+  required: "p"
   departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
@@ -391,6 +397,7 @@
   comp: hx.comps::NumberConst
   connectors: {y:"out"}
   params: {k:"out"}
+  required: "k"
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -428,6 +435,7 @@
   connectors: {u:"in", y:"out"}
   params: {h:"h", holdDuration:"holdDuration", n:"n", pre_y_start:"initVal"}
   convert: {h:"float", holdDuration:"sec", n:"int", pre_y_start:"int"}
+  required: "holdDuration,n"
   departures: {"A null `h` is 0.02/n, the CDL default.", "It fires on the level of its condition, not its rise. At a hold of 0 MBL can stick and this comp does not.", "CDL `holdDuration` and `n` have no default. The comp defaults them to 1min and 1.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   bounds: {h:{cdlMinExpr:"0.001/n", cdlMaxExpr:"0.5/n"}, holdDuration:{minVal:"0"}, n:{minVal:"1"}, u:{cdlMin:"0", cdlMax:"1"}, y:{cdlMin:"1", cdlMaxExpr:"n"}}
@@ -610,6 +618,7 @@
   connectors: {u_m:"inMeas", u_s:"inSet", yLocFal:"lockedFalse", yLocTru:"lockedTrue"}
   params: {debounce:"debounce", feedbackDelay:"feedbackDelay"}
   convert: {debounce:"sec", feedbackDelay:"sec"}
+  required: "debounce,feedbackDelay"
   departures: {"CDL `debounce` and `feedbackDelay` have no default. The comp defaults them to 10sec and 1min.", "A change of `debounce` or `feedbackDelay` restarts the comp.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
@@ -625,6 +634,7 @@
   comp: hx.comps::BoolConst
   connectors: {y:"out"}
   params: {k:"out"}
+  required: "k"
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateless"
 }
@@ -638,6 +648,7 @@
   connectors: {y:"out"}
   params: {period:"period", shift:"shift", width:"width"}
   convert: {period:"sec", shift:"sec", width:"float"}
+  required: "period"
   departures: {"Rises sit at `shift` plus each whole `period` from 1 Jan 1970 UTC. MBL aligns `t0` to `integer(time/period)*period + mod(shift, period)`, the same grid when `time` is epoch seconds.", "Each execute sets `out` from where the clock falls, so a pulse or gap shorter than the cycle can be missed.", "CDL `period` has no default. The comp defaults it to 1min.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   bounds: {period:{minVal:"1e-37", cdlMinConst:"Constants.small"}, width:{minVal:"1e-37", maxVal:"1", cdlMinConst:"Constants.small"}}
@@ -655,6 +666,7 @@
   connectors: {y:"out"}
   params: {period:"period", shift:"shift"}
   convert: {period:"sec", shift:"sec"}
+  required: "period"
   departures: {"`out` is true for one execute at each instant.", "Instants on consecutive cycles keep `out` true, so a rise-triggered consumer sees one rise.", "A late cycle that passes several instants pulses once.", "CDL `period` has no default. The comp defaults it to 1min.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   bounds: {period:{minVal:"1e-37", cdlMinConst:"Constants.small"}}
@@ -740,6 +752,7 @@
   connectors: {u:"in", y:"out"}
   params: {delayOnInit:"delayOnInit", delayTime:"onDelay"}
   convert: {delayTime:"sec"}
+  required: "delayTime"
   fixed: {offDelay:0sec}
   departures: {"`offDelay` must be set to 0sec. Its default is 1sec, which would delay every fall by a second.", "CDL `delayTime` has no default. `onDelay` defaults to 1sec.", "A change to a delay applies to a pending timer.", "A null `in` sets `out` null and an invalid `in` holds it, keeping the timer state.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
@@ -756,6 +769,7 @@
   connectors: {u:"in", y:"out"}
   params: {falseHoldDuration:"falseHold", trueHoldDuration:"trueHold"}
   convert: {falseHoldDuration:"sec", trueHoldDuration:"sec"}
+  required: "trueHoldDuration"
   cdlDefaults: {falseHoldDuration:"trueHoldDuration"}
   departures: {"A change of `in` passes at once unless a hold is running.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
@@ -772,6 +786,7 @@
   connectors: {u:"in", y:"out"}
   params: {deltaU:"deltaU", minTruFalHol:"minHold", period:"period"}
   convert: {deltaU:"float", minTruFalHol:"sec", period:"sec"}
+  required: "period"
   departures: {"A null `minHold` is 0.01 times `period`, the CDL default.", "The run period is the larger of `period` and 2.02 times `minHold`.", "CDL `period` has no default. The comp defaults it to 1min.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   bounds: {deltaU:{minVal:"0.001", maxVal:"0.5"}, minTruFalHol:{minVal:"1e-37", cdlMinConst:"Constants.small"}, u:{cdlMin:"0", cdlMax:"1"}}
@@ -871,6 +886,7 @@
   comp: hx.comps::Add
   connectors: {u:"inA", y:"out"}
   feeds: {p:{slot:"inB", via:hx.comps::NumberConst}}
+  required: "p"
   departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"C", op:"add", ins:"u,p", out:"y"}
   state: "stateless"
@@ -1010,6 +1026,7 @@
   comp: hx.comps::Hysteresis
   connectors: {u:"in", y:"out"}
   params: {pre_y_start:"initOut", uHigh:"high", uLow:"low"}
+  required: "uHigh,uLow"
   departures: {"`high` not above `low` is a fault. MBL asserts uHigh > uLow at translation.", "Limits whose units differ from each other or from `in` fault, where a unitless value fits any unit.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,uLow,uHigh"}
   state: "stateful"
@@ -1072,6 +1089,7 @@
   connectors: {u:"in", y:"out"}
   params: {enable:"enable", fallingSlewRate:"fallingSlewRate", raisingSlewRate:"raisingSlewRate", td:"timeConst"}
   convert: {td:"sec"}
+  required: "raisingSlewRate"
   departures: {"A null `fallingSlewRate` is minus `raisingSlewRate` and a null `timeConst` is `raisingSlewRate` times 10 s, the CDL defaults.", "Rates are in units of `in` per second unless they carry a time unit, matching CDL `1/s` on a unitless `u`.", "Each step is backward Euler to the current `in`, so `out` has direct feedthrough.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,y", note:"a slew rate is the unit of u per second, a compound with no symbol"}
   cdlNames: {td:"Td"}
@@ -1088,6 +1106,7 @@
   comp: hx.comps::Limiter
   connectors: {u:"in", y:"out"}
   params: {uMax:"uMax", uMin:"uMin"}
+  required: "uMax,uMin"
   departures: {"Equal limits give that value. MBL rejects them.", "Limits convert to the unit of `in`, an offset included, so a °C limit fits a °F `in`.", "`uMax` and `uMin` have no default and `out` is NaN with fault until both are set.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,uMin,uMax,y"}
   state: "stateless"
@@ -1195,6 +1214,7 @@
   connectors: {u:"in", y:"out"}
   params: {delta:"window"}
   convert: {delta:"sec"}
+  required: "delta"
   departures: {"Before a full window the elapsed time is guarded by 1E-10 s, as ASHRAE 231 7.5.24. MBL adds 1E-3 s, so the first seconds differ slightly.", "The comp keeps one entry per execute in the window. A long window at a short cycle holds many entries.", "CDL `delta` has no default. `window` defaults to 1min.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,y"}
   bounds: {delta:{minVal:"1e-05"}}
@@ -1250,6 +1270,7 @@
   comp: hx.comps::Multiply
   connectors: {u:"inA", y:"out"}
   feeds: {k:{slot:"inB", via:hx.comps::NumberConst}}
+  required: "k"
   compoundGain: {comp:"hx.comps::Line", gain:"inF2", per:"inX2", perGroup:"u", zero:"inX1,inF1", fixed:{limitBelow:"false", limitAbove:"false"}}
   departures: {"A gain bound to a unit the unit database lacks (s/K, the change rate chaRat of Generic.TimeSuppression) runs on `Line` instead, through (0, 0) and (1 K, chaRat s). Multiply would give the product the unit of `u`, K, and a K value then meets seconds in a comparison and faults. Line gives `out` the unit of its second axis, seconds. Its first axis takes the unit of `u`, and Line does not convert a difference against an absolute value, so the resolver converts the point 1 K with the unit group of `u`, as a difference (1.8 Fahrenheit degrees on a Fahrenheit building), and writes chaRat in seconds unconverted. 540 s per kelvin then acts as 300 s per Fahrenheit degree.", "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"C", op:"mul", ins:"u,k", out:"y"}
@@ -1304,6 +1325,7 @@
   params: {fallingSlewRate:"fallingSlewRate", raisingSlewRate:"raisingSlewRate", td:"timeConst"}
   feeds: {active:{slot:"enable", via:hx.comps::StatusBoolToBool}}
   convert: {td:"sec"}
+  required: "raisingSlewRate"
   cdlDefaults: {td:"raisingSlewRate*0.001"}
   departures: {"CDL `active` is an input. The comp `enable` is a plain Bool slot, reached through a StatusBoolToBool feed. A null `active` then reads `whenNull`, false by default, so `out` follows `in`.", "MBL Ramp reinitializes the ramp to `u` on a rise of `active` and outputs `u` while inactive. The comp gives `out = in` while disabled, so it starts from `in` on enable too.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,y", note:"a slew rate is the unit of u per second, a compound with no symbol"}
@@ -1322,6 +1344,7 @@
   connectors: {u:"in", y:"out"}
   params: {n:"n"}
   convert: {n:"int"}
+  required: "n"
   departures: {"CDL `n` has no default. The comp defaults it to 0.", "A zero result is positive zero.", "Round: a null `in` gives null `out` and an invalid `in` gives NaN with its status.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"A", keep:"u,y"}
   state: "stateless"
@@ -1354,6 +1377,7 @@
   comp: hx.comps::NumberConst
   connectors: {y:"out"}
   params: {k:"out"}
+  required: "k"
   unitRule: {family:"A", keep:"k,y", note:"the constant's y is its k"}
   state: "stateless"
 }
@@ -1568,6 +1592,7 @@
   comp: hx.comps::Assert
   connectors: {u:"in"}
   params: {message:"message"}
+  required: "message"
   departures: {"When `in` turns false the comp logs a warning to the `hxComps` log, at most hourly. It never throws or faults.", "An invalid `in` is not checked.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateless"
