@@ -174,7 +174,7 @@ internal class CdlExport
       if (own(s, "cdl${cap}Via") != null) return
       v = own(s, "cdl${cap}Const") ?: (own(s, "cdlSi$cap") ?: (own(s, "${side}Val") ?: own(s, "cdl$cap")))
     }
-    if (v != null) n["S231:$side"] = v is Str ? exprVal(v) : bareVal(v, "$side of " + n["@id"])
+    if (v != null) n["S231:$side"] = v is Str ? exprVal(v) : bareVal(v, "$side of " + n["@id"], own(s, "cdlUnitOverride") ?: own(s, "cdlUnit"))
   }
 
   private Void condition(Str:Obj? n, Spec s)
@@ -209,16 +209,16 @@ internal class CdlExport
     binds := Str:Obj[:]
     s.slotsOwn.each |ss| { readSlot(k, ss, binds) }
     (s.meta["cdlBind"] as Dict)?.each |v, key| { binds[key] = exprVal(v.toStr) }
-    k.fixed.each |v, n|
+    k.fixed.each |v, slot|
     {
-      if (s.slotOwn(n, false) == null && !same(value(s.type.slot(n)), k.fixedVal(n))) throw err("${s.name}.$n is not written, and ${k.path} fixes it at $v")
+      if (s.slotOwn(slot, false) == null && !same(value(s.type.slot(slot)), k.fixedVal(slot))) throw err("${s.name}.$slot is not written, and ${k.path} fixes it at $v")
     }
     // a parameter left to a comp default that is not CDL's would export as CDL's
-    k.params.each |key, n|
+    k.params.each |key, slot|
     {
       if (binds.containsKey(key) || (k.cls["cdlDefaults"] as Dict)?.has(key) != true) return
       Obj? v := k.compDefault(key)
-      if (v == null || !isDefault(k, key, binds.dup.set(key, v))) throw err("${s.name}.$n is not written, and its default $v is not CDL's")
+      if (v == null || !isDefault(k, key, binds.dup.set(key, v))) throw err("${s.name}.$slot is not written, and its default $v is not CDL's")
     }
     // a CDL default the generator wrote out is no binding, unless it was changed since
     skip := csv(s.meta, "cdlDefaulted").findAll { isDefault(k, it, binds) }
@@ -404,10 +404,12 @@ internal class CdlExport
     return f == null ? s : num(f)
   }
 
-  ** A declared value: CXF writes it as a bare number in the slot's CDL unit
-  private Obj bareVal(Obj? v, Str what)
+  ** A declared value: CXF writes it as a bare number in the slot's CDL unit,
+  ** which a generated SI bound (cdlSiMin, cdlSiMax) may carry
+  private Obj bareVal(Obj? v, Str what, Obj? cdlUnit := null)
   {
-    if ((plain(v) as Number)?.unit != null) throw err("$what is $v, and CXF takes a number with no unit")
+    u := (plain(v) as Number)?.unit
+    if (u != null && u.symbol != cdlUnit) throw err("$what is $v, and CXF takes a number with no unit")
     return literalVal(v, what)
   }
 
