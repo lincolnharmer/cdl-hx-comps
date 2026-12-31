@@ -25,5 +25,8 @@ class FuncTest : Test
     m := KwCdlResolveFuncs#cdlResolve
     verify(m.hasFacet(Type.find("axon::Axon")), "cdlResolve has no @Axon facet")
     verifyEq(m.params.map |p->Str| { p.name }, ["qname", "params", "opts"])
+    x := ns.lib("kw.cdl.resolve").funcs.get("cdlExport")
+    verify(x.func.hasThunk, "no Fantom binding for kw.cdl.resolve::cdlExport")
+    verify(KwCdlResolveFuncs#cdlExport.hasFacet(Type.find("axon::Axon")), "cdlExport has no @Axon facet")
   }
 }

@@ -17,7 +17,7 @@ class Build : BuildPod
   new make()
   {
     podName = "cdlResolve"
-    summary = "Resolves one configured CDL sequence into a flat hx.comps comp graph"
+    summary = "Resolves one configured CDL sequence into a flat hx.comps comp graph, and exports one as CXF"
     version = Version("0.1.0")
     meta    = ["org.name":     "kW Engineering",
                "license.name": "Academic Free License 3.0",
@@ -31,7 +31,7 @@ class Build : BuildPod
                "hx 4.0",
                "hxComps 4.0"]
     srcDirs = [`fan/`, `test/`]
-    resDirs = [`test/res/`]
+    resDirs = [`res/`, `test/res/`]
     index   = ["xeto.bindings": "kw.cdl.resolve"]
     docApi  = true
   }
