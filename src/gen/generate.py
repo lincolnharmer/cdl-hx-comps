@@ -20,7 +20,9 @@ read MBL's .mo, which mbl_fetch.py downloads at the release tag and verifies fil
 a file missing or differing stops generation, naming it.
 """
 import argparse
+import itertools
 import json
+import math
 import pathlib
 import re
 import sys
@@ -259,6 +261,7 @@ class Inst:
         self.units = {}                 # sub-connector name -> CDL unit, MBL's per-instance `u1(unit="Pa")`
         self.size = size                # a vectorized instance name[size]: the size expression
         self.dims = dims                # 1 for a vectorized instance; 2 is refused in a design class
+        self.cdl_name = name            # what cdlName writes: an unrolled element's is its CDL name, sub1[1]
 
 
 class Unsupported(CxfError):
@@ -518,8 +521,9 @@ def sink_slot(sub, subnames, conn, owner):
 def refuse_instance_element_sinks(ci):
     """Refuse a class that links into one element of an instance, connect(a, mul[1].u1), naming the connect and the
     index. A vectorized child has one body for every element, and the resolver slices each sink's driver by element,
-    so no generated form carries a link into one element alone. A source element (mul[1].y) keeps its index in the
-    link text and is read as written."""
+    so no generated form carries a link into one element alone. load_classes unrolls such an instance first
+    (unroll_element_sinks); this refuses whatever reaches an emit without it. A source element (mul[1].y) keeps its
+    index in the link text and is read as written."""
     for a, b in sorted(ci.edges):
         head = b.split(".")[0]
         if "." in b and head != base_name(head):
@@ -528,6 +532,219 @@ def refuse_instance_element_sinks(ci):
             raise CxfError("%s: connect(%s, %s) links into element %s of %s%s; no generated form carries a link into "
                            "one element of an instance" % (ci.path, a, b, head[len(base_name(head)):].strip("[]"),
                                                            kind, base_name(head)))
+
+
+def split_top(text):
+    """The comma-separated parts of `text` at the top level, each stripped: a comma inside (), {}, [] or a string
+    does not split."""
+    parts, depth, cur, inq = [], 0, "", False
+    for ch in text:
+        if ch == '"':
+            inq = not inq
+        elif not inq:
+            depth += {"(": 1, "{": 1, "[": 1, ")": -1, "}": -1, "]": -1}.get(ch, 0)
+            if ch == "," and depth == 0:
+                parts.append(cur.strip())
+                cur = ""
+                continue
+        cur += ch
+    return parts + [cur.strip()]
+
+
+def brace_items(text):
+    """The items of `text` when it is one brace literal, {a, b}; else None."""
+    t, depth = text.strip(), 0
+    if not (t.startswith("{") and t.endswith("}")):
+        return None
+    for i, ch in enumerate(t):
+        depth += {"{": 1, "}": -1}.get(ch, 0)
+        if depth == 0 and i < len(t) - 1:
+            return None
+    return split_top(t[1:-1])
+
+
+def literal_shape(size):
+    """A size (one expression, or a pair) as a tuple of ints when every dimension is an integer literal; else None."""
+    dims = size if isinstance(size, tuple) else (size,)
+    return tuple(int(d) for d in dims) if all(re.fullmatch(r"\s*\d+\s*", d) for d in dims) else None
+
+
+NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+CALL = re.compile(r"(?<![\w.])(?!(?:%s)\b)[A-Za-z_][\w.]*\s*\(" % "|".join(cxf.KEYWORDS))
+
+
+def _scalar_bind(ci, text):
+    """(value, expression) of one element's binding: a number or Boolean literal is a value, and an expression of
+    the class's scalar parameters, dotted constants and enumeration items is kept as text. Text that may be an array
+    (a brace, a subscript, a function call, an array parameter, a name that is no parameter) refuses."""
+    t = text.strip()
+    if t in ("true", "false"):
+        return t == "true", None
+    if NUMBER.fullmatch(t):
+        return float(t), None
+    if "{" in t or "[" in t or CALL.search(t):
+        raise CxfError("may be an array")
+    for n in cxf.names(t):
+        p = ci.param(n)
+        if p is not None and p.raw_size is not None:
+            raise CxfError("names the array parameter %s" % n)
+        if p is None and "." not in n:
+            raise CxfError("names %s, which is no parameter of %s" % (n, ci.path))
+    return None, t
+
+
+def _split_bind(ci, text, shape, top=True):
+    """One binding per element, row-major, of a binding written `text` on an instance of `shape`: a brace literal
+    gives each element its item, and a fill of the instance's size or a scalar gives every element the same value."""
+    if not shape:
+        return [_scalar_bind(ci, text)]
+    items = brace_items(text)
+    if items is None and top:
+        m = re.fullmatch(r"\s*fill\s*\((.*)\)\s*", text, re.S)
+        if m and split_top(m.group(1))[1:] != [str(d) for d in shape]:
+            raise CxfError("does not fill the instance's size %s" % ",".join(map(str, shape)))
+        return [_scalar_bind(ci, split_top(m.group(1))[0] if m else text)] * math.prod(shape)
+    if items is None:
+        raise CxfError("has an item that is no brace literal of %d elements" % shape[0])
+    if len(items) != shape[0]:
+        raise CxfError("has %d elements and the instance %d" % (len(items), shape[0]))
+    return [b for it in items for b in _split_bind(ci, it, shape[1:], False)]
+
+
+def _conn_shape(inst, sub, c):
+    """The shape of the vector connector `c` of the scalar instance `inst` of `sub`, when each size is an integer
+    literal or a parameter the instance binds to one or that defaults to one; else None."""
+    out = []
+    for d in (c.size if isinstance(c.size, tuple) else (c.size,)):
+        p = sub.param(d.strip())
+        v = int(d) if d.strip().isdigit() else inst.binds.get(d.strip(), (p.val if p is not None else None, None))[0]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v):
+            return None
+        out.append(int(v))
+    return tuple(out)
+
+
+def unroll_element_sinks(ci, classes):
+    """Unroll each vectorized instance `ci` links into by element, connect(a, sub1[1].u1) for sub1[2], into one scalar
+    instance per element: sub1_1 and sub1_2 (x_1_2 for two dimensions), named and ordered row-major as the resolver
+    names the elements it expands, each with cdlName sub1[1] and its element's bindings. Every connect that touches
+    the instance moves onto the elements: sub1[1].u1 to sub1_1.u1, and a whole-vector connect(v, sub1.u2) to one
+    connect per element, v[1] to sub1_1.u2. The set grows to a fixpoint: a vectorized instance a whole-vector connect
+    joins to one in the set, connect(sub1.y, abs2.u), joins it, since its elements would otherwise take links one by
+    one. An instance whose elements are only read, or that joins only instances left vectorized, is left as it is.
+    Whatever the generator cannot split per element or write refuses the class by name, naming the connect."""
+    trigger = {}
+    for a, b in sorted(ci.edges):
+        for x in (a, b):
+            head = x.split(".")[0]
+            inst = ci.inst(base_name(head))
+            if "." in x and head != base_name(head) and inst is not None and inst.size is not None \
+                    and _kind(ci, x, classes) == "sink":
+                trigger.setdefault(inst.name, (a, b))
+
+    def whole(x):
+        """The vectorized instance a whole-vector endpoint (abs2.u, no index) names; else None."""
+        inst = ci.inst(x.split(".")[0]) if "." in x and "[" not in x else None
+        return inst.name if inst is not None and inst.size is not None else None
+    grown = bool(trigger)
+    while grown:
+        grown = False
+        for a, b in sorted(ci.edges):
+            ends = [whole(a), whole(b)]
+            if None not in ends and (ends[0] in trigger) != (ends[1] in trigger):
+                trigger[ends[1] if ends[0] in trigger else ends[0]] = (a, b)
+                grown = True
+    if not trigger:
+        return
+
+    def err(name, a, b, why):
+        return CxfError("%s: cannot unroll the vectorized instance %s for connect(%s, %s): %s"
+                        % (ci.path, name, a, b, why))
+    taken = {lower(n) for n in [p.name for p in ci.params] + [c.name for c in ci.conns] + [i.name for i in ci.insts]}
+    shapes, insts = {}, []
+    for inst in ci.insts:
+        if inst.name not in trigger:
+            insts.append(inst)
+            continue
+        a, b = trigger[inst.name]
+        shape = literal_shape(inst.size)
+        if shape is None:
+            raise err(inst.name, a, b, "its size %s is not an integer literal" % (
+                ",".join(inst.size) if isinstance(inst.size, tuple) else inst.size))
+        try:
+            binds = []
+            for k in sorted(inst.binds):
+                val, expr = inst.binds[k]
+                p = classes[inst.cls].param(k)
+                try:
+                    if p is not None and p.raw_size is not None:
+                        raise CxfError("binds the array parameter %s of %s" % (k, inst.cls))
+                    binds.append((k, [(val, expr)] * math.prod(shape) if val is not None or expr is None
+                                  else _split_bind(ci, expr, shape)))
+                except CxfError as e:
+                    raise CxfError("its binding %s = %s %s" % (k, expr if expr is not None else val, e))
+        except CxfError as e:
+            raise err(inst.name, a, b, str(e))
+        shapes[inst.name] = shape
+        for n, idx in enumerate(itertools.product(*(range(1, d + 1) for d in shape))):
+            name = "_".join([inst.name] + [str(i) for i in idx])
+            if lower(name) in taken:
+                raise err(inst.name, a, b, "its element %s[%s] would be %s, which %s already has"
+                          % (inst.name, ",".join(map(str, idx)), name, ci.path))
+            taken.add(lower(name))
+            x = Inst(name, inst.cls, {k: vals[n] for k, vals in binds}, inst.cond, inst.desc, set(inst.finals))
+            x.units, x.cdl_name = dict(inst.units), "%s[%s]" % (inst.name, ",".join(map(str, idx)))
+            insts.append(x)
+
+    def elem(x, idx, owner, a, b):
+        """Element `idx` of the endpoint `x` of connect(a, b), which joins the whole of the unrolled `owner`."""
+        i, shape = ",".join(map(str, idx)), shapes[owner]
+        size = ",".join(map(str, shape))
+        head, _, conn = x.partition(".")
+        if "[" in x:
+            raise err(owner, a, b, "%s is one element, joined to the whole of %s" % (x, owner))
+        if not conn:
+            c = ci.conn(head)
+            if c is None or c.size is None or literal_shape(c.size) != shape:
+                raise err(owner, a, b, "%s is not of size %s" % (x, size))
+            if _kind(ci, x, classes) == "sink":
+                raise err(owner, a, b, "no generated form carries a link into %s[%s], one element of the class's own "
+                                       "connector %s" % (x, i, x))
+            return "%s[%s]" % (x, i)
+        inst = ci.inst(head)
+        c = classes[inst.cls].conn(conn) if inst is not None else None
+        if c is None:
+            raise err(owner, a, b, "%s is not a connector" % x)
+        if inst.size is not None:
+            if c.size is not None or shapes[head] != shape:     # the fixpoint unrolled every instance joined here
+                raise err(owner, a, b, "%s is not of size %s" % (x, size))
+            return "%s[%s].%s" % (head, i, conn)
+        if c.size is None or _conn_shape(inst, classes[inst.cls], c) != shape:
+            raise err(owner, a, b, "%s is not of size %s" % (x, size))
+        return "%s.%s[%s]" % (head, conn, i)
+
+    def rename(x, a, b):
+        """`sub1[1].u1` -> `sub1_1.u1` for an unrolled sub1."""
+        head = x.split(".")[0]
+        base = base_name(head)
+        if base not in shapes or head == base:
+            return x
+        m = ELEMENT_INDEX.fullmatch(head[len(base):])
+        idx = tuple(int(v) for v in m.groups() if v) if m else ()
+        if len(idx) != len(shapes[base]):
+            raise err(base, a, b, "%s is not indexed by %d integer literals" % (head, len(shapes[base])))
+        if any(not 1 <= v <= d for v, d in zip(idx, shapes[base])):
+            raise err(base, a, b, "%s is past its size %s" % (head, ",".join(map(str, shapes[base]))))
+        return "_".join([base] + [str(v) for v in idx]) + x[len(head):]
+    edges = []
+    for a, b in ci.edges:
+        owner = next((x.split(".")[0] for x in (a, b) if "." in x and x.split(".")[0] in shapes), None)
+        if owner is None:
+            edges.append((rename(a, a, b), rename(b, a, b)))
+            continue
+        for idx in itertools.product(*(range(1, d + 1) for d in shapes[owner])):
+            edges.append(tuple(rename(elem(x, idx, owner, a, b), a, b) for x in (a, b)))
+    ci.insts, ci.edges = insts, edges
 
 
 def element_of(slot, sub):
@@ -965,6 +1182,16 @@ def load_classes(root, override=None, quantities=None):
             # refusals, or each one named). Unsupported is the named, expected kind; any other CxfError is a
             # reader refusal and reads the same way in the report.
             report.append(str(e))
+    while drop_incomplete(classes, report):
+        pass
+    for p in sorted(classes):
+        # Before units and orientation, so both see each unrolled element as the scalar instance it is.
+        if classes[p].kind == "composite" and all(i.cls in classes for i in classes[p].insts):
+            try:
+                unroll_element_sinks(classes[p], classes)
+            except CxfError as e:
+                report.append(str(e))
+                del classes[p]
     # Units are inferred over complete composites only: the unit model looks up every child's class.
     while drop_incomplete(classes, report):
         pass
@@ -1392,7 +1619,8 @@ def fmt_num(v):
 
 
 def xs(s):
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    """A Xeto string literal: a literal may not span lines, so a line break is written as its escape."""
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n") + '"'
 
 
 def header(cls, stamp):
@@ -1707,7 +1935,8 @@ def bound_meta(x):
 def emit_param(p, slot, classes, cls):
     if p.raw_size is not None:
         # An array parameter (for example MultiSum's k): typed as a List and never compiled.
-        meta = ["cdlParam", "cdlName:" + xs(p.name), "cdlType:" + xs(p.dtype), "cdlArraySize:" + xs(p.raw_size)]
+        meta = ["cdlParam", "cdlName:" + xs(p.name), "cdlType:" + xs(_cdl_type(p.dtype)),
+                "cdlArraySize:" + xs(p.raw_size)]
         if p.expr is not None:
             meta.append("cdlDefault:" + xs(p.expr))
         meta += dialog_meta(p)
@@ -1888,7 +2117,7 @@ def emit_class(ci, classes, stamp, facts=None):
                               [x.name for x in sub.insts], sub.path)
         # cdlName is the exact Modelica instance name (TDea, not the lowered slot tDea), so an importer never
         # reconstructs it from the slot.
-        meta = ["cdlInstance", "cdlName:" + xs(i.name)]
+        meta = ["cdlInstance", "cdlName:" + xs(i.cdl_name)]
         if i.binds:
             pairs = []
             for k in sorted(i.binds):
@@ -2404,15 +2633,85 @@ def parse_generated(text, cls, classes=None):
                         res["links"].add((lower_path(src), tgt))
                     i += 1
                 i += 1
-    return res
+    return fold_elements(res)
 
 
 def instance_class(classes, cls, meta):
     """The class of the instance whose meta is `meta` in `cls`, by its cdlName; None without `classes`."""
     if not classes or cls not in classes:
         return None
-    inst = classes[cls].inst(meta.get("cdlName", ""))
+    inst = next((i for i in classes[cls].insts if i.cdl_name == meta.get("cdlName", "")), None)
     return classes.get(inst.cls) if inst is not None else None
+
+
+ELEMENT_NAME = re.compile(r"([A-Za-z_]\w*)\[(\d+(?:,\d+)?)\]")
+
+
+def fold_elements(res):
+    """A round-trip reading with each unrolled instance's elements (cdlName sub1[1], sub1[2]) read back as the one
+    vectorized component the source declares: its bindings joined per element (_join_elements), `elements` listing
+    the indices, and every link on sub1_1 read on sub1[1]. Elements that differ in class, guard, final bindings or
+    connector units, or that do not cover the whole size, stay apart, so compare names them."""
+    comps, groups, heads = res["components"], {}, {}
+    for slot, c in comps.items():
+        m = ELEMENT_NAME.fullmatch(c.get("cdlName") or "")
+        if m:
+            groups.setdefault(m.group(1), []).append((tuple(int(x) for x in m.group(2).split(",")), slot))
+    for base, elems in groups.items():
+        elems.sort()
+        idx, first = [i for i, _ in elems], comps[elems[0][1]]
+        shape = tuple(max(i[d] for i in idx) for d in range(len(idx[0])))
+        same = all(comps[s][k] == first[k] and set(comps[s]["binds"]) == set(first["binds"])
+                   for _, s in elems for k in ("class", "cond", "finals", "units"))
+        if not same or idx != list(itertools.product(*(range(1, d + 1) for d in shape))) or lower(base) in comps:
+            continue
+        binds = {k: _join_elements([comps[s]["binds"][k] for _, s in elems], shape) for k in first["binds"]}
+        for i, s in elems:
+            heads[s] = "%s[%s]" % (lower(base), ",".join(map(str, i)))
+            del comps[s]
+        comps[lower(base)] = dict(first, binds=binds, cdlName=base, elements=idx)
+
+    def head(x):
+        h, dot, rest = x.partition(".")
+        return heads.get(h, h) + dot + rest
+    res["links"] = {(head(a), head(b)) for a, b in res["links"]}
+    res["connects"] = {frozenset(head(x) for x in c) for c in res["connects"]}
+    return res
+
+
+def _join_elements(vals, shape):
+    """One binding text for a vectorized component from its elements' texts, row-major: the text every element
+    shares, else a brace literal of one or two levels."""
+    if all(v == vals[0] for v in vals):
+        return vals[0]
+    if len(shape) == 1:
+        return "{" + ",".join(vals) + "}"
+    n = shape[1]
+    return "{" + ",".join("{" + ",".join(vals[r * n:(r + 1) * n]) + "}" for r in range(shape[0])) + "}"
+
+
+def _element_connects(c, elements, have):
+    """The connects a whole-vector connect(v, sub1.u2) of an unrolled sub1 stands for in the generated connects
+    `have`, one per element (v[1] with sub1[1].u2, or a[1].y or a.y[1] for an instance a), when each is there; else
+    the connect itself, which compare then names."""
+    if len(c) != 2:
+        return [c]
+    for p, q in (sorted(c), sorted(c)[::-1]):
+        head, _, conn = p.partition(".")
+        if head not in elements or "[" in p or "[" in q:
+            continue
+        out = []
+        qh, qdot, qc = q.partition(".")
+        for idx in elements[head]:
+            i = ",".join(map(str, idx))
+            e = "%s[%s].%s" % (head, i, conn)
+            hit = next((x for x in [q + "[%s]" % i] + (["%s[%s].%s" % (qh, i, qc)] if qdot else [])
+                        if frozenset((x, e)) in have), None)
+            if hit is None:
+                return [c]
+            out.append(frozenset((hit, e)))
+        return out
+    return [c]
 
 
 def _norm(e):
@@ -2429,10 +2728,20 @@ def _num_norm(v):
     return re.sub(r"(?<![\w.])\d+(?:\.\d*)?(?:[eE][-+]?\d+)?(?![\w.])", lambda m: repr(float(m.group(0))), v)
 
 
-def _bind_norm(v):
+def _bind_norm(v, vector=False):
     """A binding's text for comparison. Arithmetic of literals and G36 package constants (273.15+27.0,
     Types.OperationModes.occupied) is its value, since the hx.comps form writes a literal binding as the comp slot's
-    value; anything naming a parameter keeps its normalized text."""
+    value; anything naming a parameter keeps its normalized text. With `vector`, the binding of a vectorized
+    component: `fill(x, 2)` and `{x, x}` give every element x, as `each x` does, and normalize as x, and any other
+    brace literal normalizes item by item."""
+    if vector and v is not None:
+        m = re.fullmatch(r"\s*fill\s*\((.*)\)\s*", str(v), re.S)
+        if m and all(a.isdigit() for a in split_top(m.group(1))[1:]):
+            return _bind_norm(split_top(m.group(1))[0], True)
+        items = brace_items(str(v))
+        if items is not None:
+            got = [_bind_norm(x, True) for x in items]
+            return got[0] if len(set(got)) == 1 else "{" + ",".join(got) + "}"
     t = _norm(v)
     consts = hxemit.package_constants()
     try:
@@ -2523,8 +2832,9 @@ def compare(want, got, elementary=False):
                 problems.append("component %s class %s became %s" % (name, w["class"], g["class"]))
             if _norm(w["cond"]) != _norm(g["cond"]):
                 problems.append("component %s guard %s became %s" % (name, w["cond"], g["cond"]))
-            wb = {lower(k): _bind_norm(v) for k, v in w["binds"].items()}
-            gb = {k: _bind_norm(v) for k, v in g["binds"].items()}
+            vec = bool(g.get("elements"))
+            wb = {lower(k): _bind_norm(v, vec) for k, v in w["binds"].items()}
+            gb = {k: _bind_norm(v, vec) for k, v in g["binds"].items()}
             if wb != gb:
                 problems.append("component %s bindings %s became %s" % (name, wb, gb))
             wf = {lower(k) for k in w["finals"]}
@@ -2539,6 +2849,9 @@ def compare(want, got, elementary=False):
     # a sink is accounted for when the source joins that sink to another sink the same link drives. A generated
     # endpoint that both drives and is driven is refused, so a link moved to another source cannot hide in a set.
     wcon = {frozenset(lower_path(x) for x in pair) for pair in want["connects"]}
+    elements = {n: c["elements"] for n, c in got["components"].items() if c.get("elements")}
+    if elements:
+        wcon = {x for c in wcon for x in _element_connects(c, elements, got["connects"])}
     # Directed links, as parse_generated reads them. No fallback from the unordered `connects`:
     # it would order each pair alphabetically and feed that order to the direction check below.
     links = got["links"]
