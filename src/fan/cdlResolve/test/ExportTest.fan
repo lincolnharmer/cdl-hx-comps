@@ -96,7 +96,7 @@ class ExportTest : ResolveTestBase
          }
          R18: kw.cdl::CdlBlock {
            x: hx.comps::StatusNumber? <cdlInput, cdlName:"x", cdlType:"Real">
-           a_1: hx.comps::AbsValue? <cdlInstance, cdlName:"a[1]", cdlOf:@kw.cdl::cdl-RealsAbs> { in: <link:"x"> }
+           a_1: hx.comps::AbsValue? <cdlInstance, cdlName:"a[1]", cdlOf:@kw.cdl::cdl-RealsAbs> { inA: <link:"x"> }
          }
          R19: S { tim: Number? <cdlParam, cdlName:"tim", cdlType:"Real", cdlUnit:"s"> "15min" }
          R20: S { tim: Number? <cdlParam, cdlName:"tim", cdlType:"Real", cdlUnit:"s", maxVal:"15min"> "1" }
