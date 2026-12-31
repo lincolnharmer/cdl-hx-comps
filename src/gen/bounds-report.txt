@@ -36,7 +36,7 @@ all                  own 103 min 77 max  const 26 min 3 max  via 365 min 25 max 
   Buildings.Controls.OBC.CDL.Integers.Stage.h max = 0.5/n
   Buildings.Controls.OBC.CDL.Integers.Stage.h min = 0.001/n
 
-## Connector bounds written as an expression of the class's parameters, not emitted (only a parameter's is emitted): 39
+## Connector bounds written as an expression of the class's parameters, emitted as cdlMinExpr/cdlMaxExpr on a composite's connector and left out of an elementary class's: 39
   Buildings.Controls.OBC.ASHRAE.G36.AHUs.MultiZone.VAV.Economizers.Subsequences.Limits.Common.yOutDam_max max = outDamPhy_max
   Buildings.Controls.OBC.ASHRAE.G36.AHUs.MultiZone.VAV.Economizers.Subsequences.Limits.Common.yOutDam_max min = outDamPhy_min
   Buildings.Controls.OBC.ASHRAE.G36.AHUs.MultiZone.VAV.Economizers.Subsequences.Limits.Common.yOutDam_min max = outDamPhy_max

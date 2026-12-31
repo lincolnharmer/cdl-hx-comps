@@ -119,6 +119,11 @@ def annotation_only(defn):
     return "carries " + ", ".join(carried) if carried else None
 
 
+def class_description(doc):
+    """The description string of the class a json output defines, which CXF drops, or None."""
+    return (doc["stored_class_definitions"][0]["class_specifier"].get("long_class_specifier") or {}).get("description_string")
+
+
 def _elements(defn):
     """(element, protected) for every element of a long class definition, public and protected."""
     comp = (defn["class_specifier"].get("long_class_specifier") or {}).get("composition") or {}

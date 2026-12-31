@@ -513,6 +513,7 @@ class Mapper:
     def sinks(self):
         """CDL sink -> [(mapped source, wires passed, cut)], the first unconditional, as emit_class orders them."""
         g.refuse_instance_element_sinks(self.ci)
+        g.refuse_output_element_sinks(self.ci)
         drivers = self.drivers()
         for inst in self.ci.insts:
             if self.kind(inst) == "wire":
@@ -693,6 +694,8 @@ class Mapper:
             meta.append("cdlCondition:" + g.xs(inst.cond))
         if inst.size is not None:
             meta.append("cdlArraySize:" + g.xs(array_size(inst.size)))
+        if inst.protected:
+            meta.append("cdlProtected")
         lines = ["  // " + inst.desc] if inst.desc else []
         if body:
             lines.append("  %s: %s? <%s> {" % (slot, typ, ", ".join(meta)))
@@ -971,6 +974,14 @@ def render_classes(rows, facts, stamp, classes):
             f["feeds"] = xdict(feeds)
         if conv:
             f["convert"] = xdict(conv)
+        # a link class has no comp whose slots type its parameters, and no comp slot names a CDL enumeration
+        types = OrderedDict((key(p.name), g.xs(p.dtype)) for p in classes[e["cdlClass"]].params
+                            if e["grade"] == "link" or key(p.name) in conv and p.dtype not in g.XETO_TYPE)
+        if types:
+            f["paramTypes"] = xdict(types)
+        required = [key(k) for k, v in e["params"].items() if v["defaultStatus"] == "cdlRequired"]
+        if required:
+            f["required"] = g.xs(",".join(required))
         if e["fixedSlots"]:
             f["fixed"] = xdict(OrderedDict((k, fixed_value(v)) for k, v in e["fixedSlots"].items()))
         if cdef:

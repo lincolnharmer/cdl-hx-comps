@@ -260,9 +260,10 @@ def test_every_generated_block_carries_its_clause_and_231_spelling():
 
 
 def test_no_conformance_wording():
-    # No compliance or approval claim in anything the generator writes.
+    # No compliance or approval claim in anything the generator writes. MBL's own class descriptions are quoted.
     for rel in generate.generated_files() + generate.lib_xeto_files():
-        low = (ROOT / rel).read_text(encoding="utf-8").lower()
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        low = re.sub(r"(?m)^// .*\n(?=// GENERATED from Buildings)", "", text).lower()
         for word in ("complian", "conform", "certif", "approved by ashrae", "231 reference"):
             assert word not in low, (rel, word)
 
@@ -2681,6 +2682,36 @@ def test_a_vectorized_instance_linked_by_element_unrolls_with_each_element_s_par
     assert re.search(r'(?m)^  gai_1_k: hx\.comps::NumberConst\? <cdlFeed:"gai_1\.k">', hx), hx
     for text in (plain, hx):
         assert "cdlArraySize" not in text.split("\n  sub1_1:")[1] and not re.search(r'link:"(sub1|gai)\[', text)
+
+
+@pytest.mark.parametrize("edges", [[("a1", "w[1]"), ("a2", "w[2]")], SUBTRACT_EDGES + [("sub1[1].y", "w[1]")]])
+def test_a_link_into_one_element_of_the_class_s_own_output_refuses_in_both_forms(edges):
+    """Red when such a link is dropped: the output slot looks its driver up as `w`, and the link sits under `w[1]`."""
+    import hxemit
+    classes = _unroll_classes(edges)
+    top = classes[EX + "Top"]
+    generate.unroll_element_sinks(top, classes)
+    with pytest.raises(cxf.CxfError, match=r"w\[1\]\) links into one element of the class's own connector w"):
+        generate.emit_class(top, classes, STAMP)
+    with pytest.raises(cxf.CxfError, match=r"w\[1\]\) links into one element of the class's own connector w"):
+        hxemit.Mapper(top, classes, {}).sinks()
+
+
+def test_an_element_of_a_guarded_vector_is_a_guarded_source():
+    """Red when `v[1]` reads as unconditional because its index hides the connector's guard."""
+    top = _unroll_classes([])[EX + "Top"]
+    top.conn("v").cond = "have"
+    assert generate._conditional(top, "v[1]") and not generate._conditional(top, "a1")
+
+
+def test_the_elements_of_a_protected_instance_stay_protected(monkeypatch):
+    """Red when the unroll drops the instance's protected mark, so an export would write its elements as public."""
+    classes = _unroll_classes(SUBTRACT_EDGES)
+    classes[EX + "Top"].inst("sub1").protected = True
+    plain, hx, _ = _emit_unrolled(classes, monkeypatch)
+    for text in (plain, hx):
+        heads = {n: re.search(r"(?m)^  %s: .*$" % n, text).group(0) for n in ("sub1_1", "sub1_2", "gai_1", "gai_2")}
+        assert [n for n, h in heads.items() if "cdlProtected" in h] == ["sub1_1", "sub1_2"], heads
 
 
 @pytest.mark.parametrize("k", [(1.5, None), (None, "kVal")])

@@ -267,11 +267,11 @@ def test_an_unclosed_spec_mixin_is_refused(tree):
 
 # The generated libs' vocabulary, frozen. The plants use a synthetic name: the freeze refuses any tag it does not list.
 
-def test_the_generated_vocabulary_is_kw_cdls_63_tags_and_none_in_g36():
+def test_the_generated_vocabulary_is_kw_cdls_64_tags_and_none_in_g36():
     # Wrong behavior caught: the freeze covering fewer libs than the generator writes, or pinned to other tags than
     # the ones kw.cdl/meta.xeto declares today.
     assert set(check_open_libs.OPEN_META) == set(generate.OPEN_LIBS)
-    assert len(check_open_libs.OPEN_META["kw.cdl"]) == 63 == len(set(check_open_libs.OPEN_META["kw.cdl"]))
+    assert len(check_open_libs.OPEN_META["kw.cdl"]) == 64 == len(set(check_open_libs.OPEN_META["kw.cdl"]))
     assert check_open_libs.meta_tags(LIBS / "kw.cdl", "kw.cdl")[0] == set(check_open_libs.OPEN_META["kw.cdl"])
     for lib in generate.G36_LIBS:
         assert check_open_libs.OPEN_META[lib] == ()

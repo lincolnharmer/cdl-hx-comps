@@ -13,9 +13,9 @@ The specs are generated from the Modelica Buildings Library (MBL) 14.0.0, LBNL's
 | `kw.cdl.g36.ahu` | as `kw.cdl.g36.common`, and `kw.cdl.g36.common` | Guideline 36 air handler and fan coil sequences |
 | `kw.cdl.g36.terminal` | as `kw.cdl.g36.common`, and `kw.cdl.g36.common` | Guideline 36 terminal unit sequences |
 | `kw.cdl.doc` | `sys` | Documentation |
-| `kw.cdl.resolve` | `sys`, `axon`, `hx` | The Axon function `cdlResolve`, bound to the `cdlResolve` pod |
+| `kw.cdl.resolve` | `sys`, `axon`, `hx` | The Axon functions `cdlResolve` and `cdlExport`, bound to the `cdlResolve` pod |
 
-The Fantom pod `cdlResolve` (`src/fan/cdlResolve`) is the resolver. It turns one configured Guideline 36 sequence and its parameter values into a single flat graph of `hx.comps` comps that runs as is. See [Resolver](src/xeto/kw.cdl.doc/Resolver.md).
+The Fantom pod `cdlResolve` (`src/fan/cdlResolve`) is the resolver. It turns one configured Guideline 36 sequence and its parameter values into a single flat graph of `hx.comps` comps that runs as is. See [Resolver](src/xeto/kw.cdl.doc/Resolver.md). It also writes a composite back as CXF, the JSON-LD form of ASHRAE Standard 231: `cdlExport("kw.cdl.g36.common::GenericTimeSuppression")`.
 
 # Model
 

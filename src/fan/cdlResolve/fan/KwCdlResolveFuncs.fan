@@ -28,4 +28,17 @@ const class KwCdlResolveFuncs
   {
     CdlResolver(Context.cur.ns).resolve(qname, params, opts)
   }
+
+  **
+  ** Write one CDL composite as CXF, the JSON-LD form of ASHRAE Standard 231.
+  ** Refuses, naming what has no CDL form.
+  **
+  ** Example:
+  **   cdlExport("kw.cdl.g36.common::GenericTimeSuppression")
+  **
+  @Api @Axon static Str cdlExport(Str qname)
+  {
+    ns := Context.cur.ns
+    return CdlExport(ns).export(ns.spec(qname))
+  }
 }

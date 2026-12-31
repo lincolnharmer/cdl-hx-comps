@@ -34,7 +34,7 @@ The tables say where a tag appears. A *parameter* is a slot marked `cdlParam`, a
 | `cdlName` | The CDL name of a slot, before its first letter was lowered for Xeto |
 | `cdlType` | The CDL data type: `Real`, `Integer`, `Boolean`, or an enumeration spec qname |
 | `cdlDefault` | A parameter default written as an expression of other parameters, such as `fill(1,nin)` |
-| `cdlProtected` | Marks a protected parameter, computed at expansion and never stored on a record |
+| `cdlProtected` | Marks a protected parameter, computed at expansion and never stored on a record, or a protected child |
 | `cdlFinal` | Marks a final parameter, which a design modifier must not override |
 
 # Composites
@@ -60,6 +60,7 @@ The tables say where a tag appears. A *parameter* is a slot marked `cdlParam`, a
 |-|-|
 | `cdlUnit` | The CDL unit as MBL declares it, such as `K`, `s`, `Pa`, `m³/s` or `1`, or as corrected where `cdlUnitOverride` is present |
 | `cdlQuantityKind` | The QUDT quantity kind as CXF writes it, such as `ThermodynamicTemperature` |
+| `cdlQuantity` | The MBL quantity of a slot whose `cdlQuantityKind` loses it: `PressureDifference` has the kind `Pressure` |
 | `cdlQuantityInferred` | Marks a `K` slot whose kind (absolute or difference) neither CXF nor MBL states, taken from MBL's display unit or a recorded decision |
 | `cdlUnitInferred` | The CDL unit of a slot MBL declares with no unit, taken from a recorded decision or a binding |
 | `cdlUnitVia` | On a parameter with an inferred unit: the instance path of the contained parameter it was bound into and took the unit from |

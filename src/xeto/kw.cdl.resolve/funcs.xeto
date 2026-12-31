@@ -11,4 +11,8 @@
   // `pointUnits` (connector CDL name to unit) and `id` (the root id).
   cdlResolve: Func { qname: Str, params: Dict, opts: Dict?, returns: Dict }
 
+  // Write one CDL composite as CXF, the JSON-LD form of ASHRAE Standard 231.
+  // Refuses, naming what has no CDL form.
+  cdlExport: Func { qname: Str, returns: Str }
+
 }
