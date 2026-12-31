@@ -98,6 +98,17 @@ class ExportTest : ResolveTestBase
            x: hx.comps::StatusNumber? <cdlInput, cdlName:"x", cdlType:"Real">
            a_1: hx.comps::AbsValue? <cdlInstance, cdlName:"a[1]", cdlOf:@kw.cdl::cdl-RealsAbs> { in: <link:"x"> }
          }
+         R19: S { tim: Number? <cdlParam, cdlName:"tim", cdlType:"Real", cdlUnit:"s"> "15min" }
+         R20: S { tim: Number? <cdlParam, cdlName:"tim", cdlType:"Real", cdlUnit:"s", maxVal:"15min"> "1" }
+         R21: S { v: List? <cdlInput, cdlName:"v", cdlType:"Real", cdlArraySize:""> }
+         R22: kw.cdl::CdlBlock {
+           u: hx.comps::StatusBool? <cdlInput, cdlName:"u", cdlType:"Boolean">
+           tru: hx.comps::BoolDelay? <cdlInstance, cdlName:"tru", cdlOf:@kw.cdl::cdl-LogicalTrueDelay> { in: <link:"u">, onDelay: 5sec }
+         }
+         R23: kw.cdl::CdlBlock {
+           u: hx.comps::StatusBool? <cdlInput, cdlName:"u", cdlType:"Boolean">
+           hol: hx.comps::BoolHold? <cdlInstance, cdlName:"hol", cdlOf:@kw.cdl::cdl-LogicalTrueFalseHold> { in: <link:"u">, trueHold: 60sec }
+         }
          R8: kw.cdl::CdlBlock {
            a: hx.comps::AbsValue? <cdlInstance, cdlName:"a", cdlOf:@kw.cdl::cdl-RealsAbs>
            f: hx.comps::NumberConst? <cdlFeed:"a.k">
@@ -255,6 +266,11 @@ class ExportTest : ResolveTestBase
       "R16": ["p2.u is driven by both"],
       "R17": ["feed der_k", "whenNull"],
       "R18": ["a_1 is one element of a CDL array instance", "a[1]"],
+      "R19": ["parameter tim is 15min", "no unit"],
+      "R20": ["max of", "15min", "no unit"],
+      "R21": ["v is an array with no size"],
+      "R22": ["tru.offDelay is not written", "fixes it at 0sec"],
+      "R23": ["hol.falseHold is not written", "is not CDL's"],
     ].each |frags, name|
     {
       verifyRefuses(frags, |->Obj?| { return CdlExport(ns).export(lib.spec(name)) })

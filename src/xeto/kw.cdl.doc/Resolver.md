@@ -118,6 +118,18 @@ For a `cdlExpand` composite, vector connectors and vectorized children expand to
 
 Every comp an expansion makes carries the instance's path.
 
+# Export
+
+`cdlExport(qname)` writes one composite as CXF, the JSON-LD form of ASHRAE Standard 231, from its spec alone. In Fantom it is `CdlExport(ns).export(spec)`. It needs no parameter values, because the composite keeps its expressions, conditions and sizes.
+
+```
+cdlExport("kw.cdl.g36.common::GenericTimeSuppression")
+```
+
+- A Guideline 36 composite keeps its MBL class name. Any other composite, a customized one included, is named by its own library, so a changed sequence never carries MBL's name.
+- What has no CDL form refuses by name: a comp with no CDL class, an element of an array child, an input nothing drives, or a slot whose comp default is not what the CDL class means.
+- Display units, start values, graphics and MBL's documentation text are not in the libraries, so they are not in the CXF.
+
 # Why the graph is flat
 
 The resolver writes one flat graph, with no nested composites. A nested composite runs, but not in the order CDL expects.

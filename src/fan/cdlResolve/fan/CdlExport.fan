@@ -120,7 +120,7 @@ internal class CdlExport
       if (expr != null) return exprVal(expr.toStr)
       v := x.metaOwn["val"]
       if (v == null) continue
-      if (enum == null) return literalVal(v, "parameter ${s.name}")
+      if (enum == null) return bareVal(v, "parameter ${s.name}")
       if (!lib.enumKeys(enum).contains(v.toStr)) throw err("parameter ${s.name}: $v is no key of ${enum.qname}")
       return enum.meta["cdlClass"].toStr + "." + v
     }
@@ -153,6 +153,7 @@ internal class CdlExport
     size := own(s, "cdlArraySize") as Str
     if (size != null)
     {
+      if (size.isEmpty) throw err("${s.name} is an array with no size")
       n["S231:isArray"] = true
       n["S231:numberDimensions"] = ParamEnv.splitTop(ParamEnv.stripParens(size)).size
       n["S231:sizeOfDimensions"] = size
@@ -173,7 +174,7 @@ internal class CdlExport
       if (own(s, "cdl${cap}Via") != null) return
       v = own(s, "cdl${cap}Const") ?: (own(s, "cdlSi$cap") ?: (own(s, "${side}Val") ?: own(s, "cdl$cap")))
     }
-    if (v != null) n["S231:$side"] = v is Str ? exprVal(v) : literalVal(v, "$side of " + n["@id"])
+    if (v != null) n["S231:$side"] = v is Str ? exprVal(v) : bareVal(v, "$side of " + n["@id"])
   }
 
   private Void condition(Str:Obj? n, Spec s)
@@ -186,7 +187,7 @@ internal class CdlExport
 
   private static const Str:Str qudtUnits := ["K":"K", "s":"SEC", "1":"UNITLESS", "°C":"DEG_C", "Pa":"PA", "%":"PERCENT",
     "m³/s":"M3-PER-SEC", "W":"W", "h":"HR", "min":"MIN", "Hz":"HZ", "rad":"RAD", "J/kg":"J-PER-KiloGM",
-    "1/s":"PER-SEC", "1/K":"PER-K"]
+    "1/s":"PER-SEC", "1/K":"PER-K", "J/kg°K":"J-PER-KiloGM-K", "m":"M", "kg/m³":"KiloGM-PER-M3"]
 
   private Void unit(Str:Obj? n, Str? u)
   {
@@ -208,6 +209,17 @@ internal class CdlExport
     binds := Str:Obj[:]
     s.slotsOwn.each |ss| { readSlot(k, ss, binds) }
     (s.meta["cdlBind"] as Dict)?.each |v, key| { binds[key] = exprVal(v.toStr) }
+    k.fixed.each |v, n|
+    {
+      if (s.slotOwn(n, false) == null && !same(value(s.type.slot(n)), k.fixedVal(n))) throw err("${s.name}.$n is not written, and ${k.path} fixes it at $v")
+    }
+    // a parameter left to a comp default that is not CDL's would export as CDL's
+    k.params.each |key, n|
+    {
+      if (binds.containsKey(key) || (k.cls["cdlDefaults"] as Dict)?.has(key) != true) return
+      Obj? v := k.compDefault(key)
+      if (v == null || !isDefault(k, key, binds.dup.set(key, v))) throw err("${s.name}.$n is not written, and its default $v is not CDL's")
+    }
     // a CDL default the generator wrote out is no binding, unless it was changed since
     skip := csv(s.meta, "cdlDefaulted").findAll { isDefault(k, it, binds) }
     skip.each { binds.remove(it) }
@@ -390,6 +402,13 @@ internal class CdlExport
     if (s == "false") return false
     f := s.isEmpty || s[0].isAlpha ? null : Float.fromStr(s, false)
     return f == null ? s : num(f)
+  }
+
+  ** A declared value: CXF writes it as a bare number in the slot's CDL unit
+  private Obj bareVal(Obj? v, Str what)
+  {
+    if ((plain(v) as Number)?.unit != null) throw err("$what is $v, and CXF takes a number with no unit")
+    return literalVal(v, what)
   }
 
   ** A slot value as CXF writes it, a string as a Modelica literal

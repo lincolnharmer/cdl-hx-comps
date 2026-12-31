@@ -540,6 +540,15 @@ def refuse_instance_element_sinks(ci):
                                                            kind, base_name(head)))
 
 
+def refuse_output_element_sinks(ci):
+    """Refuse a class that links into one element of its own vector output, connect(a, w[1]), naming the connect. An
+    output slot holds one link, for the whole connector, so no generated form carries it."""
+    for a, b in sorted(ci.edges):
+        if "." not in b and b != base_name(b):
+            raise CxfError("%s: connect(%s, %s) links into one element of the class's own connector %s; no generated "
+                           "form carries it" % (ci.path, a, b, base_name(b)))
+
+
 def split_top(text):
     """The comma-separated parts of `text` at the top level, each stripped: a comma inside (), {}, [] or a string
     does not split."""
@@ -2007,7 +2016,7 @@ def emit_param(p, slot, classes, cls):
 
 def _conditional(ci, ep):
     """True when the endpoint's owning instance, or the connector itself, carries a guard."""
-    head = ep.split(".")[0]
+    head = base_name(ep.split(".")[0])
     inst = ci.inst(head)
     if inst is not None:
         return inst.cond is not None
@@ -2110,6 +2119,7 @@ def emit_class(ci, classes, stamp, facts=None):
     # notHol.u from truHol.y if have_hol and from fal.y otherwise). The first is the `link`; the rest are
     # `cdlAltLink`, comma-separated. The expander keeps whichever survives the guards, and refuses two.
     refuse_instance_element_sinks(ci)
+    refuse_output_element_sinks(ci)
     drivers = {}
     for a, b in ci.edges:
         drivers.setdefault(b, []).append(a)
@@ -2393,8 +2403,8 @@ def units_report(literals, skipped=()):
 REPORT_SECTIONS = [
     ("param-expr", "Parameter bounds written as an expression of the class's parameters, emitted as cdlMinExpr/"
                    "cdlMaxExpr for the configurator to evaluate"),
-    ("conn-expr", "Connector bounds written as an expression of the class's parameters, not emitted (only a "
-                  "parameter's is emitted)"),
+    ("conn-expr", "Connector bounds written as an expression of the class's parameters, emitted as "
+                  "cdlMinExpr/cdlMaxExpr on a composite's connector and left out of an elementary class's"),
     ("disagree", "Paths that disagree. The tightest unguarded bound is minVal/maxVal"),
     ("tightened", "Own bounds tightened by a block downstream (the intersection; MBL's own value is cdlMinOwn/cdlMaxOwn)"),
     ("conditional", "Bounds only a guarded instance imposes, emitted as cdlMinWhen/cdlMaxWhen and never as "

@@ -132,6 +132,8 @@ sub1_1: hx.comps::Subtract? <cdlInstance, cdlName:"sub1[1]", cdlOf:@kw.cdl::cdl-
 
 The unroll spreads along whole-vector connects. A vectorized child that one joins to an unrolled child, `connect(sub1.y, abs2.u)` for `abs2[2]`, unrolls too, and so does any child joined to it, until no more join. `sub1_1.y` then links into `abs2_1.u`. A child whose elements are only read, or that joins only children left vectorized, is not unrolled. A link out of one element keeps its index in the link text, as in `link:"mul[1].out"`, and the resolver reads it from that element. What the generator cannot split or write refuses the class by name, naming the connect, so no link is lost: a size that is no integer literal, a binding that may be an array, or a link into one element of the class's own output.
 
+The resolver in this repo reads `mul[1].out`, a link out of one element of a vectorized child. It refuses the other element forms by name: `v[1]`, `sel.y[2]` and a body slot such as `tZon_2`. No composite of the Guideline 36 libraries uses them.
+
 # Top-level composites
 
 21 composites are top level: no other composite nests them. They are what a building instantiates. The seven that carry `cdlExpand` are all among them, and no nested composite expands.
