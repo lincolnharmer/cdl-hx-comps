@@ -24,9 +24,11 @@
   cdlUnit: Str?
   // The QUDT quantity kind as CXF wrote it, for example ThermodynamicTemperature
   cdlQuantityKind: Str?
+  // The MBL quantity of a slot whose cdlQuantityKind loses it: PressureDifference is the kind Pressure
+  cdlQuantity: Str?
   // A parameter default that is an expression of other parameters
   cdlDefault: Str?
-  // Marks a protected parameter, computed at expansion and never stored on a record
+  // Marks a protected parameter, computed at expansion and never stored on a record, or a protected child instance
   cdlProtected: Marker?
   // Marks a final parameter: a design modifier on it refuses import
   cdlFinal: Marker?
@@ -67,7 +69,7 @@
   cdlMinWhen: List? <of:CdlBoundWhen>
   // The same for max
   cdlMaxWhen: List? <of:CdlBoundWhen>
-  // A parameter's min written as a CDL expression of the class's other parameters (min=outDamPhy_min, min=0.001/n).
+  // A slot's min written as a CDL expression of the class's other parameters (min=outDamPhy_min, min=0.001/n).
   // No static minVal can hold it, so fits does not check it: a configuration tool evaluates it against the answers. A
   // minVal beside it came from elsewhere (cdlMinVia)
   cdlMinExpr: Str?

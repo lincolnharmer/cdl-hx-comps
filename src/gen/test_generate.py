@@ -260,9 +260,10 @@ def test_every_generated_block_carries_its_clause_and_231_spelling():
 
 
 def test_no_conformance_wording():
-    # No compliance or approval claim in anything the generator writes.
+    # No compliance or approval claim in anything the generator writes. MBL's own class descriptions are quoted.
     for rel in generate.generated_files() + generate.lib_xeto_files():
-        low = (ROOT / rel).read_text(encoding="utf-8").lower()
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        low = re.sub(r"(?m)^// .*\n(?=// GENERATED from Buildings)", "", text).lower()
         for word in ("complian", "conform", "certif", "approved by ashrae", "231 reference"):
             assert word not in low, (rel, word)
 
@@ -2681,6 +2682,16 @@ def test_a_vectorized_instance_linked_by_element_unrolls_with_each_element_s_par
     assert re.search(r'(?m)^  gai_1_k: hx\.comps::NumberConst\? <cdlFeed:"gai_1\.k">', hx), hx
     for text in (plain, hx):
         assert "cdlArraySize" not in text.split("\n  sub1_1:")[1] and not re.search(r'link:"(sub1|gai)\[', text)
+
+
+def test_the_elements_of_a_protected_instance_stay_protected(monkeypatch):
+    """Red when the unroll drops the instance's protected mark, so an export would write its elements as public."""
+    classes = _unroll_classes(SUBTRACT_EDGES)
+    classes[EX + "Top"].inst("sub1").protected = True
+    plain, hx, _ = _emit_unrolled(classes, monkeypatch)
+    for text in (plain, hx):
+        heads = {n: re.search(r"(?m)^  %s: .*$" % n, text).group(0) for n in ("sub1_1", "sub1_2", "gai_1", "gai_2")}
+        assert [n for n, h in heads.items() if "cdlProtected" in h] == ["sub1_1", "sub1_2"], heads
 
 
 @pytest.mark.parametrize("k", [(1.5, None), (None, "kVal")])

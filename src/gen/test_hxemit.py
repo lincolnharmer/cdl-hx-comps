@@ -211,8 +211,31 @@ def test_pre_becomes_a_loop_cut_link_through_a_wire_record():
 
 def test_integer_to_real_is_a_plain_link_through_a_wire_record():
     block = spec_block(g36_text(), "GenericTrimAndRespond")
-    assert 'intToRea: kw.cdl::CdlWire? <cdlInstance, cdlName:"intToRea", cdlOf:@kw.cdl::cdl-ConversionsIntegerToReal>' in block
+    assert 'intToRea: kw.cdl::CdlWire? <cdlInstance, cdlName:"intToRea", cdlOf:@kw.cdl::cdl-ConversionsIntegerToReal, cdlProtected>' in block
     assert '    in: <link:"numOfReq", cdlLinkVia:"intToRea">' in block
+
+
+# ---- the facts an export needs back ----
+
+def test_the_facts_an_export_needs_are_kept():
+    # Wrong behavior caught: a fact of MBL's class dropped on the way to Xeto, so an export cannot write it: which
+    # children are protected, what the class is, a port bound that names a parameter, a pressure that is a difference.
+    text = g36_text()
+    kids = re.findall(r"(?m)^  \w+: \S+ <cdlInstance, .*$", text)
+    assert (len(kids), sum("cdlProtected" in k for k in kids)) == (3990, 2330)
+    assert len(re.findall(r"(?m)^// \S.*\n// GENERATED from \S+, MBL", text)) == 126
+    ports = [l for l in text.split("\n") if "<cdlInput," in l or "<cdlOutput," in l]
+    assert sum(len(re.findall("cdlM(?:in|ax)Expr:", l)) for l in ports) == 38
+    assert len(re.findall(r'cdlUnit:"Pa", cdlQuantityKind:"Pressure", cdlQuantity:"PressureDifference"', text)) == 31
+
+
+def test_a_class_names_the_type_no_comp_slot_gives():
+    # Wrong behavior caught: a PID's controllerType or Pre's pre_u_start with no type on record, so a reader that has
+    # only the namespace must guess the enumeration or read "true" as a parameter name.
+    text = (LIBS / "kw.cdl/classes.xeto").read_text(encoding="utf-8")
+    got = re.findall(r"(?m)^@cdl-(\w+): CdlClass \{\n(?:  .*\n)*?  paramTypes: \{(.*)\}$", text)
+    pid = 'controllerType:"Buildings.Controls.OBC.CDL.Types.SimpleController"'
+    assert got == [("LogicalPre", 'pre_u_start:"Boolean"'), ("RealsPid", pid), ("RealsPidWithReset", pid)]
 
 
 # The G36 composites that expand when instantiated: each holds an array connector, a vectorized instance or an

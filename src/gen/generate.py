@@ -262,6 +262,7 @@ class Inst:
         self.size = size                # a vectorized instance name[size]: the size expression
         self.dims = dims                # 1 for a vectorized instance; 2 is refused in a design class
         self.cdl_name = name            # what cdlName writes: an unrolled element's is its CDL name, sub1[1]
+        self.protected = False          # CXF S231:accessSpecifier "protected"
 
 
 class Unsupported(CxfError):
@@ -346,6 +347,11 @@ def _unit(node, doc):
 def _qkind(node):
     q = _qudt(node, "hasQuantityKind")
     return None if q is None else (local(q["@id"]) if "#" in q["@id"] else q["@id"].rsplit("/", 1)[-1])
+
+
+def quantity_mbl(qkind, decl):
+    """MBL's own quantity where the CXF kind loses it: a pressure difference is the kind Pressure."""
+    return decl.quantity if decl is not None and (qkind, decl.quantity) == ("Pressure", "PressureDifference") else None
 
 
 # The CDL.Constants package (eps, small) as the pinned CXF carries it: full name -> number. A bound MBL writes with
@@ -694,6 +700,7 @@ def unroll_element_sinks(ci, classes):
             taken.add(lower(name))
             x = Inst(name, inst.cls, {k: vals[n] for k, vals in binds}, inst.cond, inst.desc, set(inst.finals))
             x.units, x.cdl_name = dict(inst.units), "%s[%s]" % (inst.name, ",".join(map(str, idx)))
+            x.protected = inst.protected
             insts.append(x)
 
     def elem(x, idx, owner, a, b):
@@ -911,6 +918,7 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
                 raise CxfError("%s: parameter %s is %s in the CXF and %s in the json output" % (path, name, dtype, d.type))
             pm = ci.params[-1]
             pm.enable, pm.group, pm.tab, pm.value_in_reference = d.enable, d.group, d.tab, d.value_in_reference
+            pm.quantity_mbl = quantity_mbl(pm.qkind, d)
             pm.unit, pm.unit_mbl = unit_override(path, name, pm.unit)
             pm.uinferred = infer_unit(path, name, pm.unit, pm.qkind)
             if pm.uinferred:
@@ -948,6 +956,7 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
             ci.conns.append(Conn(cname, direction, dtype, unit, qkind,
                                  doc.get(c, "conditionalExpression"), one_line(doc.get(c, "description")), raw_size=raw_size, size=size, dims=dims))
             ci.conns[-1].uinferred = uinferred
+            ci.conns[-1].quantity_mbl = quantity_mbl(qkind, d)
             ci.conns[-1].qinferred = infer_quantity(path, cname, unit, qkind, d)
             ci.conns[-1].point_unit = point_unit(path, cname, unit)
             if ci.conns[-1].point_unit and unit is None:
@@ -1003,6 +1012,7 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
         ci.insts.append(Inst(iname, cls, binds, doc.get(inode, "conditionalExpression"),
                              one_line(doc.get(inode, "description")), finals, isize, idims))
         ci.insts[-1].units = units
+        ci.insts[-1].protected = doc.get(inode, "accessSpecifier") == "protected"
     if kind == "elementary":
         return ci                                     # internals of an elementary block are not read
     prefix = path + "."
@@ -1126,11 +1136,12 @@ def load_classes(root, override=None, quantities=None):
     docs = [cxf.Cxf.load(root / "kw.cdl/cdl-elementary.jsonld")]
     for f in g36_sources(root, "cxf"):
         docs.append(cxf.Cxf.load(f))
-    decls, bad_json, jclasses = {}, {}, {}
+    decls, descs, bad_json, jclasses = {}, {}, {}, {}
     for f in g36_sources(root, "json"):
         jdoc = json.loads(f.read_text(encoding="utf-8"))
         jclasses.update(mjson.classes(jdoc))
         cls = mjson.class_path(jdoc)
+        descs[cls] = one_line(mjson.class_description(jdoc))
         try:
             decls[cls] = mjson.read(jdoc)
         except CxfError as e:
@@ -1177,6 +1188,7 @@ def load_classes(root, override=None, quantities=None):
                 raise bad_json[path]
             classes[path] = read_class(d, nid, known, enums, decls.get(path) if held(path) else None, bases=where,
                                        jclasses=jclasses)
+            classes[path].desc = classes[path].desc or descs.get(path)
         except CxfError as e:
             # A class the generator cannot read is left out with its reason, never half-emitted (zero
             # refusals, or each one named). Unsupported is the named, expected kind; any other CxfError is a
@@ -1834,7 +1846,8 @@ def infer_bound_units(classes):
     return refused
 
 
-def unit_meta(cls, name, unit, qkind, inferred=None, uinferred=False, via=None, point_unit=None, unit_mbl=None):
+def unit_meta(cls, name, unit, qkind, inferred=None, uinferred=False, via=None, point_unit=None, unit_mbl=None,
+              quantity_mbl=None):
     """The unit meta for one slot: cdlUnit, cdlQuantityKind, quantity (from CXF, implied by the unit, or inferred for a
     K slot by infer_quantity), then the canonical unit or the unitless marker. A unit infer_unit supplied carries
     cdlUnitInferred, holding that unit, and no cdlUnit. Refuses by class, slot and unit when the unit has no canonical form."""
@@ -1854,6 +1867,8 @@ def unit_meta(cls, name, unit, qkind, inferred=None, uinferred=False, via=None, 
         meta.append("cdlUnitVia:" + xs(via))
     if qkind:
         meta.append("cdlQuantityKind:" + xs(qkind))
+    if quantity_mbl:
+        meta.append("cdlQuantity:" + xs(quantity_mbl))
     quantity = QUANTITY.get(qkind) or IMPLIED_QUANTITY.get(unit) or inferred
     # A temperature difference carries cdlDelta, not quantity: fits holds a quantity to the value's unit, and the SI
     # spelling of a difference is K, whose quantity is temperature, while its Fahrenheit form is a difference unit.
@@ -1901,7 +1916,7 @@ def bound_meta(x):
     was written with, as CXF carries it. cdlMinVia/cdlMaxVia: the instance path, in Xeto slot names, of the block
     parameter a propagated bound was taken from (propagate_bounds). cdlMinOwn/cdlMaxOwn: MBL's own, looser value where
     a block downstream tightened it. cdlMinWhen/cdlMaxWhen: a bound only a guarded instance imposes, as {val, cond,
-    via}, never a minVal. cdlMinExpr/cdlMaxExpr: a parameter's bound written as an expression of the class's other
+    via}, never a minVal. cdlMinExpr/cdlMaxExpr: a bound written as an expression of the class's other
     parameters (min=outDamPhy_min), which no static minVal can hold."""
     meta = []
     if x.min_const:
@@ -1923,12 +1938,12 @@ def bound_meta(x):
                 meta.append("cdl%sWhen:List {%s}" % (side.capitalize(), ", ".join(
                     "CdlBoundWhen {val:Number %s, cond:%s, via:%s}" % (xs(fmt_num(w["val"])), xs(w["cond"]), xs(w["via"]))
                     for w in ws)))
-        # A bound written as an expression of the class's parameters has no static number. It goes out as text for the
-        # configurator to evaluate against the answers; a connector's is named in the report instead.
-        if x.min_expr:
-            meta.append("cdlMinExpr:" + xs(x.min_expr))
-        if x.max_expr:
-            meta.append("cdlMaxExpr:" + xs(x.max_expr))
+    # A bound written as an expression of the class's parameters has no static number. It goes out as text: a
+    # configurator evaluates a parameter's against the answers, and an export writes it back.
+    if x.min_expr:
+        meta.append("cdlMinExpr:" + xs(x.min_expr))
+    if x.max_expr:
+        meta.append("cdlMaxExpr:" + xs(x.max_expr))
     return meta
 
 
@@ -1950,7 +1965,7 @@ def emit_param(p, slot, classes, cls):
         meta.append("cdlType:" + xs(xtype))
     meta += unit_meta(cls, p.name, p.unit, p.qkind, getattr(p, "qinferred", None),
                       bool(getattr(p, "uinferred", None)), getattr(p, "uvia", None), getattr(p, "point_unit", None),
-                      getattr(p, "unit_mbl", None))
+                      getattr(p, "unit_mbl", None), getattr(p, "quantity_mbl", None))
     if p.protected:
         meta.append("cdlProtected")
     if p.final:
@@ -2003,7 +2018,8 @@ def _conditional(ci, ep):
 def emit_conn(c, slot, link, cls, alt=None):
     meta = ["cdlInput" if c.direction == "in" else "cdlOutput", "cdlName:" + xs(c.name), "cdlType:" + xs(c.dtype)]
     meta += unit_meta(cls, c.name, c.unit, c.qkind, getattr(c, "qinferred", None),
-                      bool(getattr(c, "uinferred", None)), point_unit=getattr(c, "point_unit", None))
+                      bool(getattr(c, "uinferred", None)), point_unit=getattr(c, "point_unit", None),
+                      quantity_mbl=getattr(c, "quantity_mbl", None))
     if c.cond:
         meta.append("cdlCondition:" + xs(c.cond))
     if c.cmin is not None:
@@ -2131,6 +2147,8 @@ def emit_class(ci, classes, stamp, facts=None):
             meta.append("cdlConnUnits:{" + ", ".join("%s:%s" % (subnames[k], xs(i.units[k])) for k in sorted(i.units)) + "}")
         if i.cond:
             meta.append("cdlCondition:" + xs(i.cond))
+        if i.protected:
+            meta.append("cdlProtected")
         links = [(sink_slot(sub, subnames, b.split(".")[1], ci.path), sinks[b], alts.get(b)) for b in sorted(sinks)
                  if b.split(".")[0] == i.name]
         if i.desc:
