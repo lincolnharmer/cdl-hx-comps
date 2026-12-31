@@ -166,9 +166,9 @@ internal class CdlExport
     if (v == null)
     {
       if (own(s, "cdl${cap}Via") != null) return
-      v = own(s, "cdl${cap}Const") ?: own(s, "cdlSi$cap") ?: own(s, "${side}Val") ?: own(s, "cdl$cap")
+      v = own(s, "cdl${cap}Const") ?: (own(s, "cdlSi$cap") ?: (own(s, "${side}Val") ?: own(s, "cdl$cap")))
     }
-    if (v != null) n["S231:$side"] = v is Str ? exprVal(v) : num(((Number)v).toFloat)
+    if (v != null) n["S231:$side"] = v is Str ? exprVal(v) : literalVal(v, "$side of " + n["@id"])
   }
 
   private Void condition(Str:Obj? n, Spec s)
@@ -236,7 +236,7 @@ internal class CdlExport
     if (feed == null)
     {
       if (m.has("link") || m.has("cdlAltLink")) wire("${k.id}." + (k.conns[n] ?: throw err("$what is linked, and ${k.path} has no such input")), m, k)
-      else if (k.fixed.containsKey(n)) { if (!same(value(ss), k.fixedVal(n))) throw err("$what is ${value(ss)}, and ${k.path} fixes it at " + k.fixed[n]) }
+      else if (k.fixed.has(n)) { if (!same(value(ss), k.fixedVal(n))) throw err("$what is ${value(ss)}, and ${k.path} fixes it at " + k.fixed[n]) }
       else binds[k.params[n] ?: throw err("$what maps to nothing of ${k.path}")] = literal(k.slot, ss, k)
       return
     }
@@ -454,7 +454,7 @@ internal class ExportKid
   {
     path = cls["cdlClass"]
     ends := [cls["linkFrom"].toStr, cls["linkTo"].toStr]
-    ends.each |n| { names[n] = conns[n] = exact(n) }
+    ends.each |n| { names[n] = exact(n); conns[n] = names[n] }
     dict("paramTypes").each |v, key| { names[key] = exact(key) }
   }
 
@@ -466,7 +466,7 @@ internal class ExportKid
     want := gain?.get("comp")?.toStr ?: (cls["comp"] as Ref)?.id
     if (slot.type.qname != want) throw ex.err("child ${slot.name} is a ${slot.type.qname}, and $path runs on $want")
     fixed = gain?.get("fixed") as Dict ?: dict("fixed")
-    dict("connectors").each |s, key| { conns[s.toStr] = names[key] = exact(key) }
+    dict("connectors").each |s, key| { names[key] = exact(key); conns[s.toStr] = names[key] }
     dict("params").each |s, key| { params[s.toStr] = key; names[key] = exact(key) }
     dict("feeds").each |f, key|
     {

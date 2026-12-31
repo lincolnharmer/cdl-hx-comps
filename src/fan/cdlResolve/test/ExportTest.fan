@@ -19,6 +19,7 @@ class ExportTest : ResolveTestBase
            delay: Number? <cdlParam, cdlName:"delTim", cdlType:"Real", cdlUnit:"s", cdlQuantityKind:"Time", minVal:"0"> "120"
            half: Number? <cdlParam, cdlName:"half", cdlType:"Real", cdlFinal, cdlProtected, cdlDefault:"delTim/2">
            have: Bool? <cdlParam, cdlName:"have", cdlType:"Boolean"> "false"
+           num: Int? <cdlParam, cdlName:"num", cdlType:"Integer", minVal:"1"> "2"
            u: hx.comps::StatusBool? <cdlInput, cdlName:"u", cdlType:"Boolean", cdlCondition:"have">
            y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"tru.out">
            tru: hx.comps::BoolDelay? <cdlInstance, cdlName:"tru", cdlOf:@kw.cdl::cdl-LogicalTrueDelay, cdlBind:{delayTime:"half"}, cdlFinalBind:"delayTime", cdlProtected> { in: <link:"u">, offDelay: 0sec }
@@ -67,7 +68,7 @@ class ExportTest : ResolveTestBase
   }
 
   ** The ids a node refers to with a property
-  Str[] refs(Map? n, Str prop) { ((n?.get("S231:$prop") as List) ?: [,]).map |x->Str| { ((Map)x)["@id"].toStr.split('.')[-2..-1].join(".") } }
+  Str[] refs(Map? n, Str prop) { ((List)(n?.get("S231:$prop") ?: [,])).map |x->Str| { ((Map)x)["@id"].toStr.split('.')[-2..-1].join(".") } }
 
   ** Wrong behaviour caught: a parameter, condition or modifier dropped or
   ** renamed, an expression written as its value, a comp's own slot name, key
@@ -84,6 +85,8 @@ class ExportTest : ResolveTestBase
     verifyEq(n[".half"]["S231:isFinal"], true)
     verifyEq(n[".half"]["S231:accessSpecifier"], "protected")
     verifyEq(n[".have"]["S231:value"], false)
+    verifyEq(n[".num"]["S231:value"], 2)
+    verifyEq(n[".num"]["S231:min"], 1)
     verifyEq(n[".u"]["S231:conditionalExpression"], "have")
     verifyEq(n[".tru"]["@type"], "ex:Buildings.Controls.OBC.CDL.Logical.TrueDelay")
     verifyEq(n[".tru"]["S231:accessSpecifier"], "protected")
