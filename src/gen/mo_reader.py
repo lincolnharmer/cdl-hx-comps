@@ -170,9 +170,9 @@ def _dialog(stmt, strs):
         elif k in ("group", "tab"):
             out[k] = v.strip('"')
     cdl = _call_args(ann, "__cdl")
-    m = re.search(r"\bValueInReference\s*=\s*(true|false)\b", cdl or "")
+    m = re.search(r"\bValueInReference\s*=\s*(true|false|True|False)\b", cdl or "")   # True and False as mjson reads them
     if m:
-        out["valueInReference"] = m.group(1) == "true"
+        out["valueInReference"] = m.group(1).lower() == "true"
     return out
 
 

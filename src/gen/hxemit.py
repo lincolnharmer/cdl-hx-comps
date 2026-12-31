@@ -665,7 +665,8 @@ class Mapper:
                 for b in sorted(sinks):
                     sinst, _iidx, conn, cidx = self.split(b)
                     if sinst is inst:
-                        body.append("    %s%s: <%s>" % (subnames[conn], cidx, ", ".join(self.link_meta(sinks[b]))))
+                        body.append("    %s: <%s>" % (g.sink_slot(sub, subnames, conn + cidx, self.ci.path),
+                                                      ", ".join(self.link_meta(sinks[b]))))
             typ = WIRE_SPEC if k == "wire" else (g.spec_ref(inst.cls) if row is None else "kw.cdl::" + row["name"])
         else:
             typ = row["comp"]
@@ -1089,7 +1090,7 @@ def parse_mapped(text, cls, mapped, classes):
         sub = OrderedDict()
         if tail.startswith("{"):
             while lines[i].strip() != "}":
-                sm = re.match(r"^    (\w+(?:\[[^\]]*\])?): (.*)$", lines[i])
+                sm = re.match(r"^    (\w+): (.*)$", lines[i])
                 v = sm.group(2).strip()
                 sub[sm.group(1)] = g._meta(v)[0] if v.startswith("<") else v
                 i += 1
@@ -1165,9 +1166,10 @@ def parse_mapped(text, cls, mapped, classes):
         res["components"][s] = comp
         if row is None or row["grade"] not in MAPPED:
             comp["class"] = typ if row is None else g.spec_ref(row["cdlClass"])
+            sub_ci = g.instance_class(classes, cls, meta)
             for k, v in sub.items():
                 if isinstance(v, dict) and ("link" in v or "cdlAltLink" in v):
-                    add_link(v.get("link"), s + "." + k, v)
+                    add_link(v.get("link"), s + "." + (g.element_of(k, sub_ci) or k), v)
             continue
         comp["class"] = g.spec_ref(row["cdlClass"])
         sub_ci = classes[row["cdlClass"]]

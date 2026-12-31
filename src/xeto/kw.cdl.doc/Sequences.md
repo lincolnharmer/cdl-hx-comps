@@ -111,6 +111,16 @@ A vectorized child carries its size in `cdlArraySize`. An array class child is t
 mulMax: kw.cdl::RealsMultiMax? <cdlInstance, cdlName:"mulMax", cdlOf:@kw.cdl::cdl-RealsMultiMax, cdlBind:{nin:"nZon"}, cdlFinalBind:"nin"> {
 ```
 
+A link into one element of a child's vector input, CDL's `connect(T2, seq.TZon[2])`, is a slot in the child's body named after the element, the way the expansion names it: `tZon_2` for `TZon[2]`, `k_1_2` for a two-dimensional `k[1,2]`. It carries the same `link`, `cdlAltLink` and `loopCut` meta as a link into a whole connector. A Xeto slot name holds no brackets, so the index cannot stay in it. An element source keeps its index in the link text instead, as in `link:"sel.y[2]"`. The generator refuses an element link whose index is not integer literals, whose index count differs from the connector's dimensions, or whose element slot is already a slot of the child's class. From the array test fixture's `ArrWrap`, abridged:
+
+```
+seq: example::ArrSum? <cdlInstance, cdlName:"seq", cdlBind:{nZon:"3"}> {
+  tZon_1: <link:"t1">
+  tZon_2: <link:"t2">
+  tZon_3: <link:"t3">
+}
+```
+
 # Top-level composites
 
 21 composites are top level: no other composite nests them. They are what a building instantiates. The seven that carry `cdlExpand` are all among them, and no nested composite expands.
