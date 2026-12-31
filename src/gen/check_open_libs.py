@@ -67,10 +67,10 @@ COPYRIGHT_RE = re.compile(r"^// Copyright \(c\) \d{4}, kW Engineering$")
 AFL_LINE = generate.AFL_NOTICE
 
 # The meta tags each generated lib declares, frozen. A generated lib names only its own vocabulary here, so a new tag
-# is a deliberate edit. kw.cdl declares the 63 tags of its meta.xeto, in that file's order; the G36 libs declare none.
+# is a deliberate edit. kw.cdl declares the 64 tags of its meta.xeto, in that file's order; the G36 libs declare none.
 OPEN_META = {
     "kw.cdl": ("cdlClass", "cdlElementary", "cdlParam", "cdlInput", "cdlOutput", "cdlInstance", "cdlName", "cdlType",
-               "cdlUnit", "cdlQuantityKind", "cdlDefault", "cdlProtected", "cdlFinal", "cdlBind", "cdlFinalBind",
+               "cdlUnit", "cdlQuantityKind", "cdlQuantity", "cdlDefault", "cdlProtected", "cdlFinal", "cdlBind", "cdlFinalBind",
                "cdlCondition", "cdlArraySize", "cdlMin", "cdlMax", "cdlMinConst", "cdlMaxConst", "cdlMinVia",
                "cdlMaxVia", "cdlMinOwn", "cdlMaxOwn", "cdlMinWhen", "cdlMaxWhen", "cdlMinExpr", "cdlMaxExpr",
                "cdlClause", "cdl231Name", "cdlAltLink", "cdlEnable", "cdlGroup", "cdlTab", "cdlValueInReference",

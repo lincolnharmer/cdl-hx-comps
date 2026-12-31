@@ -430,7 +430,7 @@
   convert: {h:"float", holdDuration:"sec", n:"int", pre_y_start:"int"}
   departures: {"A null `h` is 0.02/n, the CDL default.", "It fires on the level of its condition, not its rise. At a hold of 0 MBL can stick and this comp does not.", "CDL `holdDuration` and `n` have no default. The comp defaults them to 1min and 1.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"E", note:"Integers carry no unit"}
-  bounds: {h:{cdlMinExpr:"0.001/n", cdlMaxExpr:"0.5/n"}, holdDuration:{minVal:"0"}, n:{minVal:"1"}, u:{cdlMin:"0", cdlMax:"1"}, y:{cdlMin:"1"}}
+  bounds: {h:{cdlMinExpr:"0.001/n", cdlMaxExpr:"0.5/n"}, holdDuration:{minVal:"0"}, n:{minVal:"1"}, u:{cdlMin:"0", cdlMax:"1"}, y:{cdlMin:"1", cdlMaxExpr:"n"}}
   state: "stateful"
   stateInit: "noInput"
   stateInitBasis: "parameterInit"
@@ -590,6 +590,7 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Pre"
   grade: "link"
   clause: "7.5.69.1"
+  paramTypes: {pre_u_start:"Boolean"}
   loopCut: "u"
   linkFrom: "u"
   linkTo: "y"
@@ -1263,6 +1264,7 @@
   connectors: {u_m:"inMeasurement", u_s:"inSetpoint", y:"out"}
   params: {controllerType:"controllerType", k:"k", nd:"nd", ni:"ni", r:"r", reverseActing:"reverseActing", td:"td", ti:"ti", xi_start:"xiStart", yd_start:"ydStart", yMax:"yMax", yMin:"yMin"}
   convert: {controllerType:"enum P=p PI=pi PD=pd PID=pid", k:"float", nd:"float", ni:"float", r:"float", td:"sec", ti:"sec", xi_start:"float", yd_start:"float", yMax:"float", yMin:"float"}
+  paramTypes: {controllerType:"Buildings.Controls.OBC.CDL.Types.SimpleController"}
   writeWhenUnit: "r"
   departures: {"`k`, `r`, `yMax`, `yMin`, `xi_start`, `yd_start` and `y_reset` are Float slots, which carry no unit. `r` scales the control error, so on points that are not SI it must be converted into their difference unit (5 K is 9 Fahrenheit degrees), and the comp cannot catch a conversion that was missed. `r` is written on every loop whose setpoint carries a unit. Any `1/K` is provenance only and is never converted (in G36 every one is the `k` of a PID): converting `r` alone converts the loop.", "Equal `yMin` and `yMax` give that value. MBL rejects them.", "Parameters are checked only for the terms the controller type uses.", "The comp executes every cycle with backward Euler steps and an implicit anti-windup, so its response depends on the cycle length.", "An invalid input holds the state and `out` and propagates the status. A non-finite input faults.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
   unitRule: {family:"B", keep:"u_s,u_m", op:"delta", ins:"u_s", out:"r", seeds:{xi_start:"1", y:"1", yMax:"1", yMin:"1", yd_start:"1"}, note:"r scales the control error, so it is a difference in the unit of u_s"}
@@ -1281,6 +1283,7 @@
   connectors: {trigger:"inReset", u_m:"inMeasurement", u_s:"inSetpoint", y:"out"}
   params: {controllerType:"controllerType", k:"k", nd:"nd", ni:"ni", r:"r", reverseActing:"reverseActing", td:"td", ti:"ti", xi_start:"xiStart", y_reset:"yReset", yd_start:"ydStart", yMax:"yMax", yMin:"yMin"}
   convert: {controllerType:"enum P=p PI=pi PD=pd PID=pid", k:"float", nd:"float", ni:"float", r:"float", td:"sec", ti:"sec", xi_start:"float", y_reset:"float", yd_start:"float", yMax:"float", yMin:"float"}
+  paramTypes: {controllerType:"Buildings.Controls.OBC.CDL.Types.SimpleController"}
   cdlDefaults: {y_reset:"xi_start"}
   writeWhenUnit: "r"
   departures: {"`k`, `r`, `yMax`, `yMin`, `xi_start`, `yd_start` and `y_reset` are Float slots, which carry no unit. `r` scales the control error, so on points that are not SI it must be converted into their difference unit (5 K is 9 Fahrenheit degrees), and the comp cannot catch a conversion that was missed. `r` is written on every loop whose setpoint carries a unit. Any `1/K` is provenance only and is never converted (in G36 every one is the `k` of a PID): converting `r` alone converts the loop.", "On a rise of `inReset`, PI and PID set the integrator so the output before the limits is `yReset`. With P or PD, `inReset` does nothing.", "Equal `yMin` and `yMax` give that value. MBL rejects them.", "Parameters are checked only for the terms the controller type uses.", "The comp executes every cycle with backward Euler steps and an implicit anti-windup, so its response depends on the cycle length.", "An invalid input holds the state and `out` and propagates the status. A non-finite input faults.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}

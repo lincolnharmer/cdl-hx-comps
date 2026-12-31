@@ -250,9 +250,10 @@ def test_every_generated_block_carries_its_clause_and_231_spelling():
 
 
 def test_no_conformance_wording():
-    # No compliance or approval claim in anything the generator writes.
+    # No compliance or approval claim in anything the generator writes. MBL's own class descriptions are quoted.
     for rel in generate.generated_files() + generate.lib_xeto_files():
-        low = (ROOT / rel).read_text(encoding="utf-8").lower()
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        low = re.sub(r"(?m)^// .*\n(?=// GENERATED from Buildings)", "", text).lower()
         for word in ("complian", "conform", "certif", "approved by ashrae", "231 reference"):
             assert word not in low, (rel, word)
 
