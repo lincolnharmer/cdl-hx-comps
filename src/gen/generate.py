@@ -1018,7 +1018,7 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
                 units[local(child).rsplit(".", 1)[1]] = _unit(cn, doc)
             if cn is not None and doc.get(cn, "value") is not None:
                 name = local(child).rsplit(".", 1)[1]
-                binds[name] = literal(doc.get(cn, "value"))
+                binds[name] = _quoted(literal(doc.get(cn, "value")), (decls or {}).get(iname), name, path)
                 if doc.get(cn, "isFinal"):
                     finals.add(name)
         ci.insts.append(Inst(iname, cls, binds, doc.get(inode, "conditionalExpression"),
@@ -1041,6 +1041,16 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
             for b in as_list(doc.get(n, pred)):
                 ci.edges.append((local(nid)[len(prefix):], local(b["@id"])[len(prefix):]))
     return ci
+
+
+def _quoted(bind, decl, name, path):
+    """A string modifier with the single quotes CXF strips from it, from the json output: `'triAmo'`."""
+    text = decl.strings.get(name) if decl is not None else None
+    if text is None or "'" not in text:
+        return bind
+    if bind[0] is not None or bind[1] != text.replace("'", ""):
+        raise CxfError("%s: %s.%s is %r in the CXF and %r in the json output" % (path, decl.name, name, bind[1], text))
+    return None, text
 
 
 def orient(ci, classes):

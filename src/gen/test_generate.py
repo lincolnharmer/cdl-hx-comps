@@ -3154,9 +3154,25 @@ def test_json_keeps_the_bounds_of_an_array_connector():
     assert (d.min, d.max) == ("0", "1")
 
 
+def test_json_keeps_the_quotes_of_a_message():
+    """Wrong behaviour caught: a message read without the single quotes CXF drops."""
+    import mjson
+    d = mjson.read(_decl_json({"identifier": "ass", "modification": {"class_modification": [
+        _mod("message", "\"Amount 'a' is wrong.\""), _mod("k", "b")]}}, "CDL.Utilities.Assert"))["ass"]
+    assert d.strings == {"message": "Amount 'a' is wrong."}
+
+
 @pytest.mark.inputs
 def test_array_bounds_reach_the_library():
     """Wrong behaviour caught: a bound read from the json output and left out of the generated specs."""
     ahu = (generate.REPO / generate.LIBS / "kw.cdl.g36.ahu/g36.xeto").read_text(encoding="utf-8")
     got = re.findall(r'^  (\w+): List\? <cdl(?:In|Out)put,.*?(cdlMin:"0")?(?:, )?(cdlMax:"1")?, cdlArraySize', ahu, re.M)
     assert sum(bool(a) + bool(b) for _, a, b in got) == 12
+
+
+@pytest.mark.inputs
+def test_message_quotes_reach_the_library():
+    """Wrong behaviour caught: the quotes read from the json output and left out of the generated specs."""
+    common = (generate.REPO / generate.LIBS / "kw.cdl.g36.common/g36.xeto").read_text(encoding="utf-8")
+    assert "Trim amount 'triAmo' and respond amount 'resAmo' must have opposite signs." in common
+    assert "Respond amount 'resAmo' and maximum respond amount 'maxRes' must have same sign." in common
