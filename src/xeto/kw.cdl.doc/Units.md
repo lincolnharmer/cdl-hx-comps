@@ -175,7 +175,17 @@ Four cases refuse, because no scale is right for them:
 
 The differences of a few plant parameters, such as `TDif`, are recorded decisions. MBL declares them in K, with no quantity that says they are differences. `src/gen/quantities-plant.json` lists each one with its reason.
 
-One case is not caught, in any library. A converted value that goes through a square root, an exponential or another block with no unit rule, and then meets a limit, is compared with the limit as MBL wrote it. The Guideline 36 sequences were not checked for it. Keep such a point in SI.
+# Blocks with no unit rule
+
+Some blocks work out a new number from a value, and no unit rule ties the two: a square root, an exponential, a logarithm, the trigonometric functions, a derivative, an integral, and a Real rounded to an Integer. The root of a pressure in psi is not the root of the same pressure in Pa, so a limit that MBL wrote for the one is wrong for the other. The resolver refuses a point unit that would convert a value on either side of such a block, and names the block. It refuses the same way for:
+- `LimitSlewRate` and `Ramp` on a converted value, since their rate is in the unit of the input per second;
+- the output of the enthalpy block. Its temperature may be in any temperature unit, because that comp reads the unit.
+
+Keep such a point in SI, or convert it outside the sequence.
+
+No generated sequence met this. All 192 controller instances of the validation harness, and the other sequences at their defaults, were resolved in SI, and again with their points in °F, cfm or gal/min, inH₂O or psi, and kW. Two of those 297 were refused, for other reasons. `ChillerLifts` on its own has two outputs in K that MBL does not say are differences; the whole plant resolves. `ModeAndSetPoints` needs more parameters than the sweep gave it, and resolves with them.
+
+`Round` is not one of these blocks. It rounds to a number of digits in the unit of the point, so in °F it does not give quite what it gives in K.
 
 # Bounds on converted slots
 

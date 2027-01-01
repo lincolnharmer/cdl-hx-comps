@@ -1824,6 +1824,14 @@ def test_the_bounds_do_not_judge_a_value_switched_off(tmp_path):
     r = taken(tmp_path, d("PI"))[1]
     assert any("is under its min" in y["what"] and y["at"] == "con.Td" for y in r["assumed"])
     assert "the value 0 of con.Td is under its min" in refused(tmp_path, d("PID"))
+    x = d("PI")
+    param(x, "Td", "Real", 0, S231_unit="s")
+    at(x, "seq.con.Td")["S231:value"] = "Td"
+    line = next(y for y in taken(tmp_path, x)[0].split("\n") if y.startswith("  td: "))
+    assert 'minVal:"1e-13"' in line and 'cdlEnable:"' in line and "SimpleController.PID" in line
+    block(x, "abs", "Reals.MultiplyByParameter", {"k": "Td"})
+    wired(x, "seq.u1", "seq.abs.u")
+    assert "cdlEnable" not in next(y for y in taken(tmp_path, x)[0].split("\n") if y.startswith("  td: "))
 
 
 def test_an_array_that_says_only_how_many_dimensions(tmp_path):
@@ -1834,3 +1842,12 @@ def test_an_array_that_says_only_how_many_dimensions(tmp_path):
     assert 'cdlArraySize:"(:,:)"' in reads(tmp_path, d)
     del node(d, "k")["S231:numberDimensions"]
     assert "is an array with no size" in refused(tmp_path, d)
+
+
+@pytest.mark.parametrize("text", ["sum({i + j for i in 1:2000, j in 1:2000})", "sum({sum({j for j in 1:1000}) for i in 1:1000})",
+                                  "sum({sum(1:900000) for i in 1:9000})", "sum({sum(fill(1,900000)) for i in 1:9000})"])
+def test_a_long_comprehension_is_refused_at_once(tmp_path, text):
+    """Wrong behaviour caught: a short file that keeps the importer busy for minutes."""
+    d = doc()
+    param(d, "p", "Real", text)
+    assert re.search("more than [0-9]+ (turns|elements)", refused(tmp_path, d))

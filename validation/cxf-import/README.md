@@ -22,7 +22,7 @@ bash validation/cxf-import/run.sh <work dir>
 
 The repo's [readme](../../readme.md#building) says how to get Haxall. The script builds this repo's pods and libraries under `<work dir>`, with [validation/mbl-g36/build.sh](../mbl-g36/build.sh), and changes nothing in `FAN_HOME`. It needs Python 3.12 or later, as `python3` or `python`, or named by `PYTHON`. It downloads two public projects once, at pinned commits, through [cxf_corpora.py](../../src/gen/cxf_corpora.py). None of their files are kept in this repo.
 
-`export.sh <work dir>` writes this repo's 116 Guideline 36 sequences as CXF. The round trip test reads them:
+`export.sh <work dir>` writes this repo's 189 Guideline 36 sequences as CXF, the chiller plant's 73 under `plant/`. The round trip tests read them:
 
 ```
 bash validation/cxf-import/export.sh <work dir>

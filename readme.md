@@ -148,7 +148,7 @@ The tests that read the source directory, the `.mo` cache or `MBL_DIR` are marke
 - `FAN_HOME` holds a Haxall toolchain: the xeto compiler's reading of the depends, and the xetolib packaging check.
 - `CDL_FAN_WORK` names a work directory that holds the built `cdlComps` pod and `kw.cdl.comps`, such as this repo after [Building](#building), beside `FAN_HOME`: the comp semantics check. `CDL_BASH` names the shell that runs it, `bash` by default (Git Bash on Windows).
 - `HX_COMPS_SRC` names `src/xeto/hx.comps` of a haxall checkout at tag `v4.0.7`: the check of `hx_comps_index.json`.
-- `CDL_EXPORTS` names a directory of the 116 Guideline 36 sequences as CXF, which `validation/cxf-import/export.sh` makes: the round trip of export and import.
+- `CDL_EXPORTS` names a directory of the 189 Guideline 36 sequences as CXF, which `validation/cxf-import/export.sh` makes: the round trip of export and import.
 - `src/gen/cxf_corpora.py`, run once, fetches two public projects at pinned commits: the importer's tests on their files. `KW_CDL_CXF_CACHE` moves them from `~/.cache/kw-cdl/cxf`.
 - `HAYSTACK_XETO_SRC` names a Project Haystack xeto checkout's `src/xeto` at commit `23be968cdf07dd23ce59c69a159608084c363451`: the checks of `xeto_names.json` and `ph_tags.json`.
 

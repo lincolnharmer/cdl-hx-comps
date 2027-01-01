@@ -1657,11 +1657,34 @@ class Importer:
                 classes.pop(s.path, None)
                 allc.pop(s.path, None)
         g.propagate_bounds(classes)
+        for s in order:
+            if ready(s):
+                self.switched(s, classes)
         expand = g.expanding(allc, self.mapped)
         stamp = g.load_stamp()
         for s in order:
             if ready(s):
                 step(s, lambda: self.emit(s, allc, stamp, s.path in expand))
+
+    def switched(self, s, classes):
+        """Say when a parameter is used at all, where its own default breaks a bound it takes from a block inside: the resolver
+        does not judge the default of one that is off. LBNL's plant gives 0 to the Td of a PI loop. CXF does not say it, so it
+        is worked out of the blocks, and only when each thing that names the parameter is a block that says when it uses it."""
+        for p in s.ci.params:
+            odd = [n for side, n in (("min", p.vmin), ("max", p.vmax)) if getattr(p, side + "_via", None) and isinstance(p.val, float)
+                   and (p.val < n if side == "min" else p.val > n)]
+            if not odd or p.enable:
+                continue
+            word = re.compile(r"(?<![\w.])%s(?![\w.])" % p.name)
+            binds = [(i, k, e) for i in s.ci.insts for k, (_, e) in i.binds.items() if e and word.search(e)]
+            others = [q.expr for q in s.ci.params] + [x.cond for x in s.ci.conns + s.ci.insts] + [
+                str(d) for x in s.ci.params + s.ci.conns + s.ci.insts for d in (x.size if isinstance(x.size, tuple) else (x.size,))]
+            used = [getattr(classes[i.cls].param(k), "enable", None) if e.strip() == p.name else None for i, k, e in binds]
+            when = [w and g.lift_guard(w, i, classes[i.cls]) for w, (i, _, _) in zip(used, binds)]
+            if None not in when and not any(word.search(x) for x in others if x):
+                p.enable = " or ".join("(%s)" % w for w in sorted(set(when))) if len(set(when)) > 1 else when[0]
+                self.assume("%s.%s" % (s.spec, p.name), "its default %s is outside the bound %s of %s, which uses it only when %s" % (
+                    num_text(p.val), num_text(odd[0]), " and ".join("%s.%s" % (i.name, k) for i, k, _ in binds), p.enable))
 
     def check(self, s, allc, cache):
         """What the mapper does not ask: both ends of a wire of one type and size, every input driven, no loop that

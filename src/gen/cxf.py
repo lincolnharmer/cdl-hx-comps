@@ -172,7 +172,8 @@ FUNCTIONS = ("fill", "size", "sum", "min", "max")
 # table both evaluators (this one and the resolver's) are tested against.
 
 
-MAX_ELEMENTS = 1000000      # of an array an expression makes
+MAX_ELEMENTS = 1000000      # of all the arrays an expression makes
+MAX_TURNS = 20000           # of the comprehensions of one expression, those inside each other counted each time
 
 
 class _Parser:
@@ -180,6 +181,7 @@ class _Parser:
         self.src, self.env, self.enum_item = src, env, enum_item
         self.toks, self.i = _tokens(src), 0
         self.dead = False                # reading the branch an if does not take
+        self.turns = self.made = 0       # of a comprehension, and elements made, so far
 
     def fail(self, why):
         raise CxfError("%s in expression %r" % (why, self.src))
@@ -295,7 +297,8 @@ class _Parser:
             a, b = self.number(v), self.number(r)
             if a != int(a) or b != int(b):
                 self.fail("range bounds %r:%r are not whole numbers" % (a, b))
-            if b - a >= MAX_ELEMENTS:
+            self.made += max(b - a + 1, 0)
+            if self.made > MAX_ELEMENTS:
                 self.fail("range of more than %d elements" % MAX_ELEMENTS)
             return [float(x) for x in range(int(a), int(b) + 1)]
         return v
@@ -472,6 +475,9 @@ class _Parser:
 
         def nest(n):
             if n == 0:
+                self.turns += 1
+                if self.turns > MAX_TURNS:
+                    self.fail("more than %d turns of a comprehension" % MAX_TURNS)
                 self.i = start
                 v = self.expr()
                 if self.i != at:
@@ -566,7 +572,8 @@ class _Parser:
             n = self.number(n)
             if n < 0 or n != int(n):
                 self.fail("fill count %r is not a whole number >= 0" % n)
-        if math.prod(ns) > MAX_ELEMENTS:
+        self.made += math.prod(ns)
+        if self.made > MAX_ELEMENTS:
             self.fail("fill of more than %d elements" % MAX_ELEMENTS)
         if len(ns) == 2:
             return [[v] * int(ns[1]) for _ in range(int(ns[0]))]

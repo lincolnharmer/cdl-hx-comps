@@ -1,7 +1,7 @@
 This directory holds the generator of the kW Engineering CDL libraries. Its tables (quantities.json, class-map.json, class-facts.json,
 connector-points.json, clause7.json, mbl_manifest.json and the reports) and its tests contain class names, connector
 and parameter names, default values and short descriptions from the Modelica Buildings Library 14.0.0 (commit
-ad48324b), redistributed under its license, reproduced below. kW Engineering's own work in this directory is licensed
+ad48324b) and, for the chiller plant, from a later commit of its master branch (a81f60ac), redistributed under its license, reproduced below. kW Engineering's own work in this directory is licensed
 under the Academic Free License version 3.0. That license does not change MBL's terms for the material reproduced
 from it.
 
