@@ -1519,6 +1519,9 @@ def _paren(e):
 KEYWORDS = {"and", "or", "not", "true", "false"}
 
 
+GUARD_LIMIT = 20000         # characters of a lifted guard; one that triples at each level of nesting does not lift
+
+
 def lift_guard(expr, inst, sub_ci, depth=0):
     """A condition written in the names of `sub_ci` (an instance's own class), rewritten in the names of the class
     that holds `inst`: each parameter of sub_ci becomes what the instance binds it to, or its default where it is not
@@ -1551,7 +1554,7 @@ def lift_guard(expr, inst, sub_ci, depth=0):
         return n
 
     out = IDENT.sub(one, expr.strip())
-    return None if failed else out
+    return None if failed or len(out) > GUARD_LIMIT else out
 
 
 CONSTANT_TYPES = {"Integer": "Number", "Real": "Number", "Boolean": "Bool"}
@@ -1649,12 +1652,12 @@ def unresolved_names(classes, paths, consts):
 def fmt_num(v):
     if isinstance(v, bool):
         return "true" if v else "false"
-    return str(int(v)) if float(v).is_integer() and abs(v) < 1e15 else repr(float(v))
+    return str(int(v)) if float(v).is_integer() and abs(v) < 2 ** 53 else repr(float(v))
 
 
 def xs(s):
     """A Xeto string literal: a literal may not span lines, so a line break is written as its escape."""
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n") + '"'
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t") + '"'
 
 
 def header(cls, stamp):

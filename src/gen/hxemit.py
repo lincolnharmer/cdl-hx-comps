@@ -61,9 +61,9 @@ def clean_num(v):
     if isinstance(v, bool):
         return "true" if v else "false"
     f = float(v)
-    if f.is_integer() and abs(f) < 1e15:
+    if f.is_integer() and abs(f) < 2 ** 53:
         return str(int(f))
-    return "%.12g" % f
+    return ("%.12g" % f).replace("e+", "e")             # xeto reads no plus sign in an exponent
 
 
 def literal_meta(store):
@@ -573,7 +573,7 @@ class Mapper:
                             left.append(p)
                 if len(left) == len(todo):
                     break
-                todo = left
+                todo = left[::-1]                       # a row of defaults that each name the next ends in one more pass
             self._defaults = env
         return self._defaults
 
