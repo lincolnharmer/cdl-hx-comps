@@ -45,7 +45,7 @@ def root():
 def digest(d):
     """(number of files, sha256 over every file's path and sha256) of a project's directory."""
     h, n = hashlib.sha256(), 0
-    for f in sorted(p for p in d.rglob("*") if p.is_file()):
+    for f in sorted((p for p in d.rglob("*") if p.is_file()), key=lambda p: p.relative_to(d).parts):
         h.update(("%s %s\n" % (f.relative_to(d).as_posix(), hashlib.sha256(f.read_bytes()).hexdigest())).encode())
         n += 1
     return n, h.hexdigest()

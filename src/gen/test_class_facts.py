@@ -3,6 +3,7 @@
 # Licensed under the Academic Free License version 3.0
 #
 """class-facts.json against the generator's inputs, and against the files of the repo it must agree with."""
+import hashlib
 import json
 import pathlib
 import sys
@@ -13,6 +14,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import class_facts  # noqa: E402
+import cxf_corpora  # noqa: E402
 import generate as g  # noqa: E402
 
 
@@ -44,3 +46,11 @@ def test_a_loop_is_found_and_a_cut_one_is_not():
         ci.insts = [g.Inst("a", g.CDL_PREFIX + cls, {}, None, None)]
         ci.edges = [("a.y", "a.u")]
         assert bool(class_facts.loop(ci, classes, mapped, {})) is want, cls
+
+
+def test_a_corpus_digest_is_the_same_on_windows(tmp_path):
+    """Catches: files taken in the order Windows sorts paths, which ignores case, so no download matches its pin."""
+    for name in ("a", "B"):
+        (tmp_path / name).write_bytes(name.encode())
+    lines = "".join("%s %s\n" % (n, hashlib.sha256(n.encode()).hexdigest()) for n in ("B", "a"))
+    assert cxf_corpora.digest(tmp_path) == (2, hashlib.sha256(lines.encode()).hexdigest())
