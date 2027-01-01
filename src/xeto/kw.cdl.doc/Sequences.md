@@ -199,6 +199,10 @@ These do not resolve. The resolver names the input or the parameter that is miss
 - **An air-cooled plant with `nConWatPum`, `conWatPumStaMat` or `desConWatPumSpe` left out.** Give the two arrays as zeros of the right size.
 - **Fixed speed condenser water pumps with `desConWatPumSpe` left out.**
 
+## Size
+
+With an economizer, two chillers resolve to 2977 comps and 4357 links, and four chillers to 4348 comps and 6448 links. On stock Haxall 4.0.7 one cycle took about 0.7 ms with two chillers and 0.8 ms with four, on one core of a cloud machine. Resolving takes under half a second.
+
 ## What the library carries itself
 
 The plant library does not depend on `kw.cdl.g36.common`. It carries the two shared classes the plant uses, as its own MBL commit has them:
