@@ -36,8 +36,7 @@ class CdlExport
     top := writeClass
     type.slots.each |s|
     {
-      if (s.meta.has("cdlInstance") && ParamEnv.cdlName(s).contains("[")) throw err("${s.name} is one element of a CDL array instance, " + ParamEnv.cdlName(s))
-      if (s.meta.has("cdlInstance")) kids[s.name] = ExportKid(this, s, "${me}.${ParamEnv.cdlName(s)}")
+      if (s.meta.has("cdlInstance")) kids[s.name] = ExportKid(this, s, "${me}." + iri(ParamEnv.cdlName(s)))
       else if (s.meta.has("cdlFeed")) feeds[s.name] = s
     }
     base := ns.spec("kw.cdl::CdlBlock")
@@ -49,7 +48,8 @@ class CdlExport
       else if (!m.has("cdlInstance") && !m.has("cdlFeed") && base.slot(s.name, false) == null)
         throw err("slot ${s.name} (${s.type.qname}) has no CDL class")
     }
-    kids.each |k| { writeKid(top, k) }
+    kids.each |k| { if (!isElement(k)) writeKid(top, k) }
+    writeElements(top)
     feeds.each |f, n| { if (!used.containsKey(n)) throw err("feed $n supplies no child") }
     sinks.each |id| { if (!drivers.containsKey(id)) throw err("nothing drives $id") }
 
@@ -75,7 +75,7 @@ class CdlExport
     return mbl != null && mblLibs.contains(t.lib.name) ? mbl : "${t.lib.name}.${t.name}"
   }
 
-  private static const Str[] mblLibs := ["kw.cdl", "kw.cdl.g36.common", "kw.cdl.g36.ahu", "kw.cdl.g36.terminal"]
+  private static const Str[] mblLibs := ["kw.cdl", "kw.cdl.g36.common", "kw.cdl.g36.ahu", "kw.cdl.g36.terminal", "kw.cdl.g36.plant"]
 
 //////////////////////////////////////////////////////////////////////////
 // Declarations
@@ -140,7 +140,7 @@ class CdlExport
   ** One declared member of the class, with what its slot says of it
   private Str:Obj? member(Str:Obj? top, Str prop, Spec s)
   {
-    n := node("${me}.${ParamEnv.cdlName(s)}")
+    n := node("${me}." + iri(ParamEnv.cdlName(s)))
     n["S231:label"] = ParamEnv.cdlName(s)
     n["S231:accessSpecifier"] = s.meta.has("cdlProtected") ? "protected" : "public"
     add(top, prop, n["@id"])
@@ -154,9 +154,10 @@ class CdlExport
     if (size != null)
     {
       if (size.isEmpty) throw err("${s.name} is an array with no size")
+      dims := ParamEnv.splitTop(ParamEnv.stripParens(size))
       n["S231:isArray"] = true
-      n["S231:numberDimensions"] = ParamEnv.splitTop(ParamEnv.stripParens(size)).size
-      n["S231:sizeOfDimensions"] = size
+      n["S231:numberDimensions"] = dims.size
+      if (dims.any { it.trim != ":" }) n["S231:sizeOfDimensions"] = size
     }
     bound(n, s, "min")
     bound(n, s, "max")
@@ -199,6 +200,58 @@ class CdlExport
 //////////////////////////////////////////////////////////////////////////
 // Children
 //////////////////////////////////////////////////////////////////////////
+
+  ** One element of an array instance a link runs into by element, which the
+  ** generator writes as a child of its own, `mul1_2` for mul1[2]
+  private static Bool isElement(ExportKid k) { ParamEnv.cdlName(k.slot).contains("[") }
+
+  ** Each array instance whose elements are children of their own, as the one
+  ** array instance CDL declares. A value the elements do not share is
+  ** written as an array, and anything else they differ in refuses.
+  private Void writeElements(Str:Obj? top)
+  {
+    groups := Str:ExportKid[][:] { ordered = true }
+    kids.each |k| { if (isElement(k)) groups.getOrAdd(Inst.baseName(ParamEnv.cdlName(k.slot))) { ExportKid[,] }.add(k) }
+    groups.each |elems, name|
+    {
+      size := Inst.indices(ParamEnv.cdlName(elems.last.slot))
+      if (elems.map |k->Str| { ParamEnv.cdlName(k.slot) } != Inst.elements(size).map |at->Str| { name + Inst.subscript(at) })
+        throw err("the elements of $name are not every one of its size $size, in order")
+      // each element as a child alone, then what they agree on as the array's
+      parts := [Str:Obj?][,]
+      elems.each |k| { writeKid(map, k); parts.add(node(k.id)) }
+      n := node("${me}.$name")
+      add(top, "containsBlock", n["@id"])
+      parts.first.each |v, key|
+      {
+        if (key == "@id" || key == "S231:label" || key == "S231:hasInstance") return
+        if (parts.any { it[key] != v }) throw err("the elements of $name differ in $key")
+        n[key] = v
+      }
+      if (parts.any { it.size != parts.first.size }) throw err("the elements of $name differ in what they declare")
+      n["S231:label"] = name
+      n["S231:isArray"] = true
+      n["S231:numberDimensions"] = size.size
+      n["S231:sizeOfDimensions"] = "(" + size.join(",") + ")"
+      // values onto the array, and only connectors left on the elements
+      ports := elems.first.conns.vals
+      elems.first.names.vals.unique.each |p|
+      {
+        vals := elems.map |k->Obj?| { nodes["${k.id}.$p"]?.get("S231:value") }
+        finals := elems.map |k->Bool| { nodes["${k.id}.$p"]?.get("S231:isFinal") == true }
+        if (ports.contains(p)) { add(n, "hasInstance", node("${me}.${name}.$p")["@id"]); return }
+        if (vals.all { it == null }) return
+        if (vals.any { it == null } || finals.unique.size > 1) throw err("the elements of $name differ in whether $p is given")
+        if (size.size > 1 && vals.unique.size > 1) throw err("the elements of $name differ in $p, and have ${size.size} dimensions")
+        x := node("${me}.${name}.$p")
+        add(n, "hasInstance", x["@id"])
+        x["S231:value"] = vals.unique.size == 1 ? "fill(${vals.first}, " + size.join(", ") + ")" : "{" + vals.join(",") + "}"
+        if (finals.first) x["S231:isFinal"] = true
+        elems.each |k| { nodes.remove("${k.id}.$p") }
+      }
+      elems.each |k| { e := node(k.id); type := e["@type"]; e.clear; e["@id"] = k.id; e["@type"] = type; ports.each |p| { add(e, "hasInstance", "${k.id}.$p") } }
+    }
+  }
 
   private Void writeKid(Str:Obj? top, ExportKid k)
   {
@@ -254,7 +307,12 @@ class CdlExport
     feed := feedName == null ? null : feeds[feedName]
     if (feed == null)
     {
-      if (m.has("link") || m.has("cdlAltLink")) wire("${k.id}." + (k.conns[n] ?: throw err("$what is linked, and ${k.path} has no such input")), m, k)
+      if (m.has("link") || m.has("cdlAltLink"))
+      {
+        one := k.conns[n] == null ? k.element(n) : null
+        if (one != null) drivers["${k.id}." + Inst.baseName(one)] = "its elements"
+        wire("${k.id}." + iri(k.conns[n] ?: (one ?: throw err("$what is linked, and ${k.path} has no such input"))), m, k)
+      }
       else if (k.fixed.has(n)) { if (!same(value(ss), k.fixedVal(n))) throw err("$what is ${value(ss)}, and ${k.path} fixes it at " + k.fixed[n]) }
       else binds[k.params[n] ?: throw err("$what maps to nothing of ${k.path}")] = literal(k.slot, ss, k)
       return
@@ -344,15 +402,18 @@ class CdlExport
   private Str endpoint(Str path, Str to)
   {
     toks := path.split('.')
+    // an element of an array: uChi[1], minLif[1].out, booRep4.y[1]
+    at := toks.map |t->Str| { iri(Inst.subscript(Inst.indices(t))) }
+    toks = toks.map |t->Str| { Inst.baseName(t) }
     if (toks.size == 1)
     {
-      s := type.slot(path, false)
-      if (s != null && (s.meta.has("cdlInput") || s.meta.has("cdlOutput"))) return "${me}." + ParamEnv.cdlName(s)
+      s := type.slot(toks[0], false)
+      if (s != null && (s.meta.has("cdlInput") || s.meta.has("cdlOutput"))) return "${me}." + ParamEnv.cdlName(s) + at[0]
     }
     else if (toks.size == 2)
     {
       k := kids[toks[0]]
-      if (k?.conns?.get(toks[1]) != null) return "${k.id}." + k.conns[toks[1]]
+      if (k?.conns?.get(toks[1]) != null) return "${k.id}${at[0]}." + k.conns[toks[1]] + at[1]
     }
     throw err("$to: its link $path names no connector")
   }
@@ -429,6 +490,9 @@ class CdlExport
   private static Str[] csv(Dict m, Str tag) { (m[tag] as Str ?: "").split(',').findAll { !it.isEmpty } }
 
   private static Str:Obj? map() { Str:Obj?[:] { ordered = true } }
+
+  ** A name with subscripts as an IRI takes it, as modelica-json writes it
+  internal static Str iri(Str name) { name.replace("[", "%5B").replace("]", "%5D") }
 
   private static Str:Obj? ref(Str id) { ["@id": id] }
 
@@ -542,6 +606,19 @@ internal class ExportKid
     params = [gain["gain"].toStr: params.vals.first]
     gain["zero"].toStr.split(',').each |s| { gainLine[s] = 0f }
     gainLine[gain["per"].toStr] = 1f
+  }
+
+  ** The array connector element a slot links: `u_1` is u[1], `k_1_2` k[1,2]
+  Str? element(Str n)
+  {
+    i := n.index("_")
+    while (i != null)
+    {
+      idx := n[i+1..-1].split('_').map |x->Int?| { Int.fromStr(x, 10, false) }
+      if (conns[n[0..<i]] != null && idx.all { it != null }) return conns[n[0..<i]] + "[" + idx.join(",") + "]"
+      i = n.index("_", i + 1)
+    }
+    return null
   }
 
   private Dict dict(Str tag) { cls?.get(tag) as Dict ?: Etc.dict0 }

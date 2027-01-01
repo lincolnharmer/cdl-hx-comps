@@ -49,8 +49,21 @@ class CdlResolver
   ** Resolve a composite spec, as `resolve` does a qname
   Dict resolveSpec(Spec spec, Dict params, Dict? opts := null)
   {
-    Resolution(CdlLib(ns), spec, params, opts ?: Etc.dict0).run
+    last = Resolution(CdlLib(ns), spec, params, opts ?: Etc.dict0)
+    return last.run
   }
+
+  ** The `comp.slot` of the graph last resolved that carries a signal inside
+  ** the composite, named by its CDL path: `conLoo.conCoo.y`, or
+  ** `upProCon.yChi[1]` for one element. Null when this configuration
+  ** removes the signal.
+  Str? carrier(Str signal)
+  {
+    if (last == null) throw Err("nothing resolved yet")
+    return last.carrier(signal)?.toStr
+  }
+
+  private Resolution? last
 
   ** The graph as Xeto instance text, which `CompSpace.loadXeto` loads
   ** keeping every comp id
@@ -515,6 +528,25 @@ internal class Resolution
       default:
         throw CdlResolveErr("$what: reads ${kid.path}, a " + kid.cls?.get("cdlClass") + " link record, which carries no value of its own")
     }
+  }
+
+  ** The endpoint that carries the CDL signal `path`; null when removed
+  Ep? carrier(Str path)
+  {
+    dot := path.indexr(".") ?: throw CdlResolveErr("$path names no signal inside $qname")
+    inst := path[0..<dot]; port := path[dot+1..-1]
+    x := insts.find { it.cdlPath == inst }
+    if (x == null) return null
+    at := Inst.indices(port) ?: Int[,]
+    conns := x.cls?.get("connectors") as Dict ?: Etc.dict0
+    name := Inst.baseName(port)
+    // a comp's own connectors; a class with one output keeps its name `out`
+    slot := conns[name]?.toStr ?: x.type.slots.list.find |s| { (s.meta.has("cdlInput") || s.meta.has("cdlOutput")) && ParamEnv.cdlName(s) == name }?.name
+    if (slot == null) throw CdlResolveErr("$inst has no connector $name")
+    conn := x.type.slot(slot)
+    if (x.kind == InstKind.comp) return Ep(x.flatName, slot)
+    sig := conn.meta.has("cdlInput") ? inputSig(x, slot, path) : scalarOut(x, slot, path)
+    return sig == null ? null : element(sig, at, path).eps.first
   }
 
   ** The given element, or row, of an array signal

@@ -180,10 +180,12 @@ internal class ParamEnv
         return
       }
       size = stripParens(size.trim)
-      if (size.isEmpty)
+      dims := splitTop(size)
+      if (dims.all { it.trim == ":" || it.trim.isEmpty })
       {
-        // an unsized array (MatrixGain K) takes its value's shape
+        // an unsized array (MatrixGain K, staMat[:,:]) takes its value's shape
         if (sh.isEmpty) throw CdlResolveErr("$label: parameter $n is an array; its value ${Values.show(v)} is a scalar")
+        if (size.contains(":") && sh.size != dims.size) throw CdlResolveErr("$label: parameter $n has ${dims.size} dimensions; its value has shape $sh")
         return
       }
       want := shape(size, env, "$label: parameter $n")
