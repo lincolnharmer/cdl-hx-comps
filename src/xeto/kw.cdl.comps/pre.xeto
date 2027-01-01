@@ -1,0 +1,43 @@
+//
+// Copyright (c) 2027, kW Engineering
+// Licensed under the Academic Free License version 3.0
+//
+
+// The base spec for components that give the value another component's
+// output had at the end of the previous cycle.  This is how a loop runs on
+// the engine of Haxall 4.0.7, which orders components by their links: it
+// cannot order a loop of links, and then runs the loop, and all that reads
+// it, in the order of the component ids.  A `Pre` has no link in.  It names
+// its source in `from`, so the links around it have no loop, and it reads
+// the source at the start of each cycle, before any component executes.
+//
+// `out` is `initOut` until the source first has a value.  A source that goes
+// null keeps the last `out`.  A `from` that names no output of a component
+// beside this one, or one of another type, gives `out` status fault.
+//
+// A source slot set from outside the space between two cycles is read on the
+// next cycle, with no delay, so `from` names a component that executes.
+Pre: HxComp <abstract> {
+  // The source: `name.slot` of a component beside this one
+  from: Str ""
+}
+
+// Gives a bool as it was at the end of the previous cycle.  See `Pre`.
+// This is the CDL `Logical.Pre` block, with `pre_u_start` on `initOut`.
+BoolPre: Pre {
+  // Value of out until the source has one
+  initOut: Bool "false"
+
+  // The source's value at the end of the previous cycle
+  out: StatusBool? <summary, transient, readonly, output>
+}
+
+// Gives a number as it was at the end of the previous cycle.  See `Pre`.
+// With no `initOut`, `out` is null until the source has a value.
+NumberPre: Pre {
+  // Value of out until the source has one
+  initOut: Number?
+
+  // The source's value at the end of the previous cycle
+  out: StatusNumber? <summary, transient, readonly, output>
+}
