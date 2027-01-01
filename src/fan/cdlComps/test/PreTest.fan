@@ -85,12 +85,55 @@ class PreTest : HxCompTest
       src.set("inA", sn(4, Status.alarm))
       cx.step(cx.now + 1sec)
       cx.step(cx.now + 1sec)
-      verifyEq(pre.out, sn(4, Status.alarm))
+      verifyEq(pre.out, sn(4))
       src.set("inA", null)
       cx.step(cx.now + 1sec)
       cx.step(cx.now + 1sec)
       verifyNull(src.get("out"))
-      verifyEq(pre.out, sn(4, Status.alarm))
+      verifyEq(pre.out, sn(4))
+    }
+  }
+
+  ** A bad status does not stay in a loop once its cause is gone: out keeps
+  ** the last good value and is ok.  Passed on, a fault would come back to its
+  ** own source each cycle and never leave.
+  Void testBadStatusLeavesLoop()
+  {
+    SimulatedCompContext(cs).asCur |cx|
+    {
+      or  := createComp("Or")
+      pre := (BoolPre)createComp("BoolPre")
+      add := createComp("Add")
+      num := (NumberPre)createComp("NumberPre")
+      cs.root.add(or, "or")
+      cs.root.add(pre, "pre")
+      cs.root.add(add, "add")
+      cs.root.add(num, "num")
+      pre.from = "or.out"
+      num.from = "add.out"
+      num.initOut = Number(1)
+      or.set("links", or.links.add("inB", Etc.link(pre.id, "out")))
+      add.set("links", add.links.add("inB", Etc.link(num.id, "out")))
+      step := |Obj b, Obj n| { or.set("inA", b); add.set("inA", n); cx.step(cx.now + 1sec) }
+
+      step(sb(true, Status.fault), sn(5, Status.down))
+      step(sb(true, Status.fault), sn(5, Status.down))
+      verifyEq(pre.out, sb(false))
+      verifyEq(num.out, sn(1))
+
+      step(sb(true), sn(5))
+      step(sb(true, Status.fault), sn(5, Status.down))
+      verifyEq(pre.out, sb(true))
+      verifyEq(num.out, sn(6))
+      verifyEq(or.get("out"), sb(true, Status.fault))
+
+      step(sb(true), StatusNumber(Number.nan))
+      step(sb(true), sn(0, Status.alarm))
+      verifyEq(num.out, sn(6))
+      step(sb(true), sn(0))
+      step(sb(true), sn(0))
+      verifyEq(or.get("out"), sb(true))
+      verifyEq(add.get("out"), sn(6))
     }
   }
 

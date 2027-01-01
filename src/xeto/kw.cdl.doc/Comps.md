@@ -48,11 +48,13 @@ pre1: kw.cdl.comps::BoolPre {
 
 The links that are left have no loop, so the engine orders them. Every comp of the loop runs once a cycle, in the order of its links, and the value that closes the loop is one cycle late. This does not depend on ids or on the order comps were made in. `initOut` is the value before the source has one, CDL's `pre_u_start`.
 
+A `Pre` passes no bad status on. While its source is null, NaN or has an invalid status, it keeps the last good value, with the status ok, and logs one warning. Otherwise a bad status would go round the loop for good, and one lost reading would leave an output bad until a restart. The comps that read the bad value directly still show its status.
+
 The [resolver](Resolver.md) adds these comps. You need one yourself only when you wire a loop by hand. A block editor draws no wire into it, because it has no link.
 
 Two limits when you wire a loop by hand:
 - A `Pre` reads its source at the start of a cycle. If the source is a slot set between cycles, such as `curVal` of a point input, the value arrives with no delay. The resolver puts a select comp after the input for this reason.
-- Break the loop at a `UnitDelay`, not at a `ZeroOrderHold` or `FirstOrderHold`. In the fork a hold on a marked link skips a null, invalid or NaN input, gives 0 before its first sample and keeps its status ok. Here the two holds have no such rule. They pass a bad status on, so a loop through one can stay bad after its cause is gone. `UnitDelay` skips a bad input in both.
+- A `ZeroOrderHold` or `FirstOrderHold` does not break a loop here. Put a `NumberPre` with an `initOut` before it. A `UnitDelay` needs one before it too, which is how the resolver writes it.
 
 # Nulls
 

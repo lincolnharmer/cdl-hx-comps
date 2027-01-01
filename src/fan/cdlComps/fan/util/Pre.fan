@@ -20,9 +20,11 @@ using hxComps::StatusVal
 ** its source in `from`, so the links around it have no loop, and it reads
 ** the source at the start of each cycle, before any component executes.
 **
-** `out` is `initOut` until the source first has a value.  A source that goes
-** null keeps the last `out`.  A `from` that names no output of a component
-** beside this one, or one of another type, gives `out` status fault.
+** `out` is `initOut` until the source first has a good value.  A null, NaN or
+** invalid source keeps the last `out`, and `out` is ok: a bad status passed on
+** would come back round the loop each cycle, and stay after its cause is gone.
+** The log says so once.  A `from` that names no output of a component beside
+** this one, or one of another type, gives `out` status fault.
 **
 ** A source slot set from outside the space between two cycles is read on the
 ** next cycle, with no delay, so `from` names a component that executes.
@@ -33,8 +35,10 @@ abstract class Pre : HxComp
   ** The source: `name.slot` of a component beside this one
   @Gen virtual Str from { get {get("from")} set {set("from", it)} }
 
-  ** The value to give: the source's, as the last cycle left it
+  ** The value to give: the source's last good one, as the last cycle left it
   private StatusVal? val
+
+  private HoldLog holdLog := HoldLog("from")
 
   ** The engine asks every timed component for its frequency at the start of
   ** each cycle, before it executes any.  So this is where the source is read.
@@ -51,13 +55,23 @@ abstract class Pre : HxComp
     if (v != null && v != get("out")) set("out", v)
   }
 
+  ** The source's value with status ok, or null to keep the last one
   private StatusVal? source()
   {
     path := from.split('.')
     comp := path.size == 2 ? parent?.child(path[0], false) : null
     if (comp?.spec?.slot(path.last, false) == null) return fault
     v := comp.get(path[1])
-    return v == null || isVal(v) ? v : fault
+    if (v == null) return null
+    if (!isVal(v)) return fault
+    s := (StatusVal)v
+    if (!s.status.isValid || (s.val as Number)?.isNaN == true)
+    {
+      holdLog.held(this, s, get("out"))
+      return null
+    }
+    holdLog.ok(this)
+    return good(s)
   }
 
   ** `out` before the source has a value, null for none
@@ -68,6 +82,9 @@ abstract class Pre : HxComp
 
   ** Is this a value `out` takes
   protected abstract Bool isVal(Obj v)
+
+  ** The value with status ok
+  protected abstract StatusVal good(StatusVal v)
 }
 
 **
@@ -86,6 +103,7 @@ class BoolPre : Pre
   protected override StatusVal? initVal() { StatusBool(initOut) }
   protected override StatusVal fault() { StatusBool(out?.val ?: initOut, Status.fault) }
   protected override Bool isVal(Obj v) { v is StatusBool }
+  protected override StatusVal good(StatusVal v) { v.status.isOk ? v : StatusBool(((StatusBool)v).val) }
 }
 
 **
@@ -104,4 +122,5 @@ class NumberPre : Pre
   protected override StatusVal? initVal() { initOut == null ? null : StatusNumber(initOut) }
   protected override StatusVal fault() { StatusNumber(out?.num ?: (initOut ?: Number.nan), Status.fault) }
   protected override Bool isVal(Obj v) { v is StatusNumber }
+  protected override StatusVal good(StatusVal v) { v.status.isOk ? v : StatusNumber(((StatusNumber)v).num) }
 }

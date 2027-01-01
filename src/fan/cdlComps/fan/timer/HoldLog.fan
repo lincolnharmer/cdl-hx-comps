@@ -9,7 +9,7 @@
 
 using xeto
 using haystack
-using hxComps::StatusNumber
+using hxComps::StatusVal
 
 **
 ** Logs a run of captures that a hold keeps through a null, invalid or
@@ -18,6 +18,11 @@ using hxComps::StatusNumber
 **
 internal class HoldLog
 {
+  ** The slot the value is read by, which the lines name
+  new make(Str slot := "in") { this.slot = slot }
+
+  private const Str slot
+
   ** Is a run of held captures in progress
   Bool isHolding { private set }
 
@@ -25,7 +30,7 @@ internal class HoldLog
   Int numSuppressed { private set }
 
   ** A capture of u was held at the register value reg
-  Void held(Comp c, StatusNumber? u, Number reg)
+  Void held(Comp c, StatusVal? u, Obj? reg)
   {
     if (isHolding) { numSuppressed++; return }
     isHolding = true
@@ -41,9 +46,9 @@ internal class HoldLog
     numSuppressed = 0
   }
 
-  private static Str name(Comp c) { "${c.spec.name} @${c.id}.in" }
+  private Str name(Comp c) { "${c.spec.name} @${c.id}.$slot" }
 
-  private static Str reason(StatusNumber? u)
+  private static Str reason(StatusVal? u)
   {
     if (u == null) return "null captured"
     if (!u.status.isValid) return "status $u.status captured"
