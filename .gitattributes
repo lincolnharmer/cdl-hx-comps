@@ -1,2 +1,2 @@
-# Git on Windows may write CRLF, which bash does not read
-*.sh text eol=lf
+# LF in the repository and in every checkout: the generator writes LF, and bash does not read CRLF
+* text=auto eol=lf
