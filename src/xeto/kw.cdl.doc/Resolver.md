@@ -243,7 +243,15 @@ On a stock Haxall 4.0.7, the resolver was run against MBL 14.0.0's own validatio
 - All 158 agree within 1e-3 x max(1, |ref|) at every sample. That is the default tolerance of the BuildingsPy regression tester MBL's own tests run, applied pointwise.
 - Of the 27 outputs that differ beyond 1e-5, 5 are explained by step size or by a documented comp departure. 22, up to 6.5e-4, are not yet explained.
 - A one-step timing lag would show against these references in only 24 of the 158 outputs, all among the 27 that differ.
-- The plant controllers were not run.
+
+The chiller plant was run the same way against the 77 validation models of MBL's master branch at the commit it is generated from. They hold 175 instances, the whole plant controller among them, and all 175 replay:
+
+- 603 outputs are recorded. 560 agree within 1e-5 x max(1, |ref|) at every sample, and 589 within 1e-3.
+- 104 signals inside the instances are recorded too. 85 agree within 1e-5, and 96 within 1e-3.
+- 22 signals are outside 1e-3 somewhere. 13 come from the one cycle a `Logical.Pre` takes here, 5 from the step, and 4 from the reference itself. Three of the 13 are stage changes that come 15 minutes sooner ([Sequences](Sequences.md#timing)).
+- It was not run on a real plant.
+
+The [validation readme](https://github.com/lincolnharmer/cdl-hx-comps/blob/main/validation/mbl-g36/README.md) has the table and says how to run both.
 
 # Not done
 

@@ -190,6 +190,8 @@ The resolver was run on the controller in these arrangements. Each gives a graph
 
 With two parallel chillers these options resolve too: two remote pressure sensors, a local pressure sensor, a bypass valve at the economizer, a close coupled plant, valve position feedback, head pressure control by the chiller or none, pony chillers, each chiller type, and the tower valve options.
 
+MBL validates the whole controller in one of these only: two parallel chillers, headered pumps and an economizer. So only that one was checked against MBL as a whole.
+
 A graph is not a promise that LBNL finished the sequence. The documentation of MBL's own controller lists what it leaves out. Chiller staging and the chilled water pumps are "not implemented" there for chillers in series, and staging is not for dedicated pumps. Those arrangements resolve, because MBL's classes connect. Read MBL's table first.
 
 These do not resolve. The resolver names the input or the parameter that is missing:

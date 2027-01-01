@@ -1,12 +1,12 @@
-# Guideline 36 validation against MBL 14.0.0
+# Guideline 36 validation against MBL
 
-This harness replays the Guideline 36 controller validation models of the Modelica Buildings Library (MBL) 14.0.0 through `cdlResolve` and `cdlComps` on a stock Haxall 4.0.7, and compares every recorded output with MBL's own Dymola reference results.
+This harness replays the Guideline 36 controller validation models of the Modelica Buildings Library (MBL) 14.0.0 through `cdlResolve` and `cdlComps` on a stock Haxall 4.0.7, and compares every recorded output with MBL's own Dymola reference results. It does the same for the chiller plant from a later MBL commit: see [The chiller plant](#the-chiller-plant).
 
 The repository holds no MBL data. The harness downloads the MBL 14.0.0 release, checks its SHA-256, and derives everything from it at run time: the validation models' input signals, the controller parameters, the block defaults, Dymola's output interval and the reference results.
 
 # Result
 
-We replayed all 17 controller instances in MBL 14.0.0's 14 air-side Guideline 36 controller validation models (AHU, fan-coil and terminal-unit; the plant controllers were not run) at a 0.1 s step on a stock Haxall 4.0.7, as released. Of the 158 outputs MBL's reference records (101 samples each), 131 agree with the Dymola reference within 1e-5 x max(1, |ref|) at every sample. All 158 agree within 1e-3 x max(1, |ref|) at every sample, which is the default tolerance of the BuildingsPy regression tester that MBL's CI runs, applied pointwise (see [Limits](#limits)). Of the 27 that differ, 5 are explained by step-size discretization or a documented departure of a comp, and 22, up to 6.5e-4, are not yet explained. A one-step timing lag would show against these references in only 24 of the 158 outputs, and all 24 are among the 27 that differ.
+We replayed all 17 controller instances in MBL 14.0.0's 14 air-side Guideline 36 controller validation models (AHU, fan-coil and terminal-unit) at a 0.1 s step on a stock Haxall 4.0.7, as released. Of the 158 outputs MBL's reference records (101 samples each), 131 agree with the Dymola reference within 1e-5 x max(1, |ref|) at every sample. All 158 agree within 1e-3 x max(1, |ref|) at every sample, which is the default tolerance of the BuildingsPy regression tester that MBL's CI runs, applied pointwise (see [Limits](#limits)). Of the 27 that differ, 5 are explained by step-size discretization or a documented departure of a comp, and 22, up to 6.5e-4, are not yet explained. A one-step timing lag would show against these references in only 24 of the 158 outputs, and all 24 are among the 27 that differ.
 
 `run.sh` reproduces the counts 158, 131, 27, 24 and the 1e-3 result, and prints the largest difference of each output that differs. The split of the 27 into 5 explained and 22 unexplained comes from separate analysis (step halving and exact solutions of the CDL equations) that this harness does not include. The documented departures are the `departures` of each `CdlClass` in `kw.cdl` ([Blocks](../../src/xeto/kw.cdl.doc/Blocks.md)).
 
@@ -55,7 +55,7 @@ The commands below use `python3`. Where only `python` is installed (Windows ofte
 
 # What it does
 
-For each instance, `gen_inputs.py` reads the validation model's `.mo` (`mo.py`, a small Modelica reader that refuses what it does not understand) and rebuilds its source network:
+For each instance, `gen_inputs.py` reads the validation model's `.mo` (`mo.py`, a small Modelica reader that refuses what it does not understand, and `network.py`, which splits its arrays into single signals) and rebuilds its source network:
 
 - Every open-loop source block (constants, ramps, sines, pulses, unit delays, comparisons, timers, conversions, the occupancy schedule) is evaluated on the step grid t = k h as the CDL block defines it. A parameter the instance does not set takes the default from the block's own `.mo`. The controller inputs it drives go to `inputs.csv`.
 - Blocks downstream of a controller output (the validation model's own `Not`, `Timer` and `Latch`) close loops back into the controller. The driver runs them in MBL's semantics on each step's outputs, so a loop through the validation model carries one step of delay. A closed-loop input starts from the reference's first sample where the reference records it, else from false or 0.
@@ -98,10 +98,46 @@ within 1e-3 x max(1, |ref|) at every sample (funnel)         158
 outputs whose reference would reveal a one-step lag          24, of which 24 are among the 27 not strict
 ```
 
+# The chiller plant
+
+The harness also replays MBL's chiller plant, `Plants.Chillers`, from the commit `kw.cdl.g36.plant` is generated from: `a81f60acc3fbf98909a3437970e68d2475cb419c` of MBL's master branch, 23 December 2026. That package has 77 validation models, which hold 175 controller instances: the whole plant controller once, and its subsequences. All 175 replay. The rules and tolerances are those of the air side.
+
+| | Signals recorded | Within 1e-5 at every sample | Within 1e-3 at every sample |
+|-|-|-|-|
+| Outputs of the instances | 603 | 560 | 589 |
+| Signals inside them | 104 | 85 | 96 |
+
+305 of the 603 outputs are constant in the reference, so those prove little. MBL's reference for the whole controller records 30 signals inside it and no output of its own. 27 of the 30 agree within 1e-5, one differs by 5.9e-4, and two have no value in the first step. The reference for `Towers.Staging.Validation.Controller` records no output that the class has today, only inputs.
+
+These 22 signals are outside 1e-3 at one sample or more:
+
+| Signals | Samples outside 1e-3 | Largest difference | Cause |
+|-|-|-|-|
+| `ySta` of the three instances of `Staging.SetPoints.Subsequences.Validation.Change` | 16, 16, 33 | 1 or 2 stages | One cycle of delay in each `Logical.Pre`. Two 15 minute timers end together in MBL and one cycle apart here, so a stage changes 15 minutes sooner. |
+| `y` of three instances of `Generic.Validation.TimerWithReset` | 21, 21, 14 | 0.001 s | One cycle of 0.001 s, on a timer that is reset |
+| `y` and `yConWatIsoVal` of `wseSta1`, `yTow` of `disTow` and `disTow1`, `yNumCel`, and `staSetCon.yUp` and `wseSta.uIni` in the whole controller | 1 each | first sample | The first cycle, before each `Logical.Pre` has passed its value on |
+| `capReq.y` of the four instances of `SetpointController` | 10, 11, 10, 11 | 468 W of up to 2e6 W | MBL's reference. Dymola takes the moving average from a delayed integral that it interpolates. The exact average of these sine waves is known: the replay is within 0.001 W of it, and the reference up to 468 W away. |
+| `tim.y` and `tim1.y` of `EnableLag_primary_dP`, `ySpeSet` of `WSEOperation`, `EnabledWSE.Validation.Controller` and `Towers.Validation.WithWSE` | 1 to 4 | 0.06 s, and 0.004 of full speed | The step. At a tenth of the step all five are within 1e-3. |
+
+Each cause was tested. For the first three rows the replay was run again with `G36_SETTLE` set, which lets each `Logical.Pre` settle within one instant, as MBL does. Every one of those signals then agrees. That setting is a diagnostic. It is not how the engine runs, and no count here uses it. The 40 signals that agree within 1e-3 but not 1e-5 were not traced one by one.
+
+The closed loops differ from the air side in one way. They run through the validation model's own `Logical.Pre` and hold blocks, which take no time in MBL. So at each step the driver repeats the cycle until no closed loop input changes.
+
+To run it, clone modelica-buildings at that commit, and point `MBL_HOME` at its `Buildings` directory:
+
+```
+export MBL_HOME=<clone>/Buildings
+bash run.sh <work dir> plant
+```
+
+`instances-plant.txt` lists the 175 names, and `run.sh` takes any of them. The step is 0.1 s, or a tenth of Dymola's output interval for a model of a few seconds. Allow an hour and a half on one core.
+
+This is a replay. None of it was run on a real plant. MBL validates the whole controller in one arrangement only: two parallel chillers, headered pumps, variable speed condenser water pumps, a waterside economizer and modulating isolation valves. For every other arrangement the whole plant was resolved here but not checked against MBL.
+
 # Limits
 
-- The plant controllers and the subsequence validation models are not part of this result. `ThermalZones.Validation.ControlLoops` is not one of the 17.
-- Only outputs count. A reference also records inputs and internal signals; `compare.txt` lists them, and `summarize.py` leaves them out.
+- The air-side subsequence validation models are not part of this result. `ThermalZones.Validation.ControlLoops` is not one of the 17.
+- Only outputs count. A reference also records inputs and internal signals. `compare.txt` lists them, and `summarize.py` totals the internal signals apart, as `INNER`.
 - The 1e-3 check takes BuildingsPy's default comparison tolerance, `tol = 1E-3`, which its regression tester assigns to the absolute tolerances in time and value and to the relative tolerance in value. That default was read in the source of BuildingsPy 5.2.1, the version MBL 14.0.0's CI configuration (`.travis.yml`, `.github/workflows/formatting.yml`) installs. The harness applies it pointwise on the reference grid, in value only. BuildingsPy's own funnel also widens the tube by the time tolerance; this harness does not, so its check is the stricter one.
 - At 0.1 s the comparison is between a discrete-time replay and a variable-step Dymola solution. The event window exists for that: Dymola stores an event's left limit at the event time, and a replay step can land on either side of it.
 
