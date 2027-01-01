@@ -282,7 +282,7 @@ For another sequence, `cdlResolve` shows the names: each `NumberPointInput` and 
 
 What to know before you build on it:
 - **It starts at the time it is.** The samplers of a sequence sample at whole multiples of their period, not from the start. So the first minutes after a start can differ from a steady run. This sequence reads its first sample as a setpoint change, and holds its output false for up to `maxTim` once. Do not act on the outputs of the first minutes.
-- **A restart forgets.** No comp saves its state. The task starts the sequence again when the server starts or when you change the task's record.
+- **A restart forgets.** No comp saves its state. The task starts the sequence again when the server starts or when you change the task's record. The points of this example lose their `curVal` too when the server stops. The task then raises `Input tSet has no value yet` each second, until you set them again.
 - **Give a bad reading as null.** The function then keeps the last value with the status `fault`. An output that depends on it is left out of the result until the reading is good again.
 - **Units are checked, not converted.** An input takes the unit of its connector: SI, or the one you name in `pointUnits`. A fraction is 0.5, not 50%.
 - **The example writes to a point's `curVal` only.** Commanding equipment takes more: point writes at a level, limits, an override and a way to stop it. Read [Known issues](KnownIssues.md) first.
