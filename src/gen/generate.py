@@ -970,7 +970,10 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
             ci.conns[-1].point_unit = point_unit(path, cname, unit)
             if ci.conns[-1].point_unit and unit is None:
                 ci.conns[-1].unit = ci.conns[-1].uinferred = "1"
-            ci.conns[-1].raw_bounds = (doc.get(c, "min"), doc.get(c, "max"))
+            lo, hi = doc.get(c, "min"), doc.get(c, "max")
+            if raw_size is not None and d is not None:      # CXF drops an array's bounds, min=fill(0, n)
+                lo, hi = d.min if lo is None else lo, d.max if hi is None else hi
+            ci.conns[-1].raw_bounds = (lo, hi)
     for full, ctype in sorted(HAND_CONNECTORS.items()):
         owner, _, name = full.rpartition(".")
         if owner != path:

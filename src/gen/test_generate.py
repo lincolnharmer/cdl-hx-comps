@@ -3130,3 +3130,33 @@ def test_a_base_package_json_beside_the_sources_is_read_but_never_generated(monk
     got = generate.emit_class(classes[blk], classes, stamp)
     plain = generate.load_classes(SRC, override=_composite_blk(None))
     assert got == generate.emit_class(plain[blk], plain, stamp)
+
+
+# ---- facts modelica-json drops from CXF and keeps in its json output ----
+
+def _mod(name, simple, final=True):
+    return {"element_modification_or_replaceable": {"element_modification": {
+        "name": name, "modification": {"equal": True, "expression": {"simple_expression": simple}}}}, "final": final}
+
+
+def _decl_json(decl, typ="CDL.Interfaces.RealInput"):
+    return {"within": "W", "stored_class_definitions": [{"class_prefixes": "block", "class_specifier": {
+        "long_class_specifier": {"identifier": "C", "composition": {"element_list": [
+            {"component_clause": {"type_specifier": typ, "component_list": [{"declaration": decl}]}}]}}}}]}
+
+
+def test_json_keeps_the_bounds_of_an_array_connector():
+    """Wrong behaviour caught: `VZon[n](min=fill(0,n))` read with no bound, since CXF carries none."""
+    import mjson
+    fill = lambda v: {"function_call": {"name": "fill", "arguments": [{"name": v}, {"name": "n"}]}}  # noqa: E731
+    d = mjson.read(_decl_json({"identifier": "VZon", "modification": {"class_modification": [
+        _mod("min", fill("0")), _mod("max", fill("1"))]}}))["VZon"]
+    assert (d.min, d.max) == ("0", "1")
+
+
+@pytest.mark.inputs
+def test_array_bounds_reach_the_library():
+    """Wrong behaviour caught: a bound read from the json output and left out of the generated specs."""
+    ahu = (generate.REPO / generate.LIBS / "kw.cdl.g36.ahu/g36.xeto").read_text(encoding="utf-8")
+    got = re.findall(r'^  (\w+): List\? <cdl(?:In|Out)put,.*?(cdlMin:"0")?(?:, )?(cdlMax:"1")?, cdlArraySize', ahu, re.M)
+    assert sum(bool(a) + bool(b) for _, a, b in got) == 12
