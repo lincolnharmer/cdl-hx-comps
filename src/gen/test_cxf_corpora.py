@@ -150,10 +150,44 @@ def test_every_fixture_made_to_be_rejected_is_refused(engine):
         assert out is None and r["refused"] and all(x["at"] and x["why"] for x in r["refused"]), f.name
 
 
+def test_a_fixture_falls_to_its_planted_fault_through_a_nested_block(engine):
+    """Wrong behaviour caught: a fault inside a composite written in place that is refused only for something else. The two
+    carveout fixtures hold a block inside an elementary one, which is refused before the array in it is looked at."""
+    why = {"array_marked_nested_composite_input": "arr is an array with no size", "self_loop": "listed by two blocks", "pure_cycle": "holds itself",
+           "carveout_member_array_hasinput": "an elementary block", "carveout_member_array_hasinstance": "an elementary block",
+           "conditional_nested_output_shared_with_leaf": "listed by two blocks", "diamond_cycle": "listed by two blocks",
+           "disabled_nested_output_dual_boundary_driver": "listed twice", "disabled_nested_output_undirected_driver": "listed twice",
+           "disabled_nested_output_without_outside_driver": "nothing drives sub.u", "nested_input_dual_port_pruned_by_lister": "listed twice",
+           "nested_input_dual_port_with_guard": "listed twice", "nested_input_one_active_owner_dropped": "listed by two blocks",
+           "nested_input_shared_active_output": "listed by two blocks", "reachable_cycle": "listed by two blocks", "self_reference": "could mean",
+           "root_dual_port_claimed_by_leaf": "listed twice", "root_dual_port_claimed_by_nested_composite": "listed twice",
+           "root_dual_port_to_disabled_nested_input": "listed twice", "root_shares_disabled_nested_input": "listed by two blocks",
+           "root_shares_disabled_nested_output": "listed by two blocks"}
+    for name, says in why.items():
+        f = next(engine.glob("crates/**/rejected/%s.jsonld" % name))
+        _, r = load(f, {"types": {"M.x": "Real", "M_sub.x": "Real"}} if name == "self_reference" else None)
+        assert any(says in x["why"] for x in r["refused"]), (name, r["refused"])
+
+
+@pytest.mark.parametrize("item", ["ReliefDamper", "ReturnFanDp", "ReliefFan", "BarometricRelief"])
+def test_a_sequence_imports_at_another_choice_of_its_own(tmp_path, item):
+    """Wrong behaviour caught: an output that its class switches off counted as a second driver. MBL's multiple zone
+    controller wires two dampers to one output, and its building pressure control says which of the two exists."""
+    cls = "Buildings.Controls.OBC.ASHRAE.G36.AHUs.MultiZone.VAV.Controller"
+    d = json.loads((exports() / (cls + ".jsonld")).read_text(encoding="utf-8"))
+    n = next(n for n in d["@graph"] if n["@id"].endswith("VAV.Controller.buiPreCon"))
+    n["S231:value"] = "Buildings.Controls.OBC.ASHRAE.G36.Types.PressureControl." + item
+    f = tmp_path / "c.jsonld"
+    f.write_text(json.dumps(d), encoding="utf-8")
+    facts = ci.class_facts.load()[0]
+    out, r = load(f, answers_from_mbl(cls, load(f)[1]["asked"], facts))
+    assert out is not None, r["refused"]
+
+
 def test_no_fixture_makes_the_importer_crash(engine):
     """Wrong behaviour caught: an exception of Python's own on any of the project's files."""
     n = collections.Counter(load(f)[1]["outcome"] for f in sorted(engine.glob("crates/**/*.jsonld")))
-    assert sum(n.values()) == 228 and n["written"] == 49, n
+    assert sum(n.values()) == 228 and n["written"] == 90, n
 
 
 def exports():

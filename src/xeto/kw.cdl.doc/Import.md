@@ -50,6 +50,8 @@ When anything is refused or asked, no lib is written, only the report.
 - Ports and parameters under `hasInstance`, or under `hasInput`, `hasOutput` and `hasParameter`.
 - Wires in either direction. CXF may state a wire from its source or from its sink.
 - Several composite blocks, in one file or in several files on one command line. Each becomes a spec, and one may use another.
+- A composite written in place, as a block that holds blocks of its own. It becomes a spec named after both, such as `Controller_damper`. Where its type names a class, such as one of Guideline 36, the tool reads what the file holds and says that it did not compare the two. A value of its own that names parameters of the block around it is bound there. Its other values are its defaults.
+- `!x` for `not x`, and a package of whole numbers, such as Guideline 36's `OperationModes`, as the type of an Integer. Some converters write both.
 
 A block must be one of the CDL elementary blocks these libraries run ([Blocks](Blocks.md)), a Guideline 36 sequence of these libraries, or a composite block of the files.
 
@@ -143,16 +145,18 @@ An answers file is JSON with up to four parts. Each key is a name as the report 
 
 - A class, unit, data type or property the tool does not know. An unknown property of another vocabulary is not refused, and goes to the report.
 - The five CDL blocks no comp runs, among them `CivilTime` and `CalendarTime`.
-- An input or output nothing drives, or one that two sources drive at once.
+- An input or output nothing drives, or one that two sources drive at once. An element of an array counts by itself.
 - A wire that leaves its class, ends at a node the file does not hold, or joins two types, sizes or units. A wire from a temperature to a temperature difference is one.
-- An array fed both whole and by element, or with an element left out or past the end.
-- A value whose size is not its parameter's, one outside the min and max the parameter has, and a fraction given to an Integer.
-- A value given to a final or protected parameter.
+- An array fed both whole and by element at once, or with an element left out or past the end.
+- A wire into one element of an output of the class itself, and one into an element of a block whose size is a parameter. Both are plain CDL, and no form of these libraries carries them. Drive the output whole, or have the size as a whole number written out.
+- A value whose size is not its parameter's, one outside the min and max the parameter has, and one in another unit.
+- A Real given to an Integer. As in Modelica, a division is a Real, even `4/2`.
+- A value given to a final or protected parameter, unless it repeats the class's own.
 - A signal loop with no `Logical.Pre` or `Discrete.UnitDelay` in it.
 - An expression outside the grammar of [Resolver](Resolver.md), or one of the wrong type.
 - A unit that is not SI, such as a degree Celsius, or one that does not fit its quantity. CDL values are in SI units.
 - An array of more than 10,000 elements, and an expression nested more than 50 deep.
-- A composite written in place, where a block inside another holds blocks of its own. Write it as a class of its own.
+- A composite written in place whose values name a parameter that both it and the block around it have. Which one is meant is not said.
 - An enumeration the file defines, and a String parameter of the class itself.
 - A name of a Xeto type for a spec. Name it under `names`.
 

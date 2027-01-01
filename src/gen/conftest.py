@@ -15,8 +15,10 @@ but carries no mark fails without the inputs, so a missing mark shows up rather 
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
+import zlib
 
 import pytest
 
@@ -59,6 +61,14 @@ def input_problems():
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "inputs: reads the generator source, the MBL .mo cache or MBL_DIR")
+
+
+def pytest_make_parametrize_id(config, val, argname):
+    """A short id for a long or odd text. pytest puts a test's id in an environment variable and in the name of its
+    directory, and Windows takes neither a long one nor every character."""
+    if isinstance(val, str) and not re.fullmatch(r"[\w.-]{0,40}", val, re.ASCII):
+        return "%s-%08x" % (re.sub(r"\W+", "_", val[:60], flags=re.ASCII)[:16].strip("_"), zlib.crc32(val.encode("utf-8", "surrogatepass")))
+    return None
 
 
 def pytest_collection_modifyitems(config, items):

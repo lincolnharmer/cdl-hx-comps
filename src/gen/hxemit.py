@@ -510,6 +510,11 @@ class Mapper:
         cuts = row["link"]["from"] in table_row(row["name"]).get("requires", {}).get("loopCut", [])
         return self.resolve(srcs[0], drivers, via + (self.names[inst.name],), cut or cuts)
 
+    def conditional_output(self, ep):
+        """Whether an endpoint is an output its own class makes conditional."""
+        inst, _, name, _ = self.split(ep)
+        return inst is not None and inst.cls in self.classes and bool(getattr(self.classes[inst.cls].conn(name), "cond", None))
+
     def sinks(self):
         """CDL sink -> [(mapped source, wires passed, cut)], the first unconditional, as emit_class orders them."""
         g.refuse_instance_element_sinks(self.ci)
@@ -530,7 +535,7 @@ class Mapper:
             srcs = sorted(srcs)
             primary = True
             if len(srcs) > 1:
-                unconditional = [s for s in srcs if not g._conditional(self.ci, s)]
+                unconditional = [s for s in srcs if not g._conditional(self.ci, s) and not self.conditional_output(s)]
                 if len(unconditional) > 1:
                     raise CxfError("%s: %s has two unconditional drivers: %s" % (self.ci.path, b, ", ".join(srcs)))
                 if not unconditional:

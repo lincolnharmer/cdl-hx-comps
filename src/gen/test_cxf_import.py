@@ -600,7 +600,7 @@ def test_the_command_writes_a_lib_and_a_report_or_only_a_report(tmp_path, capsys
     assert (out / "acme.rules/sequences.xeto").read_bytes() == before
 
 
-@pytest.mark.parametrize("lib", ["../evil", "/tmp/evil", "a/b", "Acme", "a..b", "a.", "", "kw.cdl", "kw.cdl.g36.ahu", "sys", "hx.comps", "a b",
+@pytest.mark.parametrize("lib", ["../evil", "/tmp/evil", "a/b", "Acme", "a..b", "a.", "", "kw.cdl", "kw.cdl.g36.ahu", "sys", "hx.comps", "a b", "con", "aux.rules",
                                  "a\n"])
 def test_a_lib_name_cannot_leave_the_directory_or_hide_a_lib(tmp_path, lib):
     """Wrong behaviour caught: a lib written outside --out, or one that stands in for a platform lib."""
@@ -904,9 +904,9 @@ def _switched_off_inside(d):
     (lambda d: param(d, "n", "Integer", "2.5"), "whole"), (lambda d: (param(d, "n", "Integer", 3), param(d, "m", "Integer", "n/2")), "whole"),
     (lambda d: (param(d, "n", "Integer", 3), outer(d, {"delay": 5, "n": "5/2"})), "whole"),
     (lambda d: param(d, "k", "Integer", "{1,2.5}", S231_isArray=True, S231_sizeOfDimensions="(2)"), "whole"),
-    (lambda d: (param(d, "f", "Boolean", True), setv("hi.t", "if f then 3 else true")(d)), "no value of a Real"),
-    (setv("hi.t", "if delay > 0 then 3 else false"), "no value of a Real"),
-    (lambda d: param(d, "k", "Real", "{1,true}", S231_isArray=True, S231_sizeOfDimensions="(2)"), "no value of"),
+    (lambda d: (param(d, "f", "Boolean", True), setv("hi.t", "if f then 3 else true")(d)), "an Integer beside a Boolean"),
+    (setv("hi.t", "if delay > 0 then 3 else false"), "an Integer beside a Boolean"),
+    (lambda d: param(d, "k", "Real", "{1,true}", S231_isArray=True, S231_sizeOfDimensions="(2)"), "an Integer beside a Boolean"),
     (lambda d: change("hi", S231_isConditionalComponent=True, S231_conditionalExpression="true == 1")(d), "compares"),
     (lambda d: (param(d, "c", "cdl:Types.SimpleController", CDL.split("#")[1] + "Types.SimpleController.PI"),
                 change("hi", S231_isConditionalComponent=True, S231_conditionalExpression="c == 1")(d)), "compares"),
@@ -1179,3 +1179,356 @@ def test_an_exclamation_mark_is_not(tmp_path, given, read):
     assert 'cdlCondition:"%s"' % read in text and any("is read as" in x["what"] for x in r["assumed"])
     change("hi", S231_conditionalExpression="delay != 1")(d)
     assert "outside the grammar" in refused(tmp_path, d)
+
+# ---- what a second review found ----
+
+TRUE = {"@value": "true", "@type": "http://www.w3.org/2001/XMLSchema#boolean"}
+
+
+def arr(s):
+    return {"S231_isArray": True, "S231_sizeOfDimensions": s}
+
+
+def cond(c):
+    return {"S231_isConditionalComponent": True, "S231_conditionalExpression": c}
+
+
+def wire(d, a, *bs):
+    n = next((n for n in d["@graph"] if n["@id"] == "x:seq." + a), None)
+    if n is None:
+        n = {"@id": "x:seq." + a}
+        d["@graph"].append(n)
+    n["S231:isConnectedTo"] = n.get("S231:isConnectedTo", []) + [ref(b) for b in bs]
+
+
+def output(d, name, t="Real", **kw):
+    node(d, "")["S231:hasOutput"].append(ref(name))
+    d["@graph"].append(dict({"@id": "x:seq." + name, "@type": "S231:%sOutput" % t}, **{k.replace("_", ":", 1): v for k, v in kw.items()}))
+
+
+def top_param(d, name, typ, value=None, **kw):
+    at(d, "top").setdefault("S231:hasParameter", []).append({"@id": "x:top." + name})
+    n = dict({"@id": "x:top." + name, "@type": "S231:Parameter", "S231:isOfDataType": {"@id": "S231:" + typ}}, **kw)
+    if value is not None:
+        n["S231:value"] = value
+    d["@graph"].append(n)
+
+
+def verdict(tmp_path, edit):
+    """(outcome, refusals, what was assumed beyond a class's own defaults)."""
+    d = doc()
+    edit(d)
+    out, r = run(tmp_path, d)
+    return r["outcome"], r["refused"], [x for x in r["assumed"] if "class's default is" not in x["what"]]
+
+
+def right(tmp_path, edit):
+    o, why, _ = verdict(tmp_path, edit)
+    assert o == "written", why
+
+
+def wrong(tmp_path, edit, word_is_enough=False):
+    o, _, told = verdict(tmp_path, edit)
+    assert o == "refused" or word_is_enough and told, "accepted without a word"
+
+
+def _sub_output(d, f):
+    param(d, "f", "Boolean", True)
+    change("y", **cond("f"))(d)
+    change("hold", **cond("f"))(d)
+    outer(d, {"f": f})
+    at(d, "top")["S231:hasOutput"] = [{"@id": "x:top.z"}]
+    d["@graph"] += [{"@id": "x:top.z", "@type": "S231:BooleanOutput"}, {"@id": "x:top.one.y", "S231:isConnectedTo": [{"@id": "x:top.z"}]}]
+
+
+def test_two_used_classes_whose_outputs_exclude_each_other(tmp_path):
+    def edit(d):
+        _sub_output(d, False)
+        at(d, "top")["S231:containsBlock"].append({"@id": "x:top.two"})
+        d["@graph"] += [{"@id": "x:top.two", "@type": "x:seq", "S231:hasInstance": [{"@id": "x:top.two.f"}]},
+                        {"@id": "x:top.two.f", "S231:value": True}, {"@id": "x:top.two.y", "S231:isConnectedTo": [{"@id": "x:top.z"}]}]
+        at(d, "top.a")["S231:isConnectedTo"] += [{"@id": "x:top.two.u1"}, {"@id": "x:top.two.u2"}]
+    right(tmp_path, edit)
+
+
+def test_an_output_its_class_switches_off_drives_nothing(tmp_path):
+    wrong(tmp_path, lambda d: _sub_output(d, False))
+
+
+# ---- zero-size arrays ----
+
+def _nin0(d):
+    block(d, "s", "Reals.MultiSum", {"nin": 0})
+    output(d, "z")
+    wire(d, "s.y", "z")
+
+
+def _nin_default(d):
+    block(d, "s", "Logical.MultiAnd")
+    output(d, "z", "Boolean")
+    wire(d, "s.y", "z")
+
+
+def _vec0(d):
+    param(d, "n", "Integer", 0)
+    block(d, "s", "Reals.Abs", **arr("(n)"))
+
+
+def _nested0(d):
+    param(d, "n", "Integer", 2)
+    vector(d, "v", "(n)")
+    block(d, "s", "Reals.MultiSum", {"nin": "n"})
+    wire(d, "v", "s.u")
+    outer(d, {"n": 0})
+
+
+@pytest.mark.parametrize("edit", [_nin0, _nin_default, _vec0, lambda d: output(d, "z", **arr("(0)")), _nested0])
+def test_an_array_of_no_elements_needs_no_driver(tmp_path, edit):
+    right(tmp_path, edit)
+
+
+# ---- wires to elements ----
+
+def _elements(first, second):
+    def edit(d):
+        param(d, "f", "Boolean", True)
+        param(d, "g", "Boolean", True)
+        block(d, "m", "Reals.MultiMax", {"nin": 2})
+        wire(d, "u1", "m.u[2]")
+        for n, c in (("c1", first), ("c2", second)):
+            if c:
+                block(d, n, "Reals.Sources.Constant", {"k": 1}, **cond(c))
+                wire(d, n + ".y", "m.u[1]")
+    return edit
+
+
+def test_two_live_drivers_of_one_element(tmp_path):
+    wrong(tmp_path, _elements("f", "g"))
+
+
+def test_two_drivers_of_one_element_under_one_condition(tmp_path):
+    wrong(tmp_path, _elements("not f", "not f"))
+
+
+def test_an_element_whose_only_driver_is_switched_off(tmp_path):
+    wrong(tmp_path, _elements("not f", None))
+
+
+def test_exclusive_drivers_of_one_element_stay_right(tmp_path):
+    right(tmp_path, _elements("f", "not f"))        # passes today; guards the fix
+
+
+@pytest.mark.parametrize("cls,binds,ends", [("Reals.MultiMax", {"nin": 2}, ["[1]", "[01]"]), ("Reals.MultiMax", {"nin": 2}, ["[1]", "[ 1]"]),
+                                            ("Reals.MatrixMax", {"nRow": 2, "nCol": 2}, ["[1,1]", "[1,2]", "[2,1]", "[1, 1]"])])
+def test_one_element_spelled_two_ways(tmp_path, cls, binds, ends):
+    def edit(d):
+        block(d, "m", cls, binds)
+        wire(d, "u1", *["m.u" + e for e in ends])
+    wrong(tmp_path, edit)
+
+
+# ---- a flag with a data type, as rdflib and PyLD write one ----
+
+def _flag_array(d):
+    param(d, "k", "Real", "{1,2}", S231_isArray=TRUE, S231_sizeOfDimensions="(2)")
+    param(d, "n", "Integer", "size(k,1)")
+
+
+def _flag_passed(d):
+    param(d, "k", "Real", "{1,2}", S231_isArray=TRUE, S231_sizeOfDimensions="(2)")
+    outer(d, {"k": "{3,4}"})
+
+
+@pytest.mark.parametrize("edit", [_flag_array, _flag_passed])
+def test_a_typed_true_marks_an_array(tmp_path, edit):
+    right(tmp_path, edit)
+
+
+@pytest.mark.parametrize("kw", [{"S231_isFinal": TRUE}, {"S231_accessSpecifier": {"@value": "protected", "@type": "http://www.w3.org/2001/XMLSchema#" + "string"}}])
+def test_a_typed_flag_keeps_a_parameter_final_or_protected(tmp_path, kw):
+    wrong(tmp_path, lambda d: (change("delay", **kw)(d), outer(d, {"delay": 30})))
+
+
+# ---- types that four samples do not see ----
+
+def _ab(text):
+    return lambda d: (param(d, "a", "Boolean", False), param(d, "b", "Boolean", False), setv("hi.t", text)(d))
+
+
+@pytest.mark.parametrize("edit", [
+    _ab("if a and b then true else 3"), setv("hi.t", "if delay > 1000 then true else 3"),
+    lambda d: param(d, "k", "Real", "{1, if delay > 500 then true else 2}", **arr("(2)")),
+    lambda d: param(d, "n", "Integer", "delay"), lambda d: block(d, "c", "Integers.Sources.Constant", {"k": "delay"}),
+    lambda d: (param(d, "n", "Integer", 4), param(d, "m", "Integer", "n/2")),
+    lambda d: (param(d, "n", "Integer", 3), param(d, "m", "Integer", "if n > 100 then n/2 else n"))])
+def test_a_value_of_the_wrong_type(tmp_path, edit):
+    wrong(tmp_path, edit)
+
+
+def _fill(size, text, n, m=None):
+    def edit(d):
+        param(d, "n", "Integer", n)
+        if m is not None:
+            param(d, "m", "Integer", m)
+        param(d, "k", "Real", text, **arr(size))
+    return edit
+
+
+@pytest.mark.parametrize("edit", [_fill("(n-m)", "fill(1,n-m)", 5, 2), _fill("(2)", "fill(1,n-10)", 12)])
+def test_an_expression_right_at_its_own_values_only(tmp_path, edit):
+    right(tmp_path, edit)
+
+
+# ---- what no default settles must be told ----
+
+def _unsettled_wire(d):
+    param(d, "n", "Integer")
+    vector(d, "v", "(n)")
+    block(d, "m", "Reals.MultiMax", {"nin": "n+1"})
+    wire(d, "v", "m.u")
+
+
+def _unsettled_elements(d):
+    param(d, "n", "Integer")
+    block(d, "m", "Reals.MultiMax", {"nin": "n"})
+    wire(d, "u1", "m.u[1]")
+
+
+def _unsettled_output(d):
+    param(d, "f", "Boolean")
+    param(d, "g", "Boolean")
+    output(d, "z", "Boolean", **cond("f"))
+    block(d, "c", "Logical.Sources.Constant", {"k": True}, **cond("g"))
+    wire(d, "c.y", "z")
+
+
+def _one_bound_unsettled(d):
+    param(d, "m", "Real")
+    change("delay", S231_min=100, S231_max="m")(d)
+
+
+def _per_element_inside(d):
+    param(d, "hh", "Real", 10)
+    node(d, "hi")["S231:hasParameter"].append(ref("hi.h"))
+    d["@graph"].append({"@id": "x:seq.hi.h", "S231:value": "hh-5"})
+    outer(d, {"hh": "{6,1}"})
+    for i in ("top.one", "top.a"):
+        at(d, i).update({"S231:isArray": True, "S231:sizeOfDimensions": "(2)"})
+
+
+@pytest.mark.parametrize("edit", [_unsettled_wire, _unsettled_elements, _unsettled_output, lambda d: (param(d, "n", "Integer"), param(
+    d, "k", "Real", "{1,2}", **arr("(n)"))), _per_element_inside])
+def test_what_cannot_be_judged_is_told(tmp_path, edit):
+    wrong(tmp_path, edit, word_is_enough=True)
+
+
+def test_a_settled_bound_holds_when_the_other_is_not(tmp_path):
+    wrong(tmp_path, _one_bound_unsettled)
+
+
+# ---- two drivers the defaults keep apart ----
+
+def _second_driver(own, other):
+    def edit(d):
+        param(d, "f", "Boolean", False)
+        param(d, "g", "Boolean", True)
+        if own:
+            change("hi", **cond(own))(d)
+        block(d, "c", "Logical.Sources.Constant", {"k": True}, **cond(other))
+        wire(d, "c.y", "hold.u")
+    return edit
+
+
+@pytest.mark.parametrize("own", [None, "g"])
+def test_two_drivers_that_other_values_bring_together_are_told(tmp_path, own):
+    wrong(tmp_path, _second_driver(own, "f"), word_is_enough=True)
+
+
+# ---- units ----
+
+def _unit_given_to_class_port(d):
+    change("u1", S231_unit="Pa")(d)
+    outer(d, {})
+    at(d, "top.one")["S231:hasInstance"].append({"@id": "x:top.one.u1"})
+    d["@graph"].append({"@id": "x:top.one.u1", "S231:unit": "s"})
+
+
+def _unit_given_to_class_param(d):
+    change("delay", S231_unit="s")(d)
+    outer(d, {"delay": 5})
+    at(d, "top.one.delay")["S231:unit"] = "Pa"
+
+
+def _unit_of_a_parameter_passed(d):
+    change("delay", S231_unit="s")(d)
+    outer(d, {"delay": "p"})
+    top_param(d, "p", "Real", 5, **{"S231:unit": "Pa"})
+
+
+@pytest.mark.parametrize("edit", [_unit_given_to_class_port, _unit_given_to_class_param, _unit_of_a_parameter_passed, change("delay", S231_unit="Pa"),
+                                  change("u1", S231_unit="Pa", S231_quantity="Power"), change("y", S231_quantity="ThermodynamicTemperature")])
+def test_units_that_contradict(tmp_path, edit):
+    wrong(tmp_path, edit, word_is_enough=True)
+
+
+def test_an_empty_unit_is_no_unit(tmp_path):
+    right(tmp_path, change("u1", S231_unit="", S231_quantity=""))
+
+
+# ---- more right files refused ----
+
+def test_a_bound_for_each_element(tmp_path):
+    right(tmp_path, lambda d: param(d, "k", "Real", "{1,2}", **arr("(2)"), S231_min="fill(0,2)"))
+
+
+def test_an_array_of_open_size(tmp_path):
+    right(tmp_path, lambda d: param(d, "k", "Real", "{1,2}", **arr("(:)")))
+
+
+def test_a_condition_in_brackets(tmp_path):
+    right(tmp_path, lambda d: (param(d, "c", "http://example.org#" + ENUM + "CoolingCoil", ENUM + "CoolingCoil.WaterBased"), param(
+        d, "h", "http://example.org#" + ENUM + "HeatingCoil", "if (c) == %sCoolingCoil.WaterBased then %sHeatingCoil.WaterBased else %sHeatingCoil.None"
+        % (ENUM, ENUM, ENUM))))
+
+
+def test_a_comparison_in_brackets_still_clashes(tmp_path):
+    wrong(tmp_path, lambda d: (param(d, "c", "http://example.org#" + ENUM + "CoolingCoil", ENUM + "CoolingCoil.WaterBased"), change(
+        "hi", **cond("(c) == (" + ENUM + "HeatingCoil.WaterBased)"))(d)))
+
+
+def test_whole_and_by_element_under_conditions_that_exclude(tmp_path):
+    def edit(d):
+        param(d, "f", "Boolean", True)
+        block(d, "m", "Reals.MultiMax", {"nin": 2})
+        vector(d, "v", "(2)", **cond("f"))
+        wire(d, "v", "m.u")
+        block(d, "c", "Reals.Sources.Constant", {"k": 1}, **cond("not f"))
+        wire(d, "c.y", "m.u[1]", "m.u[2]")
+    right(tmp_path, edit)
+
+
+def _out_elements(d):
+    output(d, "z", **arr("(2)"))
+    wire(d, "u1", "z[1]")
+    wire(d, "u2", "z[2]")
+
+
+def _sized_by_parameter(d):
+    param(d, "n", "Integer", 2)
+    block(d, "a", "Reals.Abs", **arr("(n)"))
+    wire(d, "u1", "a[1].u", "a[2].u")
+
+
+@pytest.mark.parametrize("edit", [_out_elements, _sized_by_parameter])
+def test_plain_cdl_that_no_generated_form_carries_is_read_or_named_on_the_page(tmp_path, edit):
+    o, why, _ = verdict(tmp_path, edit)
+    page = (HERE.parents[1] / "src/xeto/kw.cdl.doc/Import.md").read_text(encoding="utf-8")
+    assert o == "written" or re.search(r"element of (an|the) output|size .*whole number written out", page), why
+
+
+def test_an_unused_block_needs_no_value_its_class_leaves_open(tmp_path):
+    def edit(d):
+        del node(d, "delay")["S231:value"]
+        outer(d, {})
+        at(d, "top.one").update({"S231:isConditionalComponent": True, "S231:conditionalExpression": "false"})
+    right(tmp_path, edit)
