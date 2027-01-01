@@ -40,15 +40,15 @@ class ArraysTest : ResolveTestBase
            n: Int? <cdlParam, cdlName:"n", cdlType:"Integer"> "3"
            u: List? <cdlInput, cdlName:"u", cdlType:"Real", cdlArraySize:"(n)">
            y: List? <cdlOutput, cdlName:"y", cdlType:"Real", cdlArraySize:"(n)", transient, readonly, link:"abs.out">
-           abs: hx.comps::AbsValue? <cdlInstance, cdlName:"abs", cdlOf:@kw.cdl::cdl-RealsAbs, cdlArraySize:"(n)"> { inA: <link:"u"> }
+           abs: kw.cdl.comps::AbsValue? <cdlInstance, cdlName:"abs", cdlOf:@kw.cdl::cdl-RealsAbs, cdlArraySize:"(n)"> { inA: <link:"u"> }
          }
          A6: kw.cdl::CdlBlock <cdlExpand> {
            u: List? <cdlInput, cdlName:"u", cdlType:"Real", cdlArraySize:"(2)">
            y1: hx.comps::StatusNumber? <cdlOutput, cdlName:"y1", cdlType:"Real", transient, readonly, link:"a1.out">
            y2: hx.comps::StatusNumber? <cdlOutput, cdlName:"y2", cdlType:"Real", transient, readonly, link:"a2.out">
            mm: kw.cdl::RealsMultiMax? <cdlInstance, cdlName:"mm", cdlOf:@kw.cdl::cdl-RealsMultiMax, cdlBind:{nin:"2"}> { u: <link:"u"> }
-           a1: hx.comps::AbsValue? <cdlInstance, cdlName:"a1", cdlOf:@kw.cdl::cdl-RealsAbs> { inA: <link:"mm.y", loopCut> }
-           a2: hx.comps::AbsValue? <cdlInstance, cdlName:"a2", cdlOf:@kw.cdl::cdl-RealsAbs> { inA: <link:"mm.y"> }
+           a1: kw.cdl.comps::AbsValue? <cdlInstance, cdlName:"a1", cdlOf:@kw.cdl::cdl-RealsAbs> { inA: <link:"mm.y", cdlLoopCut> }
+           a2: kw.cdl.comps::AbsValue? <cdlInstance, cdlName:"a2", cdlOf:@kw.cdl::cdl-RealsAbs> { inA: <link:"mm.y"> }
          }
          A7: kw.cdl::CdlBlock <cdlExpand> {
            byRow: Bool? <cdlParam, cdlName:"byRow", cdlType:"Boolean"> "true"
@@ -67,6 +67,12 @@ class ArraysTest : ResolveTestBase
            y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", transient, readonly, link:"ms.y">
            ms: kw.cdl::RealsMultiSum? <cdlInstance, cdlName:"ms", cdlOf:@kw.cdl::cdl-RealsMultiSum, cdlBind:{nin:"2", k:"{1,2}"}> { u: <link:"u"> }
            ms_k2: hx.comps::NumberConst? <cdlInstance, cdlName:"ms_k2", cdlOf:@kw.cdl::cdl-RealsSourcesConstant> { out: hx.comps::StatusNumber { val: 7 } }
+         }
+         A11: kw.cdl::CdlBlock <cdlExpand> {
+           u: List? <cdlInput, cdlName:"u", cdlType:"Boolean", cdlArraySize:"(3)">
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"mo.y">
+           mo: kw.cdl::LogicalMultiOr? <cdlInstance, cdlName:"mo", cdlOf:@kw.cdl::cdl-LogicalMultiOr, cdlBind:{nin:"3"}> { u: <link:"u", cdlLoopCut, cdlLinkVia:"pre1"> }
+           pre1: kw.cdl::CdlWire? <cdlInstance, cdlName:"pre1", cdlOf:@kw.cdl::cdl-LogicalPre>
          }
          A10: kw.cdl::CdlBlock <cdlExpand> {
            n: Int? <cdlParam, cdlName:"n", cdlType:"Integer"> "3"
@@ -94,7 +100,7 @@ class ArraysTest : ResolveTestBase
     verifyEq(linkOf(g, "mm_L1_2", "inC"), null)
     verifyEq(linkOf(g, "mm_L2_1", "inA"), "mm_L1_1.out")
     verifyEq(linkOf(g, "y", "in"), "mm_L2_1.out")
-    verifyEq(comp(g, "mm_L1_1")["spec"], Ref("hx.comps::Maximum"))
+    verifyEq(comp(g, "mm_L1_1")["spec"], Ref("kw.cdl.comps::Maximum"))
     cs := load(g)
     [3f, -1f, 7f, 2f, 9f, 4f].each |v, i| { (cs.root.get("u_${i+1}") as Comp).set("curVal", StatusNumber(Number(v), Status.ok)) }
     execute(cs)
@@ -161,14 +167,32 @@ class ArraysTest : ResolveTestBase
     verifyEq(linkOf(g, "y_2", "in"), "abs_2.out")
   }
 
-  ** Wrong behaviour caught: one reader's loopCut written onto the shared
+  ** Wrong behaviour caught: one reader's cut written onto the shared
   ** output of an expanded array instance, so every other reader of it is
   ** cut too and waits a cycle.
   Void testArrayOutputSharedByReaders()
   {
     g := resolve(lib, "A6")
-    verifyEq((comp(g, "a1")["links"] as Links).listOn("inA").first["loopCut"], Marker.val)
-    verifyEq((comp(g, "a2")["links"] as Links).listOn("inA").first["loopCut"], null)
+    top := linkOf(g, "a2", "inA")
+    verifyEq(comp(g, top.split('.').first)["spec"], Ref("kw.cdl.comps::Maximum"))
+    pre := linkOf(g, "a1", "inA").split('.').first
+    verifyEq(comp(g, pre)["spec"], Ref("kw.cdl.comps::NumberPre"))
+    verifyEq(comp(g, pre)["from"], top)
+  }
+
+  ** Wrong behaviour caught: a cut link into an array class dropped as the
+  ** class expands, so the loop is closed again and the engine cannot order it.
+  Void testCutIntoArray()
+  {
+    g := resolve(lib, "A11")
+    tree := linkOf(g, "y", "in").split('.').first
+    froms := ["inA", "inB", "inC"].map |slot->Str|
+    {
+      pre := comp(g, linkOf(g, tree, slot).split('.').first)
+      verifyEq(pre["spec"], Ref("kw.cdl.comps::BoolPre"))
+      return pre["from"]
+    }
+    verifyEq(froms, Str["u_1.curVal", "u_2.curVal", "u_3.curVal"])
   }
 
   ** Wrong behaviour caught: MatrixMax reducing columns where rowMax asks

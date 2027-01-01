@@ -9,10 +9,10 @@ using haystack
 
 **
 ** Writes one CDL composite as CXF, the JSON-LD form of ASHRAE Standard 231,
-** from its spec alone. Each hx.comps child goes back to the CDL class its
+** from its spec alone. Each comp goes back to the CDL class its
 ** `cdlOf` names. What has no CDL form refuses by name.
 **
-internal class CdlExport
+class CdlExport
 {
   new make(Namespace ns) { this.ns = ns; this.lib = CdlLib(ns) }
 
@@ -262,7 +262,7 @@ internal class CdlExport
     used[feedName] = true
     odd := feed.slotsOwn.list.find { it.name != "in" && it.name != "out" && it.name != "whenNull" }
     if (odd != null) throw err("feed $feedName: slot ${odd.name} has no CDL form")
-    if (m.has("loopCut") || m.has("cdlLinkVia") || m.has("cdlAltLink")) throw err("$what: the link of feed $feedName has tags with no CDL form")
+    if (m.has("cdlLoopCut") || m.has("cdlLinkVia") || m.has("cdlAltLink")) throw err("$what: the link of feed $feedName has tags with no CDL form")
     if (feed.meta["cdlCondition"] != k.slot.meta["cdlCondition"] || feed.meta["cdlArraySize"] != k.slot.meta["cdlArraySize"])
       throw err("feed $feedName: its condition or size is not that of ${k.slot.name}")
     whenNull := feed.slotOwn("whenNull", false)
@@ -324,8 +324,8 @@ internal class CdlExport
       w := kids[n]
       return w?.cls?.get("linkTo") != null ? w : throw err("$to: cdlLinkVia names $n, which is no wire record")
     }
-    if (m.has("loopCut") && !vias.any |ExportKid w->Bool| { w.cls.has("loopCut") } && k?.cuts(to) != true)
-      throw err("$to: its loopCut link has no Logical.Pre")
+    if (m.has("cdlLoopCut") && !vias.any |ExportKid w->Bool| { w.cls.has("loopCut") } && k?.cuts(to) != true)
+      throw err("$to: its cdlLoopCut link has no Logical.Pre")
     vias.each |ExportKid w|
     {
       connect("${w.id}." + w.cls["linkTo"], end)

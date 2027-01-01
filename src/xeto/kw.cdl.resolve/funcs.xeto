@@ -5,7 +5,7 @@
 
 +Funcs {
 
-  // Resolve one configured CDL composite into a flat hx.comps comp graph,
+  // Resolve one configured CDL composite into a flat comp graph,
   // returned as sys.comp data. `qname` names the composite and `params`
   // gives its parameter values by CDL name, with units. `opts` may give
   // `pointUnits` (connector CDL name to unit) and `id` (the root id).

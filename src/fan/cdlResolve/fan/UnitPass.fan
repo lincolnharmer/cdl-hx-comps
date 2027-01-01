@@ -13,8 +13,8 @@ using hxComps
 **
 ** A node is one slot of one flat comp. Two structures join nodes:
 **   - the unit group: a link, a CdlClass `unitRule` keep group, and an
-**     add, sub, sum or delta op join their slots, since hx.comps adds and
-**     subtracts only values in one unit; a mul or div joins its output to
+**     add, sub, sum or delta op join their slots, since the comps add and
+**     subtract only values in one unit; a mul or div joins its output to
 **     the input whose partner is dimensionless, and a div of two values in
 **     one unit joins its inputs and makes its output dimensionless;
 **   - the kind group (links and keep groups only), which says whether a
@@ -217,7 +217,7 @@ internal class UnitPass
             dot := rn.indexr(".")
             reader := g.comps[rn[0..<dot]]
             slot := rn[dot+1..-1]
-            reader.links[slot] = FlatLink(Ep(copy.name, "out"), reader.links[slot].cut)
+            reader.links[slot] = reader.links[slot].withFrom(Ep(copy.name, "out"))
           }
         // the reader first, so its group keeps its root and what is known of it
         join(group.first, node(copy.name, "out"), true)
@@ -267,7 +267,7 @@ internal class UnitPass
 
   **
   ** A Divide of two values in one unit gives a dimensionless ratio, but
-  ** hx.comps (haystack `Number.divUnit`) labels it with an invented unit,
+  ** haystack's `Number.divUnit` labels it with an invented unit,
   ** `_m³/s/m³/s`, that no other value shares, so a comp that compares two
   ** such ratios faults. Each such Divide reads through an identity Line
   ** with unitless values on its second axis, which gives the ratio with no
@@ -285,7 +285,7 @@ internal class UnitPass
       from := Ep(fc.name, r.out)
       readers := g.comps.vals.findAll |x| { x.links.any |l| { l.from == from } }
       if (readers.isEmpty) return
-      line := g.add("${fc.name}_ratio", fc.path, fc.cdlPath, lib.ns.spec("hx.comps::Line"), null, "ratio")
+      line := g.add("${fc.name}_ratio", fc.path, fc.cdlPath, lib.ns.spec("kw.cdl.comps::Line"), null, "ratio")
       line.extra["cdlPart"] = "ratio"
       line.vals["limitBelow"] = PVal.fixed(false)
       line.vals["limitAbove"] = PVal.fixed(false)
@@ -300,7 +300,7 @@ internal class UnitPass
         x.links.keys.each |slot|
         {
           l := x.links[slot]
-          if (l.from == from) x.links[slot] = FlatLink(to, l.cut)
+          if (l.from == from) x.links[slot] = l.withFrom(to)
         }
       }
       rules[line.name] = UnitRule.none
@@ -674,7 +674,7 @@ internal class UnitPass
     slotSpec := fc.spec.slot(slot, false)
     t := slotSpec?.type?.qname
     raw := pv.raw
-    if (pv.role == "literal" || pv.role == "seed")
+    if (pv.role == "literal")
     {
       // a Fantom value from the library: convert only the number inside
       if (raw is StatusNumber)

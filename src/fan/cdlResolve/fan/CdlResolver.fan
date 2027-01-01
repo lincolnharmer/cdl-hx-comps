@@ -8,12 +8,12 @@ using haystack
 using hxComps
 
 **
-** Resolves one configured CDL composite into one flat hx.comps comp graph.
+** Resolves one configured CDL composite into one flat comp graph.
 **
-** Given a namespace holding `hx.comps`, `kw.cdl` and the G36 libraries,
+** Given a namespace holding `hx.comps`, `kw.cdl.comps`, `kw.cdl` and the G36 libraries,
 ** the qname of a composite and its parameter values, `resolve` returns
 ** the graph as `sys.comp` data: one `hx.comps::Folder` whose children are
-** hx.comps comps, each named by its CDL instance path, with every
+** comps, each named by its CDL instance path, with every
 ** expression replaced by a value, every absent conditional child dropped,
 ** every array expanded and no nested composite left. Each input connector
 ** of the composite becomes a point input comp and each output connector a
@@ -118,8 +118,9 @@ internal class Resolution
     insts.each |x| { if (x.kind == InstKind.array) arrayOut(x, null) }
     makeRootOutputs
 
-    // 5. units, then 7 is part of makeComp (Pre seeds)
+    // 5. units, then 7, the loops
     UnitPass(lib, flat, pointUnits).run
+    breakLoops
 
     return flat.emit(ns, rootId, spec)
   }
@@ -455,8 +456,8 @@ internal class Resolution
       if (drv == null) throw CdlResolveErr("$what: reads the input connector ${c.path}.$n, which nothing drives")
       sig := resolveIn(p, drv, "${c.path}.$n")
       if (sig == null) return null
-      if (sub.metaOwn.has("loopCut")) sig.cut = true
-      seedVia(p, sub.metaOwn, sig)
+      if (sub.metaOwn.has("cdlLoopCut")) sig.cut = true
+      notePre(p, sub.metaOwn, sig)
       addFacts(sig, c.type.slot(n, false))
       return sig
     }
@@ -506,7 +507,7 @@ internal class Resolution
         if (drv == null) return null
         sig := resolveIn(kid, drv, "${kid.path}.$b")
         if (sig == null) return null
-        if (os.metaOwn.has("loopCut")) sig.cut = true
+        if (os.metaOwn.has("cdlLoopCut")) sig.cut = true
         addFacts(sig, os)
         return sig
       case InstKind.array:
@@ -530,8 +531,8 @@ internal class Resolution
     }
   }
 
-  ** A Logical.Pre the link runs through gives its target a starting value
-  private Void seedVia(Inst c, Dict meta, Sig sig)
+  ** Note the Logical.Pre a link runs through, whose start value its target reads first
+  private Void notePre(Inst c, Dict meta, Sig sig)
   {
     via := meta["cdlLinkVia"] as Str
     if (via == null) return
@@ -541,7 +542,8 @@ internal class Resolution
       if (wire == null || wire.cls?.get("cdlClass") != "Buildings.Controls.OBC.CDL.Logical.Pre") return
       v := wire.env["pre_u_start"] ?: false
       if (v isnot Bool) throw CdlResolveErr("${wire.path}: pre_u_start is ${Values.show(v)}, not a Boolean")
-      sig.seed = v
+      sig.pre = wire
+      sig.cut = true
     }
   }
 
@@ -563,8 +565,8 @@ internal class Resolution
     if (drv == null) return null
     sig := resolveIn(c, drv, what)
     if (sig == null) return null
-    if (sub.metaOwn.has("loopCut")) sig.cut = true
-    seedVia(c, sub.metaOwn, sig)
+    if (sub.metaOwn.has("cdlLoopCut")) sig.cut = true
+    notePre(c, sub.metaOwn, sig)
     if (x.index == null)
     {
       if (!sig.isScalar) throw CdlResolveErr("$what: driven by $drv, which has shape ${sig.shape}")
@@ -670,7 +672,7 @@ internal class Resolution
       {
         fc := flat.add(nm, nm, cdls[i], ns.spec(isBool(s) ? "hx.comps::BoolPointOutput" : "hx.comps::NumberPointOutput"), null, "output")
         connMeta(fc, s, "in")
-        fc.links["in"] = FlatLink(sig.eps[i], sig.cut)
+        fc.links["in"] = sig.link(sig.eps[i])
       }
     }
   }
@@ -703,19 +705,43 @@ internal class Resolution
       what := "${x.path}.${ss.name}"
       sig := sinkSig(x, ss, what)
       if (sig == null) return
-      fc.links[ss.name] = FlatLink(sig.eps.first, sig.cut)
+      fc.links[ss.name] = sig.link(sig.eps.first)
       if (viaIntToReal(x.parent, m)) fc.siSeeds[ss.name] = "1"
-      if (sig.seed != null)
-      {
-        pv := PVal.literal(isStatusBool(fc, ss.name) ? StatusBool(sig.seed, Status.ok) : sig.seed, what)
-        pv.role = "seed"
-        fc.vals[ss.name] = pv
-        fc.extra["cdlPreSeed"] = ss.name
-      }
       // every connector on the way states its unit and kind; all of them seed
       fc.siFacts[ss.name] = sig.units.dup
       fc.kindFacts[ss.name] = sig.deltas.dup
     }
+  }
+
+  ** Put a BoolPre or NumberPre in the place of each link that breaks a loop,
+  ** one per source and Logical.Pre. It names its source and has no link from
+  ** it, so the links left have no loop and the engine can order them.
+  private Void breakLoops()
+  {
+    pres := Str:Ep[:]
+    flat.comps.vals.each |fc|
+    {
+      fc.links.keys.each |slot|
+      {
+        l := fc.links[slot]
+        if (!l.cut) return
+        key := "$l.from $l.pre?.path"
+        if (pres[key] == null) pres[key] = makePre(l, isStatusBool(fc, slot))
+        fc.links[slot] = FlatLink(pres[key])
+      }
+    }
+  }
+
+  private Ep makePre(FlatLink l, Bool isBool)
+  {
+    src := flat.get(l.from.comp)
+    name := l.pre?.flatName ?: "${src.name}_pre"
+    if (flat.get(name) != null) name = "${name}_${l.from.comp}_${l.from.slot}"
+    fc := flat.add(name, l.pre?.path ?: src.path, l.pre?.cdlPath ?: src.cdlPath, ns.spec(isBool ? "kw.cdl.comps::BoolPre" : "kw.cdl.comps::NumberPre"), null, "pre")
+    fc.vals["from"] = PVal.fixed("${l.from.comp}.${l.from.slot}")
+    if (l.pre == null) fc.extra["cdlPart"] = "pre"
+    else fc.vals["initOut"] = PVal.fixed(l.pre.env["pre_u_start"] ?: false)
+    return Ep(name, "out")
   }
 
   private Bool isStatusBool(FlatComp fc, Str slot) { fc.spec.slot(slot, false)?.type?.qname == "hx.comps::StatusBool" }
@@ -888,10 +914,19 @@ internal class Resolution
     {
       outs = ArrayExpand(this, a).run
       arrayOuts[a.path] = outs
+      // a cut into the array is a cut into each comp that reads the signal
+      a.cutIns.each |sig|
+      {
+        flat.comps.each |fc|
+        {
+          if (fc.path != a.path) return
+          fc.links.keys.each |slot| { if (sig.eps.contains(fc.links[slot].from)) fc.links[slot] = sig.link(fc.links[slot].from) }
+        }
+      }
     }
     if (conn == null) return null
     sig := outs[conn] ?: throw CdlResolveErr("${a.path}: ${a.type.qname} has no output $conn")
-    // a copy, so one reader's cut or seed never reaches another
+    // a copy, so one reader's cut never reaches another
     return sig.copyFacts(Sig(sig.eps, sig.shape))
   }
 
@@ -906,8 +941,9 @@ internal class Resolution
     if (drv == null) return null
     sig := resolveIn(a.parent, drv, what)
     if (sig == null) return null
-    if (sub.metaOwn.has("loopCut")) sig.cut = true
-    seedVia(a.parent, sub.metaOwn, sig)
+    if (sub.metaOwn.has("cdlLoopCut")) sig.cut = true
+    notePre(a.parent, sub.metaOwn, sig)
+    if (sig.cut) a.cutIns.add(sig)
     return sig
   }
 

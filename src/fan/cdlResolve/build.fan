@@ -17,7 +17,7 @@ class Build : BuildPod
   new make()
   {
     podName = "cdlResolve"
-    summary = "Resolves one configured CDL sequence into a flat hx.comps comp graph, and exports one as CXF"
+    summary = "Resolves one configured CDL sequence into a flat comp graph, and exports one as CXF"
     version = Version("0.1.0")
     meta    = ["org.name":     "kW Engineering",
                "license.name": "Academic Free License 3.0",
