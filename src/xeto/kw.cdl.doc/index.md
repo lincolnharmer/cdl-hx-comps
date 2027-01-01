@@ -11,6 +11,7 @@
 # Instantiation
 
 - [Resolver](Resolver.md): Turning one configured composite into a flat `hx.comps` comp graph
+- [Import](Import.md): Turning another tool's CXF into a Xeto lib
 
 # Legal
 

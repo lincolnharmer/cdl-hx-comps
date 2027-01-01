@@ -162,6 +162,16 @@ class Seq:
         self.ci = self.lines = None
 
 
+_MAP = {}
+
+
+def class_map(facts):
+    """The class map's rows by CDL class path, checked against the facts once."""
+    if not _MAP:
+        _MAP.update(g.hx_rows(facts)[1])
+    return _MAP
+
+
 class Importer:
     def __init__(self, source, files, lib, answers):
         self.src, self.files, self.lib, self.answers = source, files, lib, answers
@@ -183,7 +193,7 @@ class Importer:
         del hxemit.SKIPPED[:]
         self.enums = {c for c, x in self.facts.items() if x.kind == "enum"}
         self.known = set(self.facts) - self.enums
-        _, self.mapped = g.hx_rows(self.facts)
+        self.mapped = class_map(self.facts)
 
     # ---- what the report says ----
 
@@ -270,7 +280,7 @@ class Importer:
             if isinstance(v, int) and int(float(v)) != v:
                 self.refuse(nid, "%s is a whole number with more digits than a controller holds" % what, seq)
                 return None
-        if isinstance(v, str) and any(unicodedata.category(c) == "Cc" and c not in "\t\r\n" for c in v):
+        if isinstance(v, str) and prop != "S231:description" and any(unicodedata.category(c) == "Cc" and c not in "\t\r\n" for c in v):
             self.refuse(nid, "%s holds a control character" % prop, seq)
             return None
         if isinstance(v, jsonld.List):
@@ -821,6 +831,8 @@ class Importer:
             if text is None:
                 return
             self.assume(nid, "its condition is %s, from the answers file" % text)
+        if on is None:
+            self.assume(nid, "it is conditional, since it has a condition, though it is not marked so")
         if isinstance(text, bool):
             text = "true" if text else "false"
         if not isinstance(text, str):
@@ -1662,8 +1674,9 @@ def report_md(r):
             form.setdefault(x["kind"], OrderedDict())[x["key"]] = ""
         out += ["", "```json"] + json.dumps(form, indent=2, ensure_ascii=True).replace("`", "\\u0060").split("\n") + ["```"]
     for s in r["sequences"]:
-        out += ["", "# %s" % s["spec"], "", "From %s in %s. %d blocks, %d wires, %d parameters." % (
-            code(s["id"]), code(s["file"]), len(s["blocks"]), s["wires"], len(s["parameters"])), "",
+        out += ["", "# %s" % s["spec"], "", "From %s in %s. Blocks: %d. Wires: %d." % (
+            code(s["id"]), code(s["file"]), len(s["blocks"]), s["wires"]), "",
+                "Parameters: %s" % (", ".join(map(code, s["parameters"])) or "none"), "",
             "Inputs: %s" % (", ".join(map(code, s["inputs"])) or "none"), "",
             "Outputs: %s" % (", ".join(map(code, s["outputs"])) or "none"), "", "| Block | CDL class | Runs as |", "|-|-|-|"]
         out += ["| %s | %s | %s |" % (code(b["name"]), code(b["class"]), code(b["runs as"])) for b in s["blocks"]]

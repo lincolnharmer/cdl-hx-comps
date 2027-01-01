@@ -15,6 +15,7 @@ loop on the way. Descriptions are left out. test_class_facts.py holds the file t
 """
 import json
 import pathlib
+import pickle
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -22,6 +23,7 @@ sys.path.insert(0, str(HERE))
 import generate as g  # noqa: E402
 
 FACTS = HERE / "class-facts.json"
+_READ = {}                                              # path -> what load read from it
 DROP = ("name", "desc", "raw_bounds")
 
 
@@ -72,7 +74,10 @@ def pack(classes, mapped, consts):
 def load(path=None):
     """(classes, G36 constants, CDL constants) from class-facts.json. A composite holds its parameters and connectors and no instances;
     `inst_names` and `through` keep what the file says of them."""
-    doc = json.loads(pathlib.Path(path or FACTS).read_text(encoding="utf-8"))
+    key = str(path or FACTS)
+    if key in _READ:
+        return pickle.loads(_READ[key])                 # a copy, since the generator's passes write on the classes
+    doc = json.loads(pathlib.Path(key).read_text(encoding="utf-8"))
     classes = {}
     for cls, rec in doc["classes"].items():
         ci = g.ClassInfo(cls, rec["kind"], None)
@@ -85,6 +90,7 @@ def load(path=None):
         for p in ci.params:
             p.uvia = None               # a unit found through an instance is this class's own, seen from outside
         classes[cls] = ci
+    _READ[key] = pickle.dumps((classes, doc["constants"], doc["cdlConstants"]))
     return classes, doc["constants"], doc["cdlConstants"]
 
 
