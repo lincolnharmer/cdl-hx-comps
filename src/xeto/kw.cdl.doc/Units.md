@@ -66,7 +66,7 @@ damPosHys: Number? <cdlParam, cdlName:"damPosHys", cdlType:"Real", cdlUnit:"1", 
 Some CDL blocks are polymorphic: `Reals.Subtract` subtracts pascals in one place and flows in another. Where MBL types an instance's connectors, the child records them in `cdlConnUnits`:
 
 ```
-conErr: hx.comps::Subtract? <cdlInstance, cdlName:"conErr", cdlOf:@kw.cdl::cdl-RealsSubtract, cdlConnUnits:{u1:"Pa", u2:"Pa", y:"Pa"}> {
+conErr: kw.cdl.comps::Subtract? <cdlInstance, cdlName:"conErr", cdlOf:@kw.cdl::cdl-RealsSubtract, cdlConnUnits:{u1:"Pa", u2:"Pa", y:"Pa"}> {
 ```
 
 # Literals
@@ -80,9 +80,9 @@ conZer: hx.comps::NumberConst? <cdlInstance, cdlName:"conZer", cdlOf:@kw.cdl::cd
 con: hx.comps::NumberConst? <cdlInstance, cdlName:"con", cdlOf:@kw.cdl::cdl-RealsSourcesConstant, cdlLiteralUnits:{out:"K"}, cdlLiteralExprs:{out:"273.15 +24"}, cdlFinalBind:"k", cdlCondition:"eneStd == Buildings.Controls.OBC.ASHRAE.G36.Types.EnergyStandard.ASHRAE90_1"> {
 ```
 
-A temperature literal is written in `K` whether it is absolute or a difference, since `hx.comps` takes `K` less `K` as `K` and refuses `K` plus a `K` difference.
+A temperature literal is written in `K` whether it is absolute or a difference, since the comps take `K` less `K` as `K` and refuse `K` plus a `K` difference.
 
-This matters at run time. On `hx.comps`, a `K` literal meeting a °F signal faults in arithmetic, in a comparator deadband and in `Hysteresis`. `Limiter` and `Line` convert it, which is right for the absolute values they take. So the resolver converts each literal into its group's unit before the sequence runs.
+This matters at run time. On the comps, a `K` literal meeting a °F signal faults in arithmetic, in a comparator deadband and in `Hysteresis`. `Limiter` and `Line` convert it, which is right for the absolute values they take. So the resolver converts each literal into its group's unit before the sequence runs.
 
 # Unit rules
 
@@ -116,13 +116,13 @@ The CO2 slots are counted in ppm. They carry `cdlPointUnit:"ppm"` and bind a ppm
 
 # PID gains
 
-A PID's `k`, `r`, `yMax` and `yMin` are Float slots on `hx.comps::CdlPid`. They carry no unit, and they neither fault nor convert.
+A PID's `k`, `r`, `yMax` and `yMin` are Float slots on `kw.cdl.comps::CdlPid`. They carry no unit, and they neither fault nor convert.
 
 - **`r` converts.** `r` scales the control error, so it is a difference in the unit of the setpoint. 5 K is 9 Fahrenheit degrees. The comp cannot catch a conversion that was missed, so every PID whose setpoint carries a unit writes `r`, at its binding or MBL's default of 1, with its unit recorded (`writeWhenUnit:"r"` on the class).
 - **`k` does not convert.** In Guideline 36 every `1/K` is the `k` of a PID. Converting `r` alone converts the loop, so a `1/K` is provenance only.
 
 ```
-conVal: hx.comps::CdlPid? <cdlInstance, cdlName:"conVal", cdlOf:@kw.cdl::cdl-RealsPidWithReset, cdlBind:{controllerType:"controllerTypeVal", k:"kVal", td:"TdVal", ti:"TiVal"}, cdlDefaulted:"y_reset,r", cdlLiteralUnits:{yReset:"1", yMax:"1", yMin:"1", r:"K"}, cdlLiteralDelta:"r", cdlFinalBind:"controllerType,k,td,ti,yMax,yMin", cdlConnUnits:{u_m:"K", u_s:"K"}> {
+conVal: kw.cdl.comps::CdlPid? <cdlInstance, cdlName:"conVal", cdlOf:@kw.cdl::cdl-RealsPidWithReset, cdlBind:{controllerType:"controllerTypeVal", k:"kVal", td:"TdVal", ti:"TiVal"}, cdlDefaulted:"y_reset,r", cdlLiteralUnits:{yReset:"1", yMax:"1", yMin:"1", r:"K"}, cdlLiteralDelta:"r", cdlFinalBind:"controllerType,k,td,ti,yMax,yMin", cdlConnUnits:{u_m:"K", u_s:"K"}> {
   yReset: 0
   yMax: 1
   yMin: 0
@@ -140,7 +140,7 @@ conVal: hx.comps::CdlPid? <cdlInstance, cdlName:"conVal", cdlOf:@kw.cdl::cdl-Rea
 So that child runs on `Line` instead, through (0, 0) and (1 K, `chaRat` s), and `Line` gives its output the unit of its second axis, seconds. The class records this in `compoundGain`, and the child carries `cdlCompoundGain`:
 
 ```
-gai: hx.comps::Line? <cdlInstance, cdlName:"gai", cdlOf:@kw.cdl::cdl-RealsMultiplyByParameter, cdlCompoundGain:{unit:"s/K", gain:"inF2", per:"inX2", perGroup:"u"}, cdlBind:{k:"chaRat"}, cdlFinalBind:"k"> {
+gai: kw.cdl.comps::Line? <cdlInstance, cdlName:"gai", cdlOf:@kw.cdl::cdl-RealsMultiplyByParameter, cdlCompoundGain:{unit:"s/K", gain:"inF2", per:"inX2", perGroup:"u"}, cdlBind:{k:"chaRat"}, cdlFinalBind:"k"> {
   inF2: <link:"gai_k.out">
   in: <link:"abs2.out">
   inX1: <link:"gai_inX1.out">

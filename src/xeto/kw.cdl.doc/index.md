@@ -2,7 +2,8 @@
 
 # Model
 
-- [Blocks](Blocks.md): CDL elementary classes in `kw.cdl` and the `hx.comps` comps that run them
+- [Blocks](Blocks.md): CDL elementary classes in `kw.cdl` and the comps that run them
+- [Comps](Comps.md): The comps in `kw.cdl.comps`, where they come from, and how they run on a stock Haxall 4.0.7
 - [Meta](Meta.md): Every meta tag the libraries declare
 - [Sequences](Sequences.md): Guideline 36 composites in `kw.cdl.g36.*`
 - [Units](Units.md): How the libraries record units, and how values convert
@@ -10,7 +11,7 @@
 
 # Instantiation
 
-- [Resolver](Resolver.md): Turning one configured composite into a flat `hx.comps` comp graph
+- [Resolver](Resolver.md): Turning one configured composite into a flat comp graph, with a runnable example
 
 # Legal
 

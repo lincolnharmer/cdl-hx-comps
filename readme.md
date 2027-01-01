@@ -1,6 +1,6 @@
 # Overview
 
-These Xeto libraries model the Control Description Language (CDL) of ANSI/ASHRAE Standard 231-2026 and LBNL's Guideline 36 sample library, which writes the ASHRAE Guideline 36 sequences in CDL. They are for [Haxall](https://haxall.io/) and SkySpark, where CDL runs on the `hx.comps` component engine.
+These Xeto libraries model the Control Description Language (CDL) of ANSI/ASHRAE Standard 231-2026 and LBNL's Guideline 36 sample library, which writes the ASHRAE Guideline 36 sequences in CDL. They run on a stock [Haxall](https://haxall.io/) 4.0.7 or SkySpark 4.0.7, where CDL runs on the component engine of `hx.comps`.
 
 The specs are generated from the Modelica Buildings Library (MBL) 14.0.0, LBNL's reference implementation of CDL, read through modelica-json. The generator is in this repo, under `src/gen`. See [Regenerating](#regenerating).
 
@@ -8,31 +8,92 @@ The specs are generated from the Modelica Buildings Library (MBL) 14.0.0, LBNL's
 
 | Library | Depends on | Content |
 |-|-|-|
-| `kw.cdl` | `sys`, `sys.comp`, `hx.comps` | The CDL elementary classes, each mapped to the `hx.comps` comp that runs it, plus the array classes, enumerations and meta tags |
-| `kw.cdl.g36.common` | `sys`, `sys.comp`, `hx.comps`, `kw.cdl`, `ph`, `ph.points`, `ph.points.x` | Shared Guideline 36 types, constants and composites |
+| `kw.cdl.comps` | `sys`, `sys.comp`, `hx.comps`, `pi` | The comps CDL needs that Haxall 4.0.7 lacks or runs otherwise, bound to the `cdlComps` pod |
+| `kw.cdl` | `sys`, `sys.comp`, `hx.comps`, `kw.cdl.comps` | The CDL elementary classes, each mapped to the comp that runs it, plus the array classes, enumerations and meta tags |
+| `kw.cdl.g36.common` | `sys`, `sys.comp`, `hx.comps`, `kw.cdl.comps`, `kw.cdl`, `ph`, `ph.points`, `ph.points.x` | Shared Guideline 36 types, constants and composites |
 | `kw.cdl.g36.ahu` | as `kw.cdl.g36.common`, and `kw.cdl.g36.common` | Guideline 36 air handler and fan coil sequences |
 | `kw.cdl.g36.terminal` | as `kw.cdl.g36.common`, and `kw.cdl.g36.common` | Guideline 36 terminal unit sequences |
 | `kw.cdl.doc` | `sys` | Documentation |
 | `kw.cdl.resolve` | `sys`, `axon`, `hx` | The Axon functions `cdlResolve` and `cdlExport`, bound to the `cdlResolve` pod |
 
-The Fantom pod `cdlResolve` (`src/fan/cdlResolve`) is the resolver. It turns one configured Guideline 36 sequence and its parameter values into a single flat graph of `hx.comps` comps that runs as is. See [Resolver](src/xeto/kw.cdl.doc/Resolver.md). It also writes a composite back as CXF, the JSON-LD form of ASHRAE Standard 231: `cdlExport("kw.cdl.g36.common::GenericTimeSuppression")`.
+The Fantom pod `cdlComps` (`src/fan/cdlComps`) holds the comps of `kw.cdl.comps`. See [Comps](src/xeto/kw.cdl.doc/Comps.md).
+
+The Fantom pod `cdlResolve` (`src/fan/cdlResolve`) is the resolver. It turns one configured Guideline 36 sequence and its parameter values into a single flat graph of comps that runs as is. See [Resolver](src/xeto/kw.cdl.doc/Resolver.md). It also writes a composite back as CXF, the JSON-LD form of ASHRAE Standard 231: `cdlExport("kw.cdl.g36.common::GenericTimeSuppression")`.
 
 # Model
 
-Every CDL elementary block the libraries run is an `hx.comps` comp, a link, a small composite of comps, or an array class that expands onto comps. Five classes with no comp and no Guideline 36 use are refused by name. `kw.cdl` holds one `CdlClass` instance per class, recording which comp runs it and what CDL calls the comp's slots. A Guideline 36 sequence is a composite whose children are typed as those comps and linked on their slot names, while its own parameters and connectors keep their CDL names. Each connector that reads or writes a building point names its Project Haystack point spec. A composite still carries CDL expressions, conditions and array sizes, which resolve when a sequence is instantiated for one piece of equipment.
-
+Every CDL elementary block the libraries run is a comp of `hx.comps` or `kw.cdl.comps`, a link, a small composite of comps, or an array class that expands onto comps. Five classes with no comp and no Guideline 36 use are refused by name. `kw.cdl` holds one `CdlClass` instance per class, recording which comp runs it and what CDL calls the comp's slots. A Guideline 36 sequence is a composite whose children are typed as those comps and linked on their slot names, while its own parameters and connectors keep their CDL names. Each connector that reads or writes a building point names its Project Haystack point spec. A composite still carries CDL expressions, conditions and array sizes, which resolve when a sequence is instantiated for one piece of equipment.
 
 # Requirements
 
-The libraries and the resolver need Haxall main after the v4.0.7 release with the `hx.comps` additions of haxall/haxall pull requests #138 to #152. Haxall v4.0.7 alone is not enough. The same holds for a SkySpark release, which ships Haxall's pods. Those pull requests were closed without being merged, so no Haxall or SkySpark release carries the additions. To run the libraries, build the branch `hxcomps/08b-proof-varpulse` of the fork [lincolnharmer/haxall](https://github.com/lincolnharmer/haxall/tree/hxcomps/08b-proof-varpulse). It carries 13 of the 15, and the validation ran on it; `validation/mbl-g36/README.md` names the commit and the other two. If Haxall ships its own version of these blocks, the libraries will be regenerated against it. Everything here is version 0.8.0, alpha, and not released.
+- Haxall 4.0.7 or SkySpark 4.0.7, as released. Nothing in it is patched or replaced. Version 4.0.6 and earlier do not work.
+- Java, as your Haxall or SkySpark needs it. Haxall 4.0.7 was tested on Java 21.
+
+Until January 2027 the comps came from a fork of Haxall, whose pull requests were closed without being merged. Everything here is version 0.8.0, alpha, and not released.
 
 # Building
 
-Everything builds with Haxall's own tools. No SkySpark install is needed.
+In bash, from an empty directory. On Windows use Git Bash.
 
-- The libraries: from a Haxall environment whose path includes this repo's `src/xeto`, run `fan xeto build kw.cdl kw.cdl.g36.common kw.cdl.g36.ahu kw.cdl.g36.terminal kw.cdl.resolve kw.cdl.doc`.
-- The resolver: `fan src/fan/cdlResolve/build.fan`, in the same environment.
-- The tests: `fant cdlResolve`. The dependency guard test reads the sources from the path in the environment variable `CDL_RESOLVE_SRC`, set to this repo's `src` directory.
+1. Get Haxall 4.0.7, or skip this step and use your SkySpark 4.0.7.
+
+   ```
+   curl -LO https://github.com/haxall/haxall/releases/download/v4.0.7/haxall-4.0.7.zip
+   unzip -q haxall-4.0.7.zip
+   chmod +x haxall-4.0.7/bin/*
+   export FAN_HOME=$PWD/haxall-4.0.7
+   ```
+
+   With SkySpark, set `FAN_HOME` to its directory, the one that holds `bin` and `lib`: `export FAN_HOME=/path/to/skyspark-4.0.7`. The build only reads it.
+
+2. Get this repo, and make it a Fantom work directory. The empty `fan.props` does that, so everything is built into the repo's own `lib`.
+
+   ```
+   git clone https://github.com/lincolnharmer/cdl-hx-comps
+   cd cdl-hx-comps
+   touch fan.props
+   ```
+
+3. Build the two pods, then the libraries.
+
+   ```
+   $FAN_HOME/bin/fan src/fan/cdlComps/build.fan
+   $FAN_HOME/bin/fan src/fan/cdlResolve/build.fan
+   $FAN_HOME/bin/fan xeto build kw.cdl.comps kw.cdl kw.cdl.g36.common kw.cdl.g36.ahu kw.cdl.g36.terminal kw.cdl.resolve kw.cdl.doc
+   ```
+
+   The last command must end with `Success`. It writes seven `.xetolib` files to `lib/xeto`, and the first two write `cdlComps.pod` and `cdlResolve.pod` to `lib/fan`.
+
+4. Run the example. It resolves one small Guideline 36 sequence, runs it and prints its output. [Resolver](src/xeto/kw.cdl.doc/Resolver.md#running-a-graph) explains it.
+
+   ```
+   $FAN_HOME/bin/fan examples/run_sequence.fan
+   ```
+
+5. Run the tests, if you like.
+
+   ```
+   $FAN_HOME/bin/fant cdlComps
+   CDL_RESOLVE_SRC=$PWD/src $FAN_HOME/bin/fant cdlResolve
+   ```
+
+# Installing
+
+To use the libraries in a running Haxall or SkySpark 4.0.7, stop it, copy the files built above into it, and start it again:
+
+```
+cp lib/fan/cdlComps.pod lib/fan/cdlResolve.pod $FAN_HOME/lib/fan/
+cp lib/xeto/kw.cdl*.xetolib $FAN_HOME/lib/xeto/
+```
+
+Then enable them in a project, in Axon. Leave out a library the project already has, or `libAdd` refuses the whole list:
+
+```
+libAdd(["hx.comps", "ph.points", "ph.points.x", "kw.cdl.comps", "kw.cdl", "kw.cdl.g36.common",
+  "kw.cdl.g36.ahu", "kw.cdl.g36.terminal", "kw.cdl.resolve"])
+```
+
+After that, `cdlResolve("kw.cdl.g36.common::GenericTimeSuppression", {})` returns a sequence as a graph, and `cdlExport("kw.cdl.g36.common::GenericTimeSuppression")` returns it as CXF.
 
 # Regenerating
 
@@ -69,8 +130,8 @@ Where `python3` is not the Python 3 interpreter, as on many Windows installs, ru
 
 The tests that read the source directory, the `.mo` cache or `MBL_DIR` are marked `inputs`. When one of those is missing or does not verify, they skip and the run ends with a line naming what is missing; the other tests run either way. A few tests run only where more is installed, and skip elsewhere:
 - `FAN_HOME` holds a Haxall toolchain: the xeto compiler's reading of the depends, and the xetolib packaging check.
-- `CDL_FAN_WORK` names a work directory whose `fan.props` reaches an `hx.comps` with the comps the class map names, beside `FAN_HOME`: the comp semantics check. `CDL_BASH` names the shell that runs it, `bash` by default (Git Bash on Windows).
-- `HX_COMPS_SRC` names the `hx.comps` Xeto source: the check of `hx_comps_index.json`.
+- `CDL_FAN_WORK` names a work directory that holds the built `cdlComps` pod and `kw.cdl.comps`, such as this repo after [Building](#building), beside `FAN_HOME`: the comp semantics check. `CDL_BASH` names the shell that runs it, `bash` by default (Git Bash on Windows).
+- `HX_COMPS_SRC` names `src/xeto/hx.comps` of a haxall checkout at tag `v4.0.7`: the check of `hx_comps_index.json`.
 - `HAYSTACK_XETO_SRC` names a Project Haystack xeto checkout's `src/xeto` at commit `23be968cdf07dd23ce59c69a159608084c363451`: the checks of `xeto_names.json` and `ph_tags.json`.
 
 # Documentation
@@ -79,8 +140,8 @@ Browse the markdown documentation in this repo: [kw.cdl.doc](src/xeto/kw.cdl.doc
 
 # Validation
 
-[validation/mbl-g36](validation/mbl-g36/README.md) replays MBL 14.0.0's air-side Guideline 36 controller validation models through the resolver and `hx.comps`, and compares every output with MBL's reference results. It downloads MBL at run time. No MBL results are kept in this repo.
+[validation/mbl-g36](validation/mbl-g36/README.md) replays MBL 14.0.0's air-side Guideline 36 controller validation models through the resolver on a stock Haxall 4.0.7, and compares every output with MBL's reference results. It downloads MBL at run time. No MBL results are kept in this repo.
 
 # License
 
-kW Engineering's work is licensed under the Academic Free License version 3.0 ([LICENSE](LICENSE)). Each library's `NOTICE` reproduces the MBL license, which covers the MBL names, defaults and descriptions the specs carry.
+kW Engineering's work is licensed under the Academic Free License version 3.0 ([LICENSE](LICENSE)). So are the files `kw.cdl.comps` and `cdlComps` take from Haxall, which keep SkyFoundry's copyright line. Each library's `NOTICE` reproduces the MBL license, which covers the MBL names, defaults and descriptions the specs carry.

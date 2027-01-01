@@ -8,9 +8,9 @@ license:    Licensed under the Academic Free License version 3.0
 
 # Overview
 
-`kw.cdl` declares 63 meta tags, in `meta.xeto`. Every generated spec in the four libraries draws its CDL meta from this set. This chapter lists them all, grouped. `meta.xeto` holds the exact rule behind each one.
+`kw.cdl` declares 65 meta tags, in `meta.xeto`. Every generated spec in the four libraries draws its CDL meta from this set. This chapter lists them all, grouped. `meta.xeto` holds the exact rule behind each one.
 
-The specs also carry standard Xeto and `sys.comp` meta that `kw.cdl` does not declare: `abstract`, `key`, `unit`, `quantity`, `unitless`, `minVal`, `maxVal`, `transient`, `readonly`, `link` and `loopCut`.
+The specs also carry standard Xeto and `sys.comp` meta that `kw.cdl` does not declare: `abstract`, `key`, `unit`, `quantity`, `unitless`, `minVal`, `maxVal`, `transient`, `readonly` and `link`.
 
 The tables say where a tag appears. A *parameter* is a slot marked `cdlParam`, a *connector* one marked `cdlInput` or `cdlOutput`, and a *child* one marked `cdlInstance` or `cdlFeed`.
 
@@ -51,6 +51,7 @@ The tables say where a tag appears. A *parameter* is a slot marked `cdlParam`, a
 | `cdlArraySize` | The size of a vector connector or a vectorized child, a CDL expression such as `nZon` |
 | `cdlExpand` | Marks a spec that expands when a sequence is instantiated: an array class, or a composite that holds a vector connector, a vectorized child, or a child that expands |
 | `cdlLinkVia` | On a link that replaced CDL instances whose class compiles to a link (IntegerToReal, Pre): their names, nearest the target first |
+| `cdlLoopCut` | On a link that breaks a loop, through a `Logical.Pre` or into a `UnitDelay`. The engine does not read it. The resolver puts a `BoolPre` or `NumberPre` in the link's place. See [Comps](Comps.md#loops). |
 
 # Units
 
