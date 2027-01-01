@@ -1075,7 +1075,7 @@ def test_blocks_nest_two_deep_and_twice(tmp_path):
     d = nested()
     at(d, "top.one")["S231:containsBlock"].append({"@id": "x:top.one.two"})
     at(d, "top.one.u1")["S231:isConnectedTo"].append({"@id": "x:top.one.two.u"})
-    d["@graph"] += [{"@id": "x:top.one.two", "@type": "x:V.Two", "S231:hasInput": [{"@id": "x:top.one.two.u"}], "S231:hasParameter": [
+    d["@graph"] += [{"@id": "x:top.one.two", "@type": "x:V.Two", "S231:hasInput": [{"@id": "x:top.one.two.u"}], "S231:hasConstant": [
                         {"@id": "x:top.one.two.g"}], "S231:containsBlock": [{"@id": "x:top.one.two.m"}]},
                     {"@id": "x:top.one.two.g", "@type": "S231:Constant", "S231:isOfDataType": {"@id": "S231:Real"}, "S231:value": "delay + 1"},
                     {"@id": "x:top.one.two.u", "@type": "S231:RealInput", "S231:isConnectedTo": [{"@id": "x:top.one.two.m.u"}]},
@@ -1084,6 +1084,9 @@ def test_blocks_nest_two_deep_and_twice(tmp_path):
     text, r = taken(tmp_path, d)
     assert sorted(specs(text)) == ["Top", "Top_one", "Top_one_two"] and 'cdlBind:{g:"delay + 1"}' in text
     assert sum(s["wires"] for s in r["sequences"]) == 3 + 6 + 1
+    # a constant whose value comes from outside is a parameter: the resolver gives no value to one that is protected
+    g_line = re.search(r"(?m)^  g: .*$", text).group(0)
+    assert "cdlProtected" not in g_line, g_line
 
 
 def test_a_wire_between_two_ports_of_a_nested_block_is_read_by_its_direction(tmp_path):

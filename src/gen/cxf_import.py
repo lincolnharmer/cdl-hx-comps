@@ -725,7 +725,8 @@ class Importer:
             root["S231:description"] = self.comment(seq.id, desc)
         for name, (nid, prop) in seq.members.items():
             node = doc[name] = {"@id": "%s%s.%s" % (BASE, seq.path, name)}
-            root.setdefault(prop, []).append({"@id": node["@id"]})
+            listed = "S231:hasParameter" if prop == "S231:hasConstant" and self.outside(seq, name) else prop
+            root.setdefault(listed, []).append({"@id": node["@id"]})
             if prop in PORTS:
                 self.port(seq, name, nid, prop, node)
             else:
