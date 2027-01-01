@@ -1081,6 +1081,16 @@ def _status_val(text):
     return m.group(1)
 
 
+def _own_bound(meta, side):
+    """A parameter's own min or max as its meta writes it, a number without its unit; None when it declares none."""
+    if "cdl%sOwn" % side in meta:
+        return meta["cdl%sOwn" % side]
+    if "cdl%sVia" % side in meta:                       # taken from a block inside
+        return None
+    n = meta.get(side.lower() + "Val") or meta.get("cdlSi" + side)
+    return re.match(r"[-+0-9.eE]+", n).group(0) if n else meta.get("cdl%sExpr" % side)
+
+
 def parse_mapped(text, cls, mapped, classes):
     """The generated spec of `cls` read back into the shape mo_reader.read returns, with each comp child turned
     back into its CDL class: slot names to CDL connectors and parameters, slot values to bindings (each CDL default
@@ -1122,10 +1132,11 @@ def parse_mapped(text, cls, mapped, classes):
             # a reviewed override (cdlUnitOverride) keeps MBL's unit for the comparison with MBL's source
             res["params"][cdl] = {"default": dflt, "unit": meta.get("cdlUnitOverride", meta.get("cdlUnit")),
                                   "protected": "cdlProtected" in meta,
-                                  "type": meta.get("cdlType"), "xeto": typ, "final": "cdlFinal" in meta, "dialog": dialog}
+                                  "type": meta.get("cdlType"), "xeto": typ, "final": "cdlFinal" in meta, "dialog": dialog,
+                                  "size": meta.get("cdlArraySize"), "min": _own_bound(meta, "Min"), "max": _own_bound(meta, "Max")}
         elif "cdlInput" in meta or "cdlOutput" in meta:
             res["inputs" if "cdlInput" in meta else "outputs"][cdl] = {
-                "type": meta.get("cdlType"), "unit": meta.get("cdlUnit"), "xeto": plain.get(typ, typ)}
+                "type": meta.get("cdlType"), "unit": meta.get("cdlUnit"), "xeto": plain.get(typ, typ), "size": meta.get("cdlArraySize")}
             if "link" in meta or "cdlAltLink" in meta:
                 conn_links.append((slot, meta))
         else:
@@ -1180,7 +1191,7 @@ def parse_mapped(text, cls, mapped, classes):
         typ, meta, sub = kids[s]
         comp = {"binds": dict(meta.get("cdlBind", {})), "cond": meta.get("cdlCondition"),
                 "finals": set(filter(None, meta.get("cdlFinalBind", "").split(","))), "cdlName": meta.get("cdlName"),
-                "units": meta.get("cdlConnUnits", {})}
+                "units": meta.get("cdlConnUnits", {}), "size": meta.get("cdlArraySize")}
         res["components"][s] = comp
         if row is None or row["grade"] not in MAPPED:
             comp["class"] = typ if row is None else g.spec_ref(row["cdlClass"])

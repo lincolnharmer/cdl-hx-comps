@@ -5,10 +5,12 @@
 """The importer on files other people's tools wrote, and on this repo's own sequences exported and read again.
 
 - Two public projects (cxf_corpora.py). Run that script once to fetch them; these tests skip without them.
-- CDL_EXPORTS names a directory of this repo's 116 sequences as cdlExport writes them, one file per class
-  (validation/cxf-import/export.sh makes it). The round trip skips without it, and needs the generator's inputs.
+- CDL_EXPORTS names a directory of this repo's 116 air-side sequences as cdlExport writes them, one file per class, and
+  of the chiller plant's 73 under plant/ (validation/cxf-import/export.sh makes it). The round trips skip without it, and
+  need the generator's inputs.
 """
 import collections
+import contextlib
 import json
 import os
 import pathlib
@@ -22,9 +24,11 @@ sys.path.insert(0, str(HERE))
 
 import cxf_corpora  # noqa: E402
 import cxf_import as ci  # noqa: E402
+import cxf_source  # noqa: E402
 import generate as g  # noqa: E402
 import hxemit  # noqa: E402
 import jsonld  # noqa: E402
+import plant  # noqa: E402
 
 
 def project(name):
@@ -201,38 +205,92 @@ def norm(read, lib):
     """A spec read back into CDL terms, with the importing lib's name for a class replaced by nothing."""
     val = lambda v: re.sub(r"\s+", "", str(v)) if v is not None else None  # noqa: E731
     return {
-        "blocks": {s: (c["class"], val(c["cond"]), {k: val(v) for k, v in c["binds"].items()}, sorted(c["finals"]), c["units"])
+        "blocks": {s: (c["class"], val(c["cond"]), {k: val(v) for k, v in c["binds"].items()}, sorted(c["finals"]), c["units"], val(c["size"]))
                    for s, c in read["components"].items()},
         "wires": {tuple(sorted(c)) for c in read["connects"]},
-        "parameters": {n: (val(p["default"]), p["unit"], p["type"], p["final"], p["protected"]) for n, p in read["params"].items()},
-        "connectors": {n: (c["type"], c["unit"]) for side in ("inputs", "outputs") for n, c in read[side].items()}}
+        "parameters": {n: (val(p["default"]), p["unit"], p["type"], p["final"], p["protected"], val(p["size"] or None), p["min"], p["max"])
+                       for n, p in read["params"].items()},
+        "connectors": {n: (c["type"], c["unit"], val(c["size"])) for side in ("inputs", "outputs") for n, c in read[side].items()}}
 
 
-@pytest.mark.inputs
-def test_every_sequence_survives_export_and_import(mbl):
-    """Wrong behaviour caught: a block, class, condition, value, unit, connector or wire of any of this repo's 116
-    sequences that cdlExport and the importer, one after the other, do not give back."""
-    d = exports()
-    files = sorted(d.glob("*.jsonld"))
-    assert {f.name[:-len(".jsonld")] for f in files} == {p for p, c in mbl.items() if g.held(p) and c.kind == "composite"}
-    assert len(files) == 116
-    wires = 0
+def survives(files, classes, same=lambda want: want, names=contextlib.nullcontext()):
+    """Each file's spec compared with this repo's own of the same class; the wires of all of them, and the classes that
+    were asked for a quantity. `same` turns what the repo's spec says into what an import can say, and `names` are the names its lib gives shared classes."""
+    facts, _, _ = ci.class_facts.load()
+    _, mapped = g.hx_rows(facts)
+    allc = dict(facts, **hxemit.composed(facts, mapped))
+    ours = dict(classes, **hxemit.composed(classes, mapped)), mapped
+    wires, asked = 0, []
     for f in files:
         cls = f.name[:-len(".jsonld")]
-        want = norm(g.read_generated(g.REPO, cls), cls)
+        with names:
+            text = (g.REPO / g.LIBS / g.g36_lib(cls) / "g36.xeto").read_text(encoding="utf-8")
+            want = same(norm(hxemit.parse_mapped(text, cls, ours[1], ours[0]), cls))
         out, r = load(f)
         if r["outcome"] == "asked":
             # the export leaves out what MBL leaves out: whether a kelvin is a difference, which quantities.json decides
             assert {a["kind"] for a in r["asked"]} == {"quantities"}
-            out, r = load(f, answers_from_mbl(cls, r["asked"], mbl))
+            asked.append(cls)
+            out, r = load(f, answers_from_mbl(cls, r["asked"], classes))
         assert out is not None, (cls, r["refused"], r["asked"])
-        facts, _, _ = ci.class_facts.load()
-        _, mapped = g.hx_rows(facts)
         path = "acme.rules." + r["sequences"][0]["spec"]
-        allc = dict(facts, **hxemit.composed(facts, mapped))
-        got = norm(hxemit.parse_mapped(out["sequences.xeto"], path, mapped, allc), path)
+        got = norm(hxemit.parse_mapped(out["sequences.xeto"], path, mapped, dict(allc, **{path: classes[cls]})), path)
         for k in want:
             assert got[k] == want[k], (cls, k)
         wires += r["sequences"][0]["wires"]
-    assert wires == 7219
+    return wires, asked
 
+
+@pytest.mark.inputs
+def test_every_sequence_survives_export_and_import(mbl):
+    """Wrong behaviour caught: a block, class, condition, value, unit, connector or wire of any of this repo's 116 air-side
+    sequences that cdlExport and the importer, one after the other, do not give back."""
+    files = sorted(exports().glob("*.jsonld"))
+    assert {f.name[:-len(".jsonld")] for f in files} == {p for p, c in mbl.items() if g.held(p) and c.kind == "composite"}
+    wires, asked = survives(files, mbl)
+    assert (len(files), wires, len(asked)) == (116, 7219, 26)
+
+
+@pytest.fixture(scope="module")
+def chillers():
+    return plant.load()
+
+
+@pytest.mark.plant_inputs
+def test_every_sequence_of_the_plant_survives_export_and_import(chillers):
+    """Wrong behaviour caught: the same for the chiller plant, which has arrays of two dimensions, arrays of composites and
+    arrays wired by element. One name differs: the importer takes Generic.TrimAndRespond for common's spec, and the plant
+    lib carries a later MBL's, which differs only in its descriptions."""
+    classes, mine = chillers
+    files = sorted((exports() / "plant").glob("*.jsonld"))
+    assert {f.name[:-len(".jsonld")] for f in files} == {p for p in mine if classes[p].kind == "composite"}
+    renamed = []
+
+    def same(want):
+        for s, b in want["blocks"].items():
+            if b[0] == g.PLANT_LIB + "::GenericTrimAndRespondMblMaster":
+                renamed.append(s)
+                want["blocks"][s] = ("kw.cdl.g36.common::GenericTrimAndRespond",) + b[1:]
+        return want
+    wires, asked = survives(files, classes, same, plant.carried())
+    assert (len(files), wires, len(asked), len(renamed)) == (73, 3070, 7, 2)
+
+
+@pytest.mark.plant_inputs
+def test_a_later_modelica_json_is_read(chillers):
+    """Wrong behaviour caught: the spellings of modelica-json's master branch refused. It gives each element of an array of
+    blocks, and each element of a connector a wire names, a node of its own, and names an enumeration another way."""
+    done = []
+    for f in sorted(cxf_source.plant_root().glob("**/*.jsonld")):
+        out, r = load(f)
+        if "Types" in f.parts:
+            assert [x["why"] for x in r["refused"]] == ["no composite block: nothing of type S231:Block holds a block"]
+            continue
+        if r["outcome"] == "asked":
+            name = "Buildings.Controls.OBC." + ("" if "Utilities" in f.parts else "ASHRAE.G36.")
+            cls = name + f.as_posix().split("/cxf/")[1][:-len(".jsonld")].replace("/", ".")
+            out, r = load(f, answers_from_mbl(cls, r["asked"], chillers[0]))
+        assert out is not None, (f, r["refused"], r["asked"])
+        assert r["sequences"][0]["wires"] == raw_wires(f), f
+        done.append(r)
+    assert totals(done) == (73, 1597, 3070)

@@ -8,7 +8,7 @@
   python -X utf8 src/gen/class_facts.py              # rewrite src/gen/class-facts.json from the generator's inputs
 
 The importer (cxf_import.py) runs on a machine that holds neither MBL nor modelica-json. So this file records, for
-each CDL elementary class, each CDL and G36 enumeration and each G36 composite, its parameters and connectors as the
+each CDL elementary class, each CDL and G36 enumeration and each G36 composite, the chiller plant's included, its parameters and connectors as the
 generator read them: names, types, units, defaults, bounds and array sizes. A composite also records the names of
 its instances, which a slot name may not repeat, and which of its inputs reach each output with nothing that cuts a
 loop on the way. Descriptions are left out. test_class_facts.py holds the file to the generator's inputs.
@@ -61,12 +61,16 @@ def pack(classes, mapped, consts):
         if ci.kind == "composite":
             rec["insts"] = [i.name for i in ci.insts]
         out[path] = rec
-    through = {}
+    caches = {}, {}
     for path in sorted(classes):
         if classes[path].kind == "composite":
-            out[path]["through"] = {o: sorted(i) for o, i in sorted(feedthrough(path, classes, mapped, through).items())}
+            whole, firm = ({o: sorted(i) for o, i in sorted(feedthrough(path, classes, mapped, caches[c], c).items())} for c in (False, True))
+            out[path].update({"through": whole}, **({"firm": firm} if firm != whole else {}))
     stamp = g.load_stamp()
+    import plant
+    later = plant.load_stamp()
     return {"mbl": stamp["mbl"], "mblCommit": stamp["mblCommit"], "modelicaJson": stamp["modelicaJson"],
+            "plant": {k: later[k] for k in ("mbl", "mblDate", "mblCommit", "modelicaJson")},
             "note": "Names, types, units, defaults and bounds of MBL's classes, written by class_facts.py. See NOTICE.",
             "constants": g.constant_names(consts), "cdlConstants": dict(sorted(g.CDL_CONSTANTS.items())), "classes": out}
 
@@ -86,7 +90,7 @@ def load(path=None):
         ci.conns = [_unpack("conns", n, r) for n, r in rec.get("conns", {}).items()]
         ci.inst_names = rec.get("insts", [])
         if "through" in rec:
-            ci.through = rec["through"]
+            ci.through, ci.firm = rec["through"], rec.get("firm", rec["through"])
         for p in ci.params:
             p.uvia = None               # a unit found through an instance is this class's own, seen from outside
         classes[cls] = ci
@@ -98,37 +102,42 @@ def load(path=None):
 # the output is the integral of that input.
 INTEGRATES = {g.CDL_PREFIX + "Reals.IntegratorWithReset": {"u"}, g.CDL_PREFIX + "Reals.MovingAverage": {"u"}}
 
+# The comparisons of Reals, whose Boolean Modelica holds for the instant. The resolver breaks a loop at one where it finds
+# nothing better, which LBNL's chiller plant needs.
+COMPARES = {g.CDL_PREFIX + "Reals." + c: {"u", "u1", "u2"} for c in ("Hysteresis", "GreaterThreshold", "LessThreshold", "Greater", "Less")}
 
-def inst_through(cls, classes, mapped, cache):
-    """{output: inputs that reach it at the same instant} of one class."""
+
+def inst_through(cls, classes, mapped, cache, firm=False):
+    """{output: inputs that reach it at the same instant} of one class; with `firm`, those that reach it through no
+    comparison of Reals either."""
     ci = classes[cls]
     if ci.kind == "composite":
         if getattr(ci, "through", None) is not None:
-            return ci.through
-        return feedthrough(cls, classes, mapped, cache)
+            return ci.firm if firm else ci.through
+        return feedthrough(cls, classes, mapped, cache, firm)
     row = mapped.get(cls) or {}
-    held = set(row.get("requires", {}).get("loopCut", [])) | INTEGRATES.get(cls, set())
+    held = set(row.get("requires", {}).get("loopCut", [])) | INTEGRATES.get(cls, set()) | (COMPARES.get(cls, set()) if firm else set())
     ins = {c.name for c in ci.conns if c.direction == "in"} - held
     return {c.name: ins for c in ci.conns if c.direction == "out"}
 
 
-def signal_graph(ci, classes, mapped, cache):
+def signal_graph(ci, classes, mapped, cache, firm=False):
     """{endpoint: endpoints it is computed from at the same instant} of a composite, each without array indices."""
     strip = lambda x: ".".join(g.base_name(p) for p in x.split("."))  # noqa: E731
     back = {}
     for a, b in ci.edges:
         back.setdefault(strip(b), set()).add(strip(a))
     for i in ci.insts:
-        for o, ins in inst_through(i.cls, classes, mapped, cache).items():
+        for o, ins in inst_through(i.cls, classes, mapped, cache, firm).items():
             back.setdefault("%s.%s" % (i.name, o), set()).update("%s.%s" % (i.name, x) for x in ins)
     return back
 
 
-def feedthrough(path, classes, mapped, cache):
+def feedthrough(path, classes, mapped, cache, firm=False):
     """{output: the inputs of the composite that reach it at the same instant}."""
     if path not in cache:
         ci = classes[path]
-        back = signal_graph(ci, classes, mapped, cache)
+        back = signal_graph(ci, classes, mapped, cache, firm)
         ins = {c.name for c in ci.conns if c.direction == "in"}
         out = {}
         for c in ci.conns:
@@ -144,9 +153,10 @@ def feedthrough(path, classes, mapped, cache):
     return cache[path]
 
 
-def loop(ci, classes, mapped, cache):
-    """The endpoints of one loop of `ci` that no block cuts, in signal order, or None."""
-    back = signal_graph(ci, classes, mapped, cache)
+def loop(ci, classes, mapped, cache, firm=False):
+    """The endpoints of one loop of `ci` that no block cuts, in signal order, or None; with `firm`, one that passes through no
+    comparison of Reals. `cache` is for one value of `firm`."""
+    back = signal_graph(ci, classes, mapped, cache, firm)
     done = set()
     for start in sorted(back):
         if start in done:
@@ -177,9 +187,12 @@ def render(doc):
 
 
 def build():
-    """The document from the generator's inputs."""
+    """The document from the generator's inputs: the classes of MBL 14.0.0, and those only the plant lib holds."""
+    import plant
     src = g.cxf_source.verify()
+    later, mine = plant.load(air=src)
     classes = g.load_classes(src)
+    classes.update({c: later[c] for c in mine if c not in classes})
     _, mapped = g.hx_rows(classes)
     return pack(classes, mapped, g.load_constants(src))
 

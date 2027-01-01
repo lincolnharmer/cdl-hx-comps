@@ -271,7 +271,7 @@ class Inst:
         self.finals = finals or set()   # modifier names CXF marked S231:isFinal
         self.units = {}                 # sub-connector name -> CDL unit, MBL's per-instance `u1(unit="Pa")`
         self.size = size                # a vectorized instance name[size]: the size expression
-        self.dims = dims                # 1 for a vectorized instance; 2 is refused in a design class
+        self.dims = dims                # 1 or 2 for a vectorized instance
         self.cdl_name = name            # what cdlName writes: an unrolled element's is its CDL name, sub1[1]
         self.protected = False          # CXF S231:accessSpecifier "protected"
 
@@ -901,7 +901,8 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
         if "[" in name:
             raise Unsupported("%s: parameter id %s carries a subscript" % (path, name))
         raw = doc.get(p, "value")
-        raw_size, size, dims = _array(doc, p, path, name, design, raw is not None)
+        # one that says how many dimensions it has needs no size: who uses the class gives the value (staMat[:,:])
+        raw_size, size, dims = _array(doc, p, path, name, design, raw is not None or doc.get(p, "numberDimensions") is not None)
         if isinstance(raw, list):                  # an array default: kept as text, typed by cdlArraySize
             val, expr = None, json.dumps(raw)
         else:
@@ -1993,8 +1994,10 @@ def emit_param(p, slot, classes, cls):
     if p.raw_size is not None:
         # An array parameter (for example MultiSum's k): typed as a List and never compiled.
         meta = ["cdlParam", "cdlName:" + xs(p.name), "cdlType:" + xs(_cdl_type(p.dtype)),
-                # a parameter with no size of its own (staMat[:,:]): the plant lib says how many dimensions it has
-                "cdlArraySize:" + xs(p.raw_size or ("(%s)" % ",".join(":" * p.dims) if held(cls) and g36_lib(cls) == PLANT_LIB else ""))]
+                # a parameter with no size of its own (staMat[:,:]): the plant lib and an imported one say how many
+                # dimensions it has
+                "cdlArraySize:" + xs(p.raw_size or ("(%s)" % ",".join(":" * p.dims) if cls in OTHER_SPECS or held(cls)
+                                                    and g36_lib(cls) == PLANT_LIB else ""))]
         meta += unit_meta(cls, p.name, p.unit, p.qkind, getattr(p, "qinferred", None),
                           bool(getattr(p, "uinferred", None)), getattr(p, "uvia", None),
                           quantity_mbl=getattr(p, "quantity_mbl", None))

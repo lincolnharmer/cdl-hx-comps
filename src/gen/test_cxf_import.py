@@ -348,7 +348,7 @@ def inline(d):
     (change("u2", S231_isConnectedTo=[ref("sub.u2"), ref("sub.u1")]), ["u1 and u2 both drive sub.u1"]),
     (change("sub.y", S231_isConnectedTo=[ref("hi.u"), ref("hi.y")]), ["connect(sub.y, hi.y) joins src to src"]),
     (stray_block, ["urn:x:lost", "belongs to no block of the files"]),
-    (feed_back, ["the signal loop", "no Logical.Pre or Discrete.UnitDelay to cut it"]),
+    (feed_back, ["the signal loop", "no Logical.Pre or Discrete.UnitDelay to cut it, and no comparison of Reals"]),
     (inline, ["holds blocks of its own", "an elementary block"]),
     (change("", S231_extends={"@id": "x:other"}), ["S231:extends is not read"]),
     (change("", S231_containsBlock=[ref("sub"), ref("hi"), ref("hold"), {"@id": "x:seq"}]), ["holds itself"]),
@@ -1537,6 +1537,7 @@ def test_an_unused_block_needs_no_value_its_class_leaves_open(tmp_path):
 
 # ---- what its second pass found, on blocks written in place ----
 
+ROWS = {"S231:isArray": True, "S231:numberDimensions": 2, "S231:sizeOfDimensions": "(2,3)"}
 TWO = {"S231:isArray": True, "S231:sizeOfDimensions": "(2)"}
 
 
@@ -1686,11 +1687,150 @@ def test_a_wire_between_two_blocks_of_one_condition_is_not_in_doubt(tmp_path):
     assert out is not None and not [x for x in r["assumed"] if "cannot be told" in x["what"]], r["assumed"]
 
 
-def test_a_unit_or_a_bound_no_form_carries_for_an_array_is_told(tmp_path):
-    """Wrong behaviour caught: an array parameter with a unit refused, or its bounds left out of the lib with no word."""
+def test_an_array_parameter_keeps_its_unit_and_bounds(tmp_path):
+    """Wrong behaviour caught: the unit or a bound of an array parameter refused, or left out of the lib."""
     d = doc()
-    param(d, "k", "Real", "{1,2}", **arr("(2)"), S231_unit="Pa", S231_min=0)
-    _, r = taken(tmp_path, d)
-    assert {x["what"].split(" of an array")[0] for x in r["assumed"] if x["at"] == "Seq.k"} == {"the lib does not carry the unit Pa", "the lib does not carry the min 0"}
+    param(d, "k", "Real", "{1,2}", **arr("(2)"), S231_unit="Pa", S231_min=0, S231_max="fill(5,2)")
+    text, r = taken(tmp_path, d)
+    line = next(x for x in text.split("\n") if x.startswith("  k: "))
+    assert all(x in line for x in ('cdlUnit:"Pa"', 'cdlMinExpr:"0"', 'cdlMaxExpr:"5"')) and not [x for x in r["assumed"] if x["at"] == "Seq.k"]
     node(d, "k")["S231:min"] = 1.5
     assert "under its min" in refused(tmp_path, d)
+
+
+def test_a_bound_for_each_element(tmp_path):
+    """Wrong behaviour caught: a bound that is an array refused, or taken and never held to the values."""
+    def d(k, **kw):
+        x = doc()
+        param(x, "lo", "Real", "{1,5}", **arr("(2)"))
+        param(x, "k", "Real", k, **arr("(2)"), **(kw or {"S231_min": "lo"}))
+        return x
+    assert 'cdlMinExpr:"lo"' in taken(tmp_path, d("{1,6}"))[0]
+    assert "the value 4 of k is under its min 5" in refused(tmp_path, d("{9,4}"))
+    assert "the min 5 of k is over its max 2" in refused(tmp_path, d(None, S231_min="lo", S231_max="2"))
+    x = d("{1,6,7}")
+    node(x, "k")["S231:sizeOfDimensions"] = "(3)"
+    assert "the min of k has the size 2, and its value the size 3" in refused(tmp_path, x)
+    x = doc()
+    param(x, "lo", "Real", "{1,5}", **arr("(2)"))
+    param(x, "k", "Real", 3, S231_min="lo")
+    assert "is no value of a Real" in refused(tmp_path, x)
+
+
+def test_a_block_of_two_dimensions(tmp_path):
+    """Wrong behaviour caught: a block in rows and columns refused, or a composite in rows and columns held to its values as if it
+    had one dimension."""
+    def d(k):
+        x = doc()
+        block(x, "con", "Reals.Sources.Constant", {"k": k}, S231_numberDimensions=2, **arr("(2,3)"))
+        block(x, "mat", "Reals.MatrixMax", {"nRow": 2, "nCol": 3})
+        wired(x, "seq.con.y", "seq.mat.u")
+        return x
+    assert 'cdlArraySize:"(2,3)"' in reads(tmp_path, d("{{1,2,3},{4,5,6}}"))
+    assert "has the size 3,2" in refused(tmp_path, d("{{1,2},{3,4},{5,6}}"))
+    for delay, says in (("{{60,90,120},{1,2,3}}", None), ("{{60,90,120},{1,-2,3}}", "top.one[2,2]".replace("top", "Top"))):
+        x = doc()
+        node(x, "delay")["S231:min"] = 0
+        outer(x, {"delay": delay})
+        at(x, "top.one").update(ROWS)
+        at(x, "top.a").update(ROWS)
+        out, r = run(tmp_path, x)
+        assert (out is None) == bool(says) and (not says or any(says in y["at"] for y in r["refused"])), r["refused"]
+
+
+def test_a_loop_through_a_comparison_is_told(tmp_path):
+    """Wrong behaviour caught: a loop the resolver cuts at a comparison of Reals, as the chiller plant's, refused, or taken
+    with no word that one signal is a cycle late. One inside a class the files define counts too."""
+    def d():
+        x = doc()
+        node(x, "u2").pop("S231:isConnectedTo")
+        sub(x, "seq", "sw", "Conversions.BooleanToReal")
+        wired(x, "seq.hi.y", "seq.sw.u")
+        wired(x, "seq.sw.y", "seq.sub.u2")
+        return x
+    r = taken(tmp_path, d())[1]
+    assert any("one cycle late" in y["what"] and "hi.u -> hi.y" in y["what"] for y in r["assumed"])
+    x = doc()
+    outer(x, {}, wires=("u1",))
+    sub(x, "top", "sw", "Conversions.BooleanToReal")
+    wired(x, "top.one.y", "top.sw.u")
+    wired(x, "top.sw.y", "top.one.u2")
+    out, r = run(tmp_path, x)
+    assert out is not None and any("one cycle late" in y["what"] and y["at"] == "Top" for y in r["assumed"]), r["refused"]
+
+
+def _pair(d, **kw):
+    """Two gains as one array block `g`, each element with a node of its own, and both outputs added."""
+    block(d, "g", "Reals.MultiplyByParameter", {"k": "{2,3}"}, **arr("(2)"))
+    block(d, "a", "Reals.Add")
+    at(d, "seq.g")["S231:hasInstance"] += [ref("g[1]"), ref("g[2]")]
+    for i in "12":
+        d["@graph"] += [dict({"@id": "x:seq.g[%s]" % i, "@type": "cdl:Reals.MultiplyByParameter", "S231:label": "g[%s]" % i,
+                              "S231:hasInstance": [ref("g[%s].u" % i), ref("g[%s].y" % i)]}, **kw),
+                        {"@id": "x:seq.g[%s].u" % i, "@type": "S231:RealInput"}, {"@id": "x:seq.g[%s].y" % i, "@type": "S231:RealOutput"}]
+        wired(d, "seq.u" + i, "seq.g[%s].u" % i)
+        wired(d, "seq.g[%s].y" % i, "seq.a.u" + i)
+    return d
+
+
+def test_an_element_with_a_node_of_its_own(tmp_path):
+    """Wrong behaviour caught: a later modelica-json's node for one element of an array of blocks refused, or a wrong one taken."""
+    assert 'cdlName:"g[2]"' in reads(tmp_path, _pair(doc()))
+
+    def wrong(f):
+        d = _pair(doc())
+        f(d)
+        return refused(tmp_path, d)
+    assert "and its array of type" in wrong(lambda d: at(d, "seq.g[1]").update({"@type": "cdl:Reals.Abs"}))
+    assert "is no connector of it" in wrong(lambda d: (at(d, "seq.g[1]")["S231:hasInstance"].append(ref("g[1].k")),
+                                                       d["@graph"].append({"@id": "x:seq.g[1].k", "S231:value": 7})))
+    assert "is none of the elements of g, whose size is 2" in wrong(lambda d: d["@graph"].append(
+        {"@id": "x:seq.g[3]", "@type": "cdl:Reals.MultiplyByParameter"}))
+    assert "S231:value" in wrong(lambda d: at(d, "seq.g[1].u").update({"S231:value": 3}))
+    assert "is of type S231:BooleanInput" in wrong(lambda d: at(d, "seq.g[1].u").update({"@type": "S231:BooleanInput"}))
+    d = doc()
+    d["@graph"].append({"@id": "x:seq.sub[1]", "@type": "cdl:Reals.Subtract"})
+    assert "which is no array" in refused(tmp_path, d)
+
+
+def test_an_element_of_a_connector_listed_by_its_block(tmp_path):
+    """Wrong behaviour caught: u[1] under hasInstance, as a later modelica-json lists it, refused, or one of a scalar taken."""
+    d = doc()
+    block(d, "s", "Reals.MultiSum", {"nin": 2})
+    at(d, "seq.s")["S231:hasInstance"] += [ref("s.u[1]"), ref("s.u[2]")]
+    wired(d, "seq.u1", "seq.s.u[1]", "seq.s.u[2]")
+    for i in "12":
+        d["@graph"].append({"@id": "x:seq.s.u[%s]" % i, "@type": "S231:RealInput"})
+    reads(tmp_path, d)
+    at(d, "seq.s.u[2]")["@type"] = "S231:BooleanInput"
+    assert "is of type S231:BooleanInput" in refused(tmp_path, d)
+    d = doc()
+    at(d, "seq.sub")["S231:hasInput"].append(ref("sub.u1[1]"))
+    d["@graph"].append({"@id": "x:seq.sub.u1[1]"})
+    assert "which is no array" in refused(tmp_path, d)
+
+
+def test_the_bounds_do_not_judge_a_value_switched_off(tmp_path):
+    """Wrong behaviour caught: LBNL's Td of 0 for a PI loop refused, or the same Td taken where the loop has a derivative."""
+    def d(kind):
+        x = doc()
+        block(x, "con", CDL.split("#")[1].replace("CDL.", "Utilities.PIDWithEnable"), {
+            "controllerType": CDL.split("#")[1] + "Types.SimpleController." + kind, "Td": 0})
+        at(x, "seq.con")["@type"] = CDL.replace("CDL.", "Utilities.PIDWithEnable")
+        wired(x, "seq.u1", "seq.con.u_s")
+        wired(x, "seq.u2", "seq.con.u_m")
+        wired(x, "seq.hi.y", "seq.con.uEna")
+        return x
+    r = taken(tmp_path, d("PI"))[1]
+    assert any("is under its min" in y["what"] and y["at"] == "con.Td" for y in r["assumed"])
+    assert "the value 0 of con.Td is under its min" in refused(tmp_path, d("PID"))
+
+
+def test_an_array_that_says_only_how_many_dimensions(tmp_path):
+    """Wrong behaviour caught: the chiller plant's staMat[:,:], a parameter with neither size nor value, refused, or its two
+    dimensions lost."""
+    d = doc()
+    param(d, "k", "Real", S231_isArray=True, S231_numberDimensions=2)
+    assert 'cdlArraySize:"(:,:)"' in reads(tmp_path, d)
+    del node(d, "k")["S231:numberDimensions"]
+    assert "is an array with no size" in refused(tmp_path, d)
