@@ -169,11 +169,11 @@ The air-side controllers have no arrays. The multiple-zone controller takes zone
 
 # The chiller plant
 
-`kw.cdl.g36.plant` holds LBNL's Guideline 36 chiller plant: the `Plants.Chillers` package of MBL, 73 composites. `PlantsChillersController` is the whole plant. It enables the plant, resets the chilled water supply temperature and differential pressure, stages the chillers up and down, and runs the chilled water pumps, the condenser water pumps, the minimum flow bypass, the cooling towers and a waterside economizer.
+`kw.cdl.g36.plant` holds LBNL's Guideline 36 chiller plant: the `Plants.Chillers` package of MBL. It has 73 composites: the package's 71 and the two shared classes they use. `PlantsChillersController` is the whole plant. It enables the plant, resets the chilled water supply temperature and differential pressure, stages the chillers up and down, and runs the chilled water pumps, the condenser water pumps, the minimum flow bypass, the cooling towers and a waterside economizer.
 
 Three things to know before you use it:
 - **It is for primary-only plants.** LBNL has not written the secondary pumps, rotation of lead and lag equipment, or the handling of a chiller that fails.
-- **It comes from MBL's master branch, not from a release.** The commit is `a81f60ac` of 23 December 2026. About half of the plant classes changed after 14.0.0, so the release holds an older plant.
+- **It comes from MBL's master branch, not from a release.** The commit is `a81f60ac` of 23 December 2026. In 14.0.0 the condenser water pump controller does not pass the number of chillers to one of its subsequences. MBL fixed that after the release (issue #4934). No other plant class differs in its parameters, connectors, instances or connections.
 - **It was checked by replay, not on a real plant.** [Resolver](Resolver.md#validation) has the results.
 
 ## Arrangements
@@ -188,7 +188,7 @@ The resolver was run on the controller in these arrangements. Each gives a graph
 | Chillers in series, with and without an economizer | 2 |
 | Air-cooled | 1, 2, 3, 4, and 2 in series |
 
-With two parallel chillers these options resolve too: two remote pressure sensors, a local pressure sensor, a bypass valve at the economizer, a close coupled plant, valve position feedback, head pressure control by the chiller or none, pony chillers, each chiller type, and the tower valve options.
+With two parallel chillers these options resolve too: two remote pressure sensors, a local pressure sensor, a bypass valve at the economizer, a close coupled plant, valve position feedback, head pressure control by the chiller or none, pony chillers, each chiller type, and tower isolation valves at the inlet or at both ends, with or without end switches.
 
 MBL validates the whole controller in one of these only: two parallel chillers, headered pumps and an economizer. So only that one was checked against MBL as a whole.
 
@@ -198,10 +198,12 @@ These do not resolve. The resolver names the input or the parameter that is miss
 - **Two-position chilled water isolation valves** (`chiIsoValTyp` of `TwoPosition`), with or without end switches. Only modulating valves work.
 - **An air-cooled plant with `nConWatPum`, `conWatPumStaMat` or `desConWatPumSpe` left out.** Give the two arrays as zeros of the right size.
 - **Fixed speed condenser water pumps with `desConWatPumSpe` left out.**
+- **Fixed speed condenser water pumps with an economizer**, unless the plant has no head pressure control (`chiHeaPreCon` of `NotRequired`).
+- **Tower isolation valves with end switches at the outlet only.** MBL's own dialog offers the outlet valves only beside the inlet ones.
 
 ## Size
 
-With an economizer, two chillers resolve to 2977 comps and 4357 links, and four chillers to 4348 comps and 6448 links. On stock Haxall 4.0.7 one cycle took about 0.7 ms with two chillers and 0.8 ms with four, on one core of a cloud machine. Resolving takes under half a second.
+With an economizer, two chillers resolve to 2977 comps and 4357 links, and four chillers to 4348 comps and 6448 links. On stock Haxall 4.0.7 one cycle took about 0.7 ms with two chillers and 0.8 ms with four, on one core of a cloud machine. Resolving took under half a second once the process was warm, and up to about two seconds the first time.
 
 ## What the library carries itself
 

@@ -116,12 +116,12 @@ These 22 signals are outside 1e-3 at one sample or more:
 | `ySta` of the three instances of `Staging.SetPoints.Subsequences.Validation.Change` | 16, 16, 33 | 1 or 2 stages | One cycle of delay in each `Logical.Pre`. Two 15 minute timers end together in MBL and one cycle apart here, so a stage changes 15 minutes sooner. |
 | `y` of three instances of `Generic.Validation.TimerWithReset` | 21, 21, 14 | 0.001 s | One cycle of 0.001 s, on a timer that is reset |
 | `y` and `yConWatIsoVal` of `wseSta1`, `yTow` of `disTow` and `disTow1`, `yNumCel`, and `staSetCon.yUp` and `wseSta.uIni` in the whole controller | 1 each | first sample | The first cycle, before each `Logical.Pre` has passed its value on |
-| `capReq.y` of the four instances of `SetpointController` | 10, 11, 10, 11 | 468 W of up to 2e6 W | MBL's reference. Dymola takes the moving average from a delayed integral that it interpolates. The exact average of these sine waves is known: the replay is within 0.001 W of it, and the reference up to 468 W away. |
+| `capReq.y` of the four instances of `SetpointController` | 10, 11, 10, 11 | 468 W of up to 2e6 W | The moving average. The reference works it out from a delayed integral, which is interpolated. The exact average of these sine waves is known, and the replay is within 0.001 W of it. |
 | `tim.y` and `tim1.y` of `EnableLag_primary_dP`, `ySpeSet` of `WSEOperation`, `EnabledWSE.Validation.Controller` and `Towers.Validation.WithWSE` | 1 to 4 | 0.06 s, and 0.004 of full speed | The step. At a tenth of the step all five are within 1e-3. |
 
 Each cause was tested. For the first three rows the replay was run again with `G36_SETTLE` set, which lets each `Logical.Pre` settle within one instant, as MBL does. Every one of those signals then agrees. That setting is a diagnostic. It is not how the engine runs, and no count here uses it. The 40 signals that agree within 1e-3 but not 1e-5 were not traced one by one.
 
-The closed loops differ from the air side in one way. They run through the validation model's own `Logical.Pre` and hold blocks, which take no time in MBL. So at each step the driver repeats the cycle until no closed loop input changes.
+The closed loops differ from the air side in one way. They run through the validation model's own `Logical.Pre` and hold blocks, which take no time in MBL. So at each step the driver repeats the cycle until no closed loop input changes. Each repeat is a cycle for the sequence too, so a `Logical.Pre` inside it also moves on. 40 of the 175 instances have such a loop.
 
 To run it, clone modelica-buildings at that commit, and point `MBL_HOME` at its `Buildings` directory:
 

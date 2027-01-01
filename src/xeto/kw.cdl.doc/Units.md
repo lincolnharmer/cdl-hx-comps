@@ -29,7 +29,7 @@ The rule:
 | `1/K`, `s/K` | `cdlUnit` or `cdlUnitInferred` only. Neither is in the unit database. |
 | none | Neither `unit` nor `unitless`. A generic connector serves every quantity, and its unit is set per instance. |
 
-These are the only CDL units the four libraries use. `cdlUnit` is MBL's declared unit, except where `cdlUnitOverride` records a correction, and `cdlQuantityKind` is the QUDT kind CXF writes. A slot with an inferred unit carries it in `cdlUnitInferred` instead of `cdlUnit` (below).
+These are the only CDL units the five libraries use. `cdlUnit` is MBL's declared unit, except where `cdlUnitOverride` records a correction, and `cdlQuantityKind` is the QUDT kind CXF writes. A slot with an inferred unit carries it in `cdlUnitInferred` instead of `cdlUnit` (below).
 
 **Why no `unit` on converted slots.** `xeto fits` checks `unit` by exact match. A slot that a resolver shows in a °F, inH₂O or cfm point would carry `unit:"K"` and refuse the converted value. So those slots carry `quantity` instead, which `fits` checks against the value's own unit.
 
@@ -167,12 +167,15 @@ Left alone, the next comp that compares the result with a plain number faults. S
 
 Point units work through a product too. With a chilled water flow in gal/min and temperatures in °F, the `Line` takes the scale of both conversions, and a load comes out in W, or in kW where its point is in kW. A test runs a two-chiller plant for two hours of model time with its points in SI, and again with them in °F, gal/min, psi and kW. Every output agrees within 1e-7.
 
-Three cases refuse, because no scale is right for them:
+Four cases refuse, because no scale is right for them:
 - a product with a temperature that is not a difference, in a converted unit;
 - a limit compared with a product that has no declared unit, when the product is made from converted points;
+- a connector with no declared unit that such a product reaches;
 - two products converted by different factors that meet in one group with no declared unit.
 
-The differences of a few plant parameters, such as `TDif`, are recorded decisions. MBL gives them a display unit of °C, which it otherwise writes on absolute temperatures. `src/gen/quantities-plant.json` lists each one with its reason.
+The differences of a few plant parameters, such as `TDif`, are recorded decisions. MBL declares them in K, with no quantity that says they are differences. `src/gen/quantities-plant.json` lists each one with its reason.
+
+One case is not caught, in any library. A converted value that goes through a square root, an exponential or another block with no unit rule, and then meets a limit, is compared with the limit as MBL wrote it. The Guideline 36 sequences were not checked for it. Keep such a point in SI.
 
 # Bounds on converted slots
 

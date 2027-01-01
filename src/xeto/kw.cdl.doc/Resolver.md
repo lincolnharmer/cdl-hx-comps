@@ -248,7 +248,7 @@ The chiller plant was run the same way against the 77 validation models of MBL's
 
 - 603 outputs are recorded. 560 agree within 1e-5 x max(1, |ref|) at every sample, and 589 within 1e-3.
 - 104 signals inside the instances are recorded too. 85 agree within 1e-5, and 96 within 1e-3.
-- 22 signals are outside 1e-3 somewhere. 13 come from the one cycle a `Logical.Pre` takes here, 5 from the step, and 4 from the reference itself. Three of the 13 are stage changes that come 15 minutes sooner ([Sequences](Sequences.md#timing)).
+- 22 signals are outside 1e-3 somewhere. 13 come from the one cycle a `Logical.Pre` takes here, 5 from the step, and 4 are moving averages that the reference works out from an interpolated integral. Three of the 13 are stage changes that come 15 minutes sooner ([Sequences](Sequences.md#timing)).
 - It was not run on a real plant.
 
 The [validation readme](https://github.com/lincolnharmer/cdl-hx-comps/blob/main/validation/mbl-g36/README.md) has the table and says how to run both.

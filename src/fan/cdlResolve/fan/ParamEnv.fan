@@ -102,9 +102,8 @@ internal class ParamEnv
   Str:Str exempt := [:]
 
   ** The parameters the configuration switches off and nobody gave a value:
-  ** they hold the class's own default, which bounds do not judge. MBL gives a
-  ** few a default its own bound refuses, such as a derivative time of 0 on a
-  ** PI loop.
+  ** they hold the class's own default, which bounds do not judge:
+  ** the default of a part that is switched off may sit outside its bound.
   Str:Bool idle := [:]
 
   private static Str offBecause(Str n, Str enable) { "the enable condition ($enable) of $n is false" }

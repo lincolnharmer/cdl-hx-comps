@@ -56,23 +56,23 @@
   },
   "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.SetpointController.TDif": {
    "quantity": "temperatureDifferential",
-   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity and displayUnit degC, which MBL otherwise writes on an absolute temperature"
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity that says so"
   },
   "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.SetpointController.TDifHys": {
    "quantity": "temperatureDifferential",
-   "why": "Hysteresis deadband for temperature: a difference. Declared K with no quantity and displayUnit degC, which MBL otherwise writes on an absolute temperature"
+   "why": "Hysteresis deadband for temperature: a difference. Declared K with no quantity that says so"
   },
   "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.SetpointController.faiSafTDif": {
    "quantity": "temperatureDifferential",
-   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity and displayUnit degC, which MBL otherwise writes on an absolute temperature"
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity that says so"
   },
   "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.SetpointController.largeTDif": {
    "quantity": "temperatureDifferential",
-   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity and displayUnit degC, which MBL otherwise writes on an absolute temperature"
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity that says so"
   },
   "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.SetpointController.smallTDif": {
    "quantity": "temperatureDifferential",
-   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity and displayUnit degC, which MBL otherwise writes on an absolute temperature"
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity that says so"
   },
   "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.Subsequences.Initial.wseDt": {
    "unit": "K",

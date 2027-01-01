@@ -5,8 +5,8 @@
 // kw.cdl.g36.plant - the Plants.Chillers package of LBNL's Guideline 36
 // sample library: the controller of a primary-only chiller plant and every
 // class it uses. It comes from the master branch of MBL, not from the 14.0.0
-// release the other libs come from, because about half of these classes
-// changed after that release. The shared classes it uses are carried here
+// release the other libs come from, because one of these classes
+// was corrected after that release. The shared classes it uses are carried here
 // as the master branch writes them. ASHRAE 231 links this sample library
 // informatively (A2.1). These specs are the sample's types, not
 // Guideline 36's text.

@@ -23,7 +23,7 @@ The specs are generated, not written by hand. The source is LBNL's Modelica Buil
 | Modelica Buildings Library | 14.0.0, commit `ad48324b74e9751e2e49dac5fe3c4dcb546755a2` |
 | modelica-json | commit `5460add3b273286157412d8f5992493bd48ab061` |
 
-The chiller plant, `kw.cdl.g36.plant`, has pins of its own. The older modelica-json cannot read 16 of its classes, and about half of them changed after the release:
+The chiller plant, `kw.cdl.g36.plant`, has pins of its own. The older modelica-json cannot read 16 of its classes, and one class was corrected after the release:
 
 | Source | Version |
 |-|-|

@@ -6,8 +6,8 @@
 """The plant step of the generator: kw.cdl.g36.plant, LBNL's Guideline 36 chiller plant.
 
 The other libs come from MBL 14.0.0. The plant comes from a later commit of MBL and of modelica-json, which
-stamp_plant.json pins, because about half of its classes changed after the release and the older modelica-json cannot
-read them. The two versions meet in two places:
+stamp_plant.json pins, because one of its classes was corrected after the release and the older modelica-json cannot
+read 16 of them. The two versions meet in two places:
 - The CDL elementary blocks. The plant runs on kw.cdl, generated from 14.0.0. changed_blocks compares the .mo of each
   block the plant uses at both commits, and CDL_CHANGED names each one that differs and why kw.cdl still holds for it.
 - The shared G36 classes. SHARED names each one and the spec the plant lib carries it as. One whose .mo differs from
