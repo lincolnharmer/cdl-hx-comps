@@ -149,7 +149,7 @@ Browse the markdown documentation in this repo: [kw.cdl.doc](src/xeto/kw.cdl.doc
 
 [validation/mbl-g36](validation/mbl-g36/README.md) replays MBL 14.0.0's air-side Guideline 36 controller validation models through the resolver on a stock Haxall 4.0.7, and compares every output with MBL's reference results. It downloads MBL at run time. No MBL results are kept in this repo.
 
-[validation/cxf-import](validation/cxf-import/README.md) imports CXF from two public projects, and runs five sequences on the component engine against values worked out by hand.
+[validation/cxf-import](validation/cxf-import/README.md) imports CXF from two public projects and runs it on the component engine: five sequences against values worked out by hand, and 165 against a second evaluation written from the CDL definitions.
 
 # License
 

@@ -168,13 +168,18 @@ Values that only make sense together are not judged. A limiter whose lower limit
 
 # What was checked
 
+Importing:
 - 141 fault rules of [open-control-library](https://github.com/jscott3201/open-control-library): 133 import, with all 1,841 wires. Eight are refused for `CivilTime`.
 - 35 sequences that an older modelica-json made from the Modelica Buildings Library, kept by [open-control-engine](https://github.com/jscott3201/open-control-engine). 17 import as they are. 17 import once the lost expressions, types and quantities are answered. One is refused for a unit per degree Fahrenheit.
-- That project's 64 files made to be rejected. All are refused, each with a reason. The reason is not always the one the project tests for. Some hold a composite written in place, which is refused before anything else in them is looked at.
+- That project's 64 files made to be rejected. All are refused, each with a reason. In all but two the reason is the fault the project planted. Those two put a block inside an elementary one, which is refused first.
+- That project's 47 other files of Guideline 36 sequences, some with blocks written in place. 38 import, and 3 ask for a quantity first. Three are refused because they list single elements of an array as connectors. Three are refused because the wires of a part that is switched off are missing from the file.
 - This repo's 116 Guideline 36 sequences, exported with `cdlExport` and imported again. Each gives the same blocks, conditions, values, units and wires. 26 of them need to be told which kelvins are differences.
-- The fault rules, the sequences and the imported exports compile with the xeto compiler.
-- Three of the fault rules, one of the sequences and the example, resolved and run on a stock Haxall 4.0.7 against values worked out by hand. See `validation/cxf-import`.
+
+Running, on a stock Haxall 4.0.7 and a stock SkySpark 4.0.7 ([validation/cxf-import](https://github.com/lincolnharmer/cdl-hx-comps/tree/main/validation/cxf-import)):
+- Three fault rules, one sequence and the example, against 60 values worked out by hand.
+- All 133 fault rules and 32 sequences, every output at every minute, against a second evaluation written from the CDL definitions. 111 of 323,400 values differ, in five rules. All five take a moving average, which Haxall takes of straight lines between the samples.
 
 Not checked:
-- The other 130 rules and 33 sequences were compiled and not run.
+- Sequences with a PID, a trim and respond or a matrix gain have no second evaluation. They were imported and compiled, and most were not run.
 - No file from a commercial tool was tried. The two public projects share an author.
+- Nothing was run on a real building.

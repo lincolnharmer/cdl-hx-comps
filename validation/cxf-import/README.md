@@ -4,7 +4,12 @@ This harness takes CXF files that other tools wrote, imports them with [cxf_impo
 
 # Result
 
-Five sequences, 60 values, all equal, on a stock Haxall 4.0.7 and on a stock SkySpark 4.0.7. Nothing in either is patched or replaced.
+On a stock Haxall 4.0.7 and on a stock SkySpark 4.0.7, with nothing in either patched or replaced:
+
+| Script | Sequences | Values | Differ |
+|-|-|-|-|
+| `run.sh`, against values worked out by hand | 5 | 60 | 0 |
+| `sweep.sh`, against [evaluate.py](evaluate.py) | 165 | 323,400 | 111 |
 
 To see that the harness can fail, one expected value, one threshold of ERV-0001 and one of SYS-0010 were changed in turn. Each was reported.
 
@@ -23,6 +28,25 @@ The repo's [readme](../../readme.md#building) says how to get Haxall. The script
 bash validation/cxf-import/export.sh <work dir>
 CDL_EXPORTS=<work dir>/exports python3 -X utf8 -m pytest src/gen/test_cxf_corpora.py
 ```
+
+# The sweep
+
+`run.sh` holds five sequences to values a person worked out. `sweep.sh` holds many more to a program. Run it after `run.sh`, on the same work directory:
+
+```
+bash validation/cxf-import/sweep.sh <work dir>
+```
+
+[evaluate.py](evaluate.py) reads the same CXF files and works out every output at every minute. It shares no code with the importer, the generator or the resolver, and its blocks are the equations of the CDL definitions written again in Python. So a fault in the importer and the same fault in the evaluation would have to be made twice.
+
+- 133 fault rules of open-control-library. The other eight use `CivilTime`, which the importer refuses.
+- 32 sequences of open-control-engine: 28 from Guideline 36 and its utilities, and 4 with blocks written in place.
+
+Each runs for 10 hours, or for two and a half times its longest delay, up to 17 days. The inputs are random levels around the numbers the sequence compares with. Of 42 tries or fewer, the one that moves the most signals is used. 804 of the 839 Boolean signals take both values. The script lists the 11 outputs that never move, so for those only one value was seen.
+
+**What differs.** 111 values, in AHU-0022, HW-0011, SYS-0006, VAV-0005 and VFD-0004. All five take a moving average. CDL integrates the input as it is, and here it holds between steps. Haxall's `MovingAverage` draws a straight line from one sample to the next, so a threshold is crossed a minute or so earlier or later. Worked out with straight lines (`evaluate.py --lines`), none of the five differs.
+
+**What time 0 is.** CDL samples at the multiples of a period in absolute time, and the comps count them from 1 January 1970. So a weekly sampler does not start its week when the sequence starts. The harness starts each case on a day that is a multiple of 21 from then, which makes time 0 a sample of every period in these files.
 
 # How the values were worked out
 
