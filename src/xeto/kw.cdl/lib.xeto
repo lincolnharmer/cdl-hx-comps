@@ -26,6 +26,7 @@
 pragma: Lib <
   doc: "The ANSI/ASHRAE 231-2026 Clause 7 elementary block set on hx.comps and kw.cdl.comps: the CDL meta, the CDL enumerations, the block base, and one CdlClass instance per class naming the comp that runs it"
   version: "0.8.0"
+  maturity: "alpha"
   depends: {
     { lib: "sys" }
     { lib: "sys.comp" }

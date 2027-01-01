@@ -11,7 +11,7 @@ license:    Licensed under the Academic Free License version 3.0
 Two licenses apply to these libraries.
 
 - **kW Engineering's work** is licensed under the Academic Free License version 3.0. The text is in `LICENSE` at the root of the repo.
-- **Material from the Modelica Buildings Library** is redistributed under the MBL license, a revised 3-clause BSD license with an added paragraph on enhancements. That material is the class names, connector and parameter names, default values and short descriptions the specs carry. Each library's `NOTICE` file reproduces the MBL license.
+- **Material from the Modelica Buildings Library** is redistributed under the MBL license, a revised 3-clause BSD license with an added paragraph on enhancements. That material is the class names, connector and parameter names, default values and short descriptions the specs carry. The `NOTICE` file of each library that carries it reproduces the MBL license. `kw.cdl.comps` and `kw.cdl.resolve` carry none of it.
 
 The AFL does not change MBL's terms for the material reproduced from it.
 

@@ -18,7 +18,7 @@ class Build : BuildPod
   {
     podName = "cdlResolve"
     summary = "Resolves one configured CDL sequence into a flat comp graph, and exports one as CXF"
-    version = Version("0.1.0")
+    version = Version("0.8.0")
     meta    = ["org.name":     "kW Engineering",
                "license.name": "Academic Free License 3.0",
                "vcs.name":     "Git"]

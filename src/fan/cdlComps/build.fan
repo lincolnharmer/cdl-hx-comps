@@ -15,7 +15,7 @@ class Build : BuildPod
   {
     podName = "cdlComps"
     summary = "The comps the CDL libraries need beside hx.comps, for stock Haxall 4.0.7"
-    version = Version("0.1.0")
+    version = Version("0.8.0")
     meta    = ["org.name":     "kW Engineering",
                "license.name": "Academic Free License 3.0",
                "vcs.name":     "Git"]

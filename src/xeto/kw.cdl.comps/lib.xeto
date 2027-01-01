@@ -17,13 +17,15 @@
 //  - Where a doc says a null input sets an output to null, that holds for an
 //    output no link reads. A linked output keeps its value and status. An output
 //    that never had a value stays null.
-//  - A loop is broken by a BoolPre or NumberPre, not by a mark on a link.
+//  - A loop is broken by a BoolPre or NumberPre, not by a mark on a link. It
+//    passes values on with status ok, and keeps the last good one.
 // Timer, AccumTimer and FirstOrderHold also follow every cycle, where the fork's
 // refresh once a second. kw.cdl.doc::Comps says more.
 
 pragma: Lib <
   doc: "The comps the CDL libraries need beside hx.comps, bound to the cdlComps pod"
   version: "0.8.0"
+  maturity: "alpha"
   depends: {
     { lib: "sys" }
     { lib: "sys.comp" }

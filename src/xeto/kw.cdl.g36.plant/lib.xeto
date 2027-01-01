@@ -15,6 +15,7 @@
 pragma: Lib <
   doc: "The Chillers package of LBNL's Guideline 36 sample library, generated from a commit of the Modelica Buildings Library after its 14.0.0 release, and wired from hx.comps and kw.cdl.comps comps"
   version: "0.8.0"
+  maturity: "alpha"
   depends: {
     { lib: "sys" }
     { lib: "sys.comp" }

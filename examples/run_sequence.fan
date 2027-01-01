@@ -6,7 +6,7 @@
 // Resolve one small Guideline 36 sequence, run it for 20 minutes of model time and print its output.
 // GenericTimeSuppression holds a request back for a while after the zone setpoint changes.
 //
-//   $FAN_HOME/bin/fan examples/run_sequence.fan
+//   $FAN_HOME/bin/fan run_sequence.fan
 //
 
 using concurrent

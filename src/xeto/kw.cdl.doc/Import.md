@@ -10,7 +10,7 @@ license:    Licensed under the Academic Free License version 3.0
 
 `cxf_import.py` reads CXF that another tool wrote and writes it as a Xeto lib. CXF is the JSON-LD form of ASHRAE Standard 231. The lib has the same form as the Guideline 36 libraries here: each CDL block is a comp of `hx.comps` or [kw.cdl.comps](Comps.md), and [cdlResolve](Resolver.md) turns a sequence into a graph that runs.
 
-It is a command line tool in this repo, `src/gen/cxf_import.py`. It needs Python 3.12 or later and nothing else. It needs no copy of the Modelica Buildings Library and no network, and it opens no address a file names.
+It is a command line tool in this repo, `src/gen/cxf_import.py`. It is not in the release files, so clone the repo to use it. It needs Python 3.12 or later and nothing else. It needs no copy of the Modelica Buildings Library and no network, and it opens no address a file names.
 
 ```
 python3 -X utf8 src/gen/cxf_import.py rule.jsonld --lib acme.rules --out imported
@@ -25,7 +25,7 @@ It writes:
 
 - **It binds no points.** CXF has no term for a building's points. An imported sequence has inputs and outputs, and a person decides which point each one reads or writes.
 - **It checks no sequence for safety.** A file that imports is well formed. That says nothing about whether its logic is right, or right for your building. Read the lib and the report, and test the sequence, before it writes to anything.
-- **It does not run the sequence.** The lib it writes depends on `hx.comps`, `kw.cdl.comps` and `kw.cdl`, and on a Guideline 36 library here when a file uses one of its sequences. Build and install those as the [readme](https://github.com/lincolnharmer/cdl-hx-comps#building) says, then see [Resolver](Resolver.md).
+- **It does not run the sequence.** The lib it writes depends on `hx.comps`, `kw.cdl.comps` and `kw.cdl`, and on a Guideline 36 library here when a file uses one of its sequences. Install those as the [readme](https://github.com/lincolnharmer/cdl-hx-comps#installing) says, [build the lib](#building-the-lib-it-writes), then see [Resolver](Resolver.md).
 - **It writes nothing back to the file's author.** To write CXF, see [Export](Resolver.md#export).
 
 # The two rules
@@ -116,6 +116,20 @@ Supply_air_high: kw.cdl::CdlBlock <cdlClass:"try.example.Supply_air_high"> {
 ```
 
 The report lists the Brick class of each input, under the author's own notes. It also lists what the tool assumed, such as a class's default for each parameter the file leaves out.
+
+# Building the lib it writes
+
+Xeto builds a lib from `src/xeto` of a Fantom work directory, which is any directory with a file `fan.props`. With the release installed and `FAN_HOME` set:
+
+```
+mkdir -p work/src/xeto
+cp -r imported/try.example work/src/xeto/
+cd work
+touch fan.props
+$FAN_HOME/bin/fan xeto build try.example
+```
+
+It ends with `Success` and writes `lib/xeto/try.example.xetolib`. Copy that into `$FAN_HOME/lib/xeto` to use it in a server, then `libAdd("try.example")`. `cdlResolve("try.example::Supply_air_high", {})` gives its graph.
 
 # The report
 

@@ -11,9 +11,11 @@
 // its source in `from`, so the links around it have no loop, and it reads
 // the source at the start of each cycle, before any component executes.
 //
-// `out` is `initOut` until the source first has a value.  A source that goes
-// null keeps the last `out`.  A `from` that names no output of a component
-// beside this one, or one of another type, gives `out` status fault.
+// `out` is `initOut` until the source first has a good value.  A null, NaN or
+// invalid source keeps the last `out`, and `out` is ok: a bad status passed on
+// would come back round the loop each cycle, and stay after its cause is gone.
+// The log says so once.  A `from` that names no output of a component beside
+// this one, or one of another type, gives `out` status fault.
 //
 // A source slot set from outside the space between two cycles is read on the
 // next cycle, with no delay, so `from` names a component that executes.

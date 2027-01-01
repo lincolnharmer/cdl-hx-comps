@@ -1,0 +1,32 @@
+cdl-hx-comps 0.8.0, an alpha release
+====================================
+
+CDL (ANSI/ASHRAE Standard 231-2026) and LBNL's Guideline 36 sequences for the component engine of a stock
+Haxall 4.0.7 or SkySpark 4.0.7. No other version works.
+
+Install
+  1. Stop Haxall or SkySpark if it runs.
+  2. Unzip this file over its directory, the one that holds bin and lib:
+         unzip cdl-hx-comps-0.8.0.zip -d /path/to/haxall-4.0.7
+     It adds 2 pods to lib/fan, 8 libraries to lib/xeto, and this folder. It replaces no file of Haxall or SkySpark.
+     Over an earlier build of these files, use unzip -o.
+  3. Run the example. It needs no server:
+         /path/to/haxall-4.0.7/bin/fan /path/to/haxall-4.0.7/cdl-hx-comps-0.8.0/run_sequence.fan
+     Its last line is:
+         901 s  TSet 293.15 K  yAftSup true
+
+Then read
+  https://github.com/lincolnharmer/cdl-hx-comps
+  It says how to enable the libraries in a project, what was checked and what was not. Read KnownIssues.md in this
+  folder before you run a sequence on equipment. Nothing here has run on a real building. The rest of the
+  documentation is markdown inside lib/xeto/kw.cdl.doc.xetolib, which is a zip file.
+
+Remove
+  In each project that has the libraries, take them out with libRemove. Stop the server. Then delete
+  lib/fan/cdlComps.pod, lib/fan/cdlResolve.pod, lib/xeto/kw.cdl*.xetolib and this folder.
+
+Licenses
+  LICENSE        Academic Free License 3.0, for kW Engineering's work and for the files taken from Haxall, which are
+                 copyright SkyFoundry, LLC.
+  NOTICE         The Modelica Buildings Library's license, for what kw.cdl and the air-side libraries carry of 14.0.0.
+  NOTICE-plant   The same, for what kw.cdl.g36.plant carries of a later commit.

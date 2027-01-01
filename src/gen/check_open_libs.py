@@ -105,8 +105,8 @@ def lib_files(root):
 
 NOT_GENERATED = "pragma is not in generated form"
 # The shape render_pragma writes, read only to pull out its three values. The re-render below is the authority.
-PRAGMA_SHAPE = re.compile(r'pragma: Lib <\n  doc: ("(?:[^"\\\n]|\\.)*")\n  version: "([^"\n]*)"\n  depends: \{\n'
-                          r'((?:    \{ lib: "[^"\n]*" \}\n)*)  \}\n(?:  publish: \{([^}\n]*)\}\n)?>\n')
+PRAGMA_SHAPE = re.compile(r'pragma: Lib <\n  doc: ("(?:[^"\\\n]|\\.)*")\n  version: "([^"\n]*)"\n  maturity: "[a-z]*"\n'
+                          r'  depends: \{\n((?:    \{ lib: "[^"\n]*" \}\n)*)  \}\n(?:  publish: \{([^}\n]*)\}\n)?>\n')
 PUBLISH_ITEM = re.compile(r'"([^"\n]*)"')
 DEPEND_LINE = re.compile(r'    \{ lib: "([^"\n]*)" \}\n')
 

@@ -2,6 +2,8 @@
 
 These Xeto libraries model the Control Description Language (CDL) of ANSI/ASHRAE Standard 231-2026 and LBNL's Guideline 36 sample library, which writes the ASHRAE Guideline 36 sequences in CDL. They run on a stock [Haxall](https://haxall.io/) 4.0.7 or SkySpark 4.0.7, where CDL runs on the component engine of `hx.comps`.
 
+**0.8.0 is an alpha release.** Names, slots and behavior can change in the next one. See [Status](#status) for what was checked and what was not, and read [Known issues](src/xeto/kw.cdl.doc/KnownIssues.md) before you run a sequence on equipment.
+
 The specs are generated from the Modelica Buildings Library (MBL), LBNL's reference implementation of CDL, read through modelica-json: MBL 14.0.0, and for the chiller plant a later commit of its master branch. The generator is in this repo, under `src/gen`. See [Regenerating](#regenerating).
 
 # Libraries
@@ -34,13 +36,123 @@ The sequences are MBL's as written, its bugs included. Two are known to matter: 
 - Haxall 4.0.7 or SkySpark 4.0.7, as released. Nothing in it is patched or replaced. Version 4.0.6 and earlier do not work.
 - Java, as your Haxall or SkySpark needs it. Haxall 4.0.7 was tested on Java 21.
 
-Until January 2027 the comps came from a fork of Haxall, whose pull requests were closed without being merged. Everything here is version 0.8.0, alpha, and not released.
+# Installing
 
-The chiller plant is for primary-only plants. LBNL has not written the secondary pumps, rotation of lead and lag equipment, or the handling of a chiller that fails. It comes from MBL's master branch and not from a release, and it was checked by replay, not on a real plant. [Sequences](src/xeto/kw.cdl.doc/Sequences.md#the-chiller-plant) says what it covers.
+The [release](https://github.com/lincolnharmer/cdl-hx-comps/releases/tag/v0.8.0) has two files: `cdl-hx-comps-0.8.0.zip`, which holds everything below, and `SHA256SUMS`. To check the download, get both and run `sha256sum -c SHA256SUMS`.
+
+| In the zip | What it is |
+|-|-|
+| `lib/fan/cdlComps.pod`, `lib/fan/cdlResolve.pod` | The two Fantom pods |
+| `lib/xeto/kw.cdl*.xetolib` | The eight Xeto libraries of the table above |
+| `cdl-hx-comps-0.8.0/` | `INSTALL.txt`, the license and notices, the changelog, the page of known issues, and the example `run_sequence.fan` |
+
+Unzip it over the directory of your Haxall or SkySpark, the one that holds `bin` and `lib`. It adds these files and replaces none. Stop the server first if it runs.
+
+1. Get Haxall 4.0.7, or skip this step and use your SkySpark 4.0.7.
+
+   ```
+   curl -LO https://github.com/haxall/haxall/releases/download/v4.0.7/haxall-4.0.7.zip
+   unzip -q haxall-4.0.7.zip
+   chmod +x haxall-4.0.7/bin/*
+   export FAN_HOME=$PWD/haxall-4.0.7
+   ```
+
+   With SkySpark, set `FAN_HOME` to its directory: `export FAN_HOME=/path/to/skyspark-4.0.7`.
+
+2. Unzip the release over it.
+
+   ```
+   curl -LO https://github.com/lincolnharmer/cdl-hx-comps/releases/download/v0.8.0/cdl-hx-comps-0.8.0.zip
+   unzip cdl-hx-comps-0.8.0.zip -d $FAN_HOME
+   ```
+
+   Over an earlier copy of these files, use `unzip -o`.
+
+3. Run the example. It resolves one small Guideline 36 sequence, runs it and prints its output. It needs no server.
+
+   ```
+   $FAN_HOME/bin/fan $FAN_HOME/cdl-hx-comps-0.8.0/run_sequence.fan
+   ```
+
+   After a line or two of Haxall's own, it prints these three. [Resolver](src/xeto/kw.cdl.doc/Resolver.md#running-a-graph) explains them.
+
+   ```
+   0 s  TSet 295.15 K  yAftSup true
+   360 s  TSet 293.15 K  yAftSup false
+   901 s  TSet 293.15 K  yAftSup true
+   ```
+
+On Windows, in PowerShell, with your own paths. These commands were not tried on Windows:
+
+```
+$env:FAN_HOME = "C:\haxall-4.0.7"
+Expand-Archive cdl-hx-comps-0.8.0.zip -DestinationPath $env:FAN_HOME
+& "$env:FAN_HOME\bin\fan.bat" "$env:FAN_HOME\cdl-hx-comps-0.8.0\run_sequence.fan"
+```
+
+On a Mac, unzip in Terminal as above. Dragging the `lib` folder in Finder replaces the one you have.
+
+To remove the release, first take the libraries out of each project that has them, with `libRemove(["kw.cdl.resolve", ...])` and every `kw.cdl` name you enabled. Then stop the server and delete the files the table lists. A project that still names a deleted library logs an error at each start.
+
+## In a project
+
+Start the server. On SkySpark, open a project. A stock Haxall has one project, its database: `bin/hx init mydb` makes one and asks for a user and a port, `bin/hx run mydb` starts it, and its Axon shell is at `http://localhost:8080/`.
+
+Then enable the libraries, in Axon, as an administrator. It answers `added`. This leaves out those the project already has, because `libAdd` refuses the whole list for one of them:
+
+```
+libAdd(["hx.comps", "ph.points", "ph.points.x", "kw.cdl.comps", "kw.cdl", "kw.cdl.g36.common",
+  "kw.cdl.g36.ahu", "kw.cdl.g36.terminal", "kw.cdl.g36.plant", "kw.cdl.resolve"]
+  .findAll(n => specLib(n, false) == null))
+```
+
+After that, `cdlResolve("kw.cdl.g36.common::GenericTimeSuppression", {})` returns a sequence as a graph, and `cdlExport("kw.cdl.g36.common::GenericTimeSuppression")` returns it as CXF.
+
+A whole controller needs parameters. This resolves a multiple-zone air handler:
+
+```
+cdlResolve("kw.cdl.g36.ahu::AhusMultiZoneVavController",
+  {eneStd:"ASHRAE90_1", venStd:"ASHRAE62_1", ashCliZon:"Zone_4B", minOADes:"DedicatedDampersAirflow",
+   buiPreCon:"ReliefDamper", ecoHigLimCon:"FixedDryBulb"}
+  .set("VUncDesOutAir_flow", 0.05).set("VDesTotOutAir_flow", 0.05))
+```
+
+The two `set` calls are there because an Axon dict literal takes no name that starts with a capital. This lists a controller's parameters, with the type, unit and default of each:
+
+```
+specSlots(spec("kw.cdl.g36.ahu::AhusMultiZoneVavController")).findAll(s => s.has("cdlParam"))
+  .vals.map(s => {name: s["cdlName"], type: s["cdlType"], unit: s["cdlUnit"], val: s["val"], doc: s["doc"]}).toGrid
+```
+
+A parameter with no default that you leave out is refused by name. So is a value that is not one of an enumeration's, and the message lists those it has.
+
+The documentation is also in the release, as markdown inside `lib/xeto/kw.cdl.doc.xetolib`, which is a zip file.
+
+To run a graph under the server takes one Fantom function. The repo has an example to copy: see [Running under a server](src/xeto/kw.cdl.doc/Resolver.md#running-under-a-server).
+
+The CXF importer is not in the zip. It is a Python tool in this repo: see [Import](src/xeto/kw.cdl.doc/Import.md).
+
+# Status
+
+Version 0.8.0, alpha. It is the first release. [CHANGELOG.md](CHANGELOG.md) says what is in it.
+
+What was checked:
+- The air-side controllers and the chiller plant were replayed against MBL's reference results, on a stock Haxall 4.0.7. Of 158 air-side outputs, all agree within 1e-3. Of 603 plant outputs, 589 do. [Resolver](src/xeto/kw.cdl.doc/Resolver.md#validation) has the details, the outputs that differ and why.
+- The release files were installed by the steps above into a stock Haxall 4.0.7 and a SkySpark 4.0.7, both on Linux. On each, the example, a Guideline 36 air handler and the plant controller with two chillers were resolved and run, and both were exported as CXF.
+- On a server of each, the libraries were enabled in a project, `cdlResolve` and `cdlExport` were called, and a sequence ran for some minutes while its points were changed.
+- The CXF importer: [Import](src/xeto/kw.cdl.doc/Import.md#what-was-checked).
+
+What was not:
+- Nothing here ran on real equipment or a real building. Every check is a replay, a simulation or a server with points set by hand.
+- The Windows commands above.
+- The chiller plant is for primary-only plants. LBNL has not written the secondary pumps, rotation of lead and lag equipment, or the handling of a chiller that fails. It comes from MBL's master branch and not from a release. [Sequences](src/xeto/kw.cdl.doc/Sequences.md#the-chiller-plant) says what it covers.
+- MBL's own bugs are copied, not fixed. [Known issues](src/xeto/kw.cdl.doc/KnownIssues.md) lists the two known to matter.
+
+Until January 2027 the comps came from a fork of Haxall, whose pull requests were closed without being merged.
 
 # Building
 
-In bash, from an empty directory. On Windows use Git Bash.
+You need this only to change the libraries or to check the release. In bash, from an empty directory. On Windows use Git Bash.
 
 1. Get Haxall 4.0.7, or skip this step and use your SkySpark 4.0.7.
 
@@ -84,23 +196,13 @@ In bash, from an empty directory. On Windows use Git Bash.
    CDL_RESOLVE_SRC=$PWD/src $FAN_HOME/bin/fant cdlResolve
    ```
 
-# Installing
+6. Make the release files, if you like. [release/package.py](release/package.py) zips what you built and writes `SHA256SUMS`. It refuses a build of anything but a clean commit.
 
-To use the libraries in a running Haxall or SkySpark 4.0.7, stop it, copy the files built above into it, and start it again:
+   ```
+   python3 release/package.py dist
+   ```
 
-```
-cp lib/fan/cdlComps.pod lib/fan/cdlResolve.pod $FAN_HOME/lib/fan/
-cp lib/xeto/kw.cdl*.xetolib $FAN_HOME/lib/xeto/
-```
-
-Then enable them in a project, in Axon. Leave out a library the project already has, or `libAdd` refuses the whole list:
-
-```
-libAdd(["hx.comps", "ph.points", "ph.points.x", "kw.cdl.comps", "kw.cdl", "kw.cdl.g36.common",
-  "kw.cdl.g36.ahu", "kw.cdl.g36.terminal", "kw.cdl.g36.plant", "kw.cdl.resolve"])
-```
-
-After that, `cdlResolve("kw.cdl.g36.common::GenericTimeSuppression", {})` returns a sequence as a graph, and `cdlExport("kw.cdl.g36.common::GenericTimeSuppression")` returns it as CXF.
+To use your own build in a server, unzip `dist/cdl-hx-comps-0.8.0.zip` over it as [Installing](#installing) says.
 
 # Regenerating
 
@@ -164,4 +266,4 @@ Browse the markdown documentation in this repo: [kw.cdl.doc](src/xeto/kw.cdl.doc
 
 # License
 
-kW Engineering's work is licensed under the Academic Free License version 3.0 ([LICENSE](LICENSE)). So are the files `kw.cdl.comps` and `cdlComps` take from Haxall, which keep SkyFoundry's copyright line. Each library's `NOTICE` reproduces the MBL license, which covers the MBL names, defaults and descriptions the specs carry.
+kW Engineering's work is licensed under the Academic Free License version 3.0 ([LICENSE](LICENSE)). So are the files `kw.cdl.comps` and `cdlComps` take from Haxall, which keep SkyFoundry's copyright line. The `NOTICE` of each library that carries MBL's material reproduces the MBL license, which covers the MBL names, defaults and descriptions the specs carry.

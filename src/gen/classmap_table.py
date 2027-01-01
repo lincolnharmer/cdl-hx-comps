@@ -408,7 +408,7 @@ add('LogicalPre', 'link', None, {}, link={'from': 'u', 'to': 'y'}, requires={'lo
     dropped={'pre_u_start': 'The link carries no initial value. The resolver sets it as `initOut` on the BoolPre it adds.'},
     departures=['The target reads `u` as the previous cycle left it. The `pre(u)` of MBL settles within the same instant.'],
     sem=['A resolver adds one `BoolPre` per source, which reads it at the start of each cycle, in any order (pre.xeto:6-13).'],
-    ev=['pre.xeto:6-33', 'MBL 14 Logical/Pre.mo'])
+    ev=['pre.xeto:6-35', 'MBL 14 Logical/Pre.mo'])
 add('RealsSourcesCalendarTime', 'none', None, closest='hx.comps::CurTime (gives a DateTime)',
     reason='No comp outputs year, month, day, hour, minute and weekday as numbers. CurTime outputs one DateTime (timer.xeto:29-36).', ev=['timer.xeto:29-36', 'MBL 14 Reals/Sources/CalendarTime.mo'])
 add('RealsSourcesCivilTime', 'none', None, closest='hx.comps::CurTime (gives a DateTime)',

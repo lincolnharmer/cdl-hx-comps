@@ -7,7 +7,8 @@
 
 pragma: Lib <
   doc: "Resolves one configured CDL composite into a flat comp graph"
-  version: "0.1.0"
+  version: "0.8.0"
+  maturity: "alpha"
   depends: {
     { lib: "sys" }
     { lib: "axon" }

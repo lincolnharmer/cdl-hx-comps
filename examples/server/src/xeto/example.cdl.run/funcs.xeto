@@ -1,0 +1,12 @@
+//
+// Copyright (c) 2027, kW Engineering
+// Licensed under the Academic Free License version 3.0
+//
+
++Funcs {
+
+  // Run one cycle of a sequence in the current task and return its outputs.
+  // `inputs` gives every input by the name of its point comp, such as `tSet`.
+  cdlRunStep: Func <admin> { qname: Str, params: Dict, inputs: Dict, opts: Dict?, returns: Dict }
+
+}

@@ -1,0 +1,17 @@
+//
+// Copyright (c) 2027, kW Engineering
+// Licensed under the Academic Free License version 3.0
+//
+
+pragma: Lib <
+  doc: "Example: run one resolved CDL sequence in a Haxall task"
+  version: "0.8.0"
+  maturity: "alpha"
+  depends: {
+    { lib: "sys" }
+    { lib: "axon" }
+    { lib: "hx" }
+    { lib: "hx.task" }
+    { lib: "kw.cdl.resolve" }
+  }
+>
