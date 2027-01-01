@@ -160,7 +160,7 @@ def test_no_message_carries_its_quote_marks():
     # Wrong behavior caught: an alarm message that reads "The water level ..." with the quote marks of the Modelica
     # literal in it, which the round trip strips on both sides and so cannot see.
     messages = re.findall(r'(?m)^    message: (".*")$', TEXT)
-    assert len(messages) == 14 and not [m for m in messages if m.startswith('"\\"')]
+    assert len(messages) == 15 and not [m for m in messages if m.startswith('"\\"')]
 
 
 def test_older_form_refuses_an_element_of_another_type():
