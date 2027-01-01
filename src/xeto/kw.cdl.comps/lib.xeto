@@ -15,8 +15,8 @@
 //
 // Two rules differ from the fork, because the 4.0.7 engine does:
 //  - Where a doc says a null input sets an output to null, that holds for an
-//    output no link reads. A linked output keeps its value and status, or takes
-//    0 or false with status ok when it has none.
+//    output no link reads. A linked output keeps its value and status. An output
+//    that never had a value stays null.
 //  - A loop is broken by a BoolPre or NumberPre, not by a mark on a link.
 // Timer, AccumTimer and FirstOrderHold also follow every cycle, where the fork's
 // refresh once a second. kw.cdl.doc::Comps says more.

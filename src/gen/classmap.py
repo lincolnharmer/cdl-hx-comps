@@ -32,7 +32,7 @@ CDL_COMPS = HERE.parents[1] / "src/xeto/kw.cdl.comps"
 CLASS_MAP = HERE / "class-map.json"
 COMPS_SOURCE = 'src/xeto/kw.cdl.comps of this repo, and src/xeto/hx.comps of haxall v4.0.7'
 COMMON = OrderedDict([
- ('null', 'CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none (NullOut.fan).'),
+ ('null', 'CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one (NullOut.fan).'),
  ('unary', 'UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out` (UnaryMath.fan onExecute).'),
  ('binary', 'BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault (BinaryMath.fan onExecute).'),
  ('quad', 'QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says (QuadMath.fan:58-63, a bitwise OR in Status.fan:264; math.xeto:74-76). A unit error adds fault.'),

@@ -60,11 +60,11 @@ The engine of Haxall 4.0.7 removes a slot that is set to null, and drops the lin
 
 So where a doc says a null input sets `out` to null, two cases differ:
 - **No link reads `out`.** It goes null.
-- **A link reads `out`.** It keeps its value and its status. If it has no value yet, it takes 0 or false with status ok.
+- **A link reads `out`.** It keeps its value and its status. If it never had a value, it stays null, and its links stay too: the engine removes only a slot that holds something.
 
 What this means for you:
 - A held value looks like a fresh one. Its status is the old one, usually ok.
-- An input that has never had a value reads as 0 or false further down. Set every point input before the first execute.
+- An input that has never had a value gives nulls further down, until it has one. No comp makes up a 0 or a false for it. Still, set every point input before the first execute, so that no comp starts on a null.
 - **Never set a point input's `curVal` to null.** The point comps are the stock ones, so the null drops their links. When a point has no good value, set its last value with the status `fault`, `down`, `disabled` or `stale`. Each comp has a rule for an invalid status, given in its doc.
 
 # Cycles

@@ -5,26 +5,20 @@
 
 using xeto
 using xetom
-using haystack
-using hxComps::Status
-using hxComps::StatusBool
-using hxComps::StatusNumber
 
 **
 ** Nulls an output without losing its links.  The engine of Haxall 4.0.7
 ** removes a slot set to null, and with it the links that read the slot, so
 ** every later value stops there.  A linked output therefore keeps its value
-** and status instead, or takes 0 or false with status ok when it has none.
-** An output no link reads goes null.
+** and status instead.  An output that never had a value stays null: the
+** engine leaves such a slot, and its links, alone.  An output no link reads
+** goes null.
 **
 internal const class NullOut
 {
   static Comp set(Comp c, Str name)
   {
-    if (!isLinked(c, name)) return c.set(name, null)
-    if (c.get(name) != null) return c
-    if (c.spec.slot(name).type.name == "StatusBool") return c.set(name, StatusBool(false, Status.ok))
-    return c.set(name, StatusNumber(Number.zero, Status.ok))
+    c.get(name) == null || isLinked(c, name) ? c : c.set(name, null)
   }
 
   ** Does a link read the slot.  The engine gives a slot a fat slot with one
