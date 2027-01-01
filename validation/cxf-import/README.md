@@ -1,27 +1,26 @@
 # Imported CXF, run on the engine
 
-This harness takes CXF files that other tools wrote, imports them with [cxf_import.py](../../src/gen/cxf_import.py), resolves each sequence with `cdlResolve`, and runs it on Haxall's `hx.comps` engine. It compares the outputs with values worked out by hand from the equations of the CDL blocks. [Import](../../src/xeto/kw.cdl.doc/Import.md) describes the importer.
+This harness takes CXF files that other tools wrote, imports them with [cxf_import.py](../../src/gen/cxf_import.py), resolves each sequence with `cdlResolve`, and runs it on Haxall's component engine. It compares the outputs with values worked out by hand from the equations of the CDL blocks. [Import](../../src/xeto/kw.cdl.doc/Import.md) describes the importer.
 
 # Result
 
-Five sequences, 60 values, all equal. The run used the Haxall commit that [validation/mbl-g36](../mbl-g36/README.md) names, with one line changed: `Duration.nowFast` in `AxonContext.fan`, which Fantom 1.0.84 lacks, became `Duration.now`. It is part of Axon's timeout check, which this harness does not use.
+Five sequences, 60 values, all equal, on a stock Haxall 4.0.7 and on a stock SkySpark 4.0.7. Nothing in either is patched or replaced.
 
 To see that the harness can fail, one expected value, one threshold of ERV-0001 and one of SYS-0010 were changed in turn. Each was reported.
 
 # Running
 
 ```
-export FAN_HOME=<your Fantom installation>
-export HX_ENV_PATH='<entry>;<entry>;...'
-bash run.sh <work dir>
+export FAN_HOME=<your Haxall 4.0.7 or SkySpark 4.0.7>
+bash validation/cxf-import/run.sh <work dir>
 ```
 
-Both variables are as [validation/mbl-g36](../mbl-g36/README.md#running) describes. The script downloads two public projects once, at pinned commits, through [cxf_corpora.py](../../src/gen/cxf_corpora.py). None of their files are kept in this repo.
+The repo's [readme](../../readme.md#building) says how to get Haxall. The script builds this repo's pods and libraries under `<work dir>`, with [validation/mbl-g36/build.sh](../mbl-g36/build.sh), and changes nothing in `FAN_HOME`. It needs Python 3.12 or later, as `python3` or `python`, or named by `PYTHON`. It downloads two public projects once, at pinned commits, through [cxf_corpora.py](../../src/gen/cxf_corpora.py). None of their files are kept in this repo.
 
 `export.sh <work dir>` writes this repo's 116 Guideline 36 sequences as CXF. The round trip test reads them:
 
 ```
-bash export.sh <work dir>
+bash validation/cxf-import/export.sh <work dir>
 CDL_EXPORTS=<work dir>/exports python3 -X utf8 -m pytest src/gen/test_cxf_corpora.py
 ```
 

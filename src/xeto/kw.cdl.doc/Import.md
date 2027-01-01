@@ -8,7 +8,7 @@ license:    Licensed under the Academic Free License version 3.0
 
 # Overview
 
-`cxf_import.py` reads CXF that another tool wrote and writes it as a Xeto lib. CXF is the JSON-LD form of ASHRAE Standard 231. The lib has the same form as the Guideline 36 libraries here: each CDL block is an `hx.comps` comp, and [cdlResolve](Resolver.md) turns a sequence into a graph that runs.
+`cxf_import.py` reads CXF that another tool wrote and writes it as a Xeto lib. CXF is the JSON-LD form of ASHRAE Standard 231. The lib has the same form as the Guideline 36 libraries here: each CDL block is a comp of `hx.comps` or [kw.cdl.comps](Comps.md), and [cdlResolve](Resolver.md) turns a sequence into a graph that runs.
 
 It is a command line tool in this repo, `src/gen/cxf_import.py`. It needs Python 3.12 or later and nothing else. It needs no copy of the Modelica Buildings Library and no network, and it opens no address a file names.
 
@@ -25,7 +25,7 @@ It writes:
 
 - **It binds no points.** CXF has no term for a building's points. An imported sequence has inputs and outputs, and a person decides which point each one reads or writes.
 - **It checks no sequence for safety.** A file that imports is well formed. That says nothing about whether its logic is right, or right for your building. Read the lib and the report, and test the sequence, before it writes to anything.
-- **It does not run the sequence.** See [Resolver](Resolver.md).
+- **It does not run the sequence.** The lib it writes depends on `hx.comps`, `kw.cdl.comps` and `kw.cdl`, and on a Guideline 36 library here when a file uses one of its sequences. Build and install those as the [readme](https://github.com/lincolnharmer/cdl-hx-comps#building) says, then see [Resolver](Resolver.md).
 - **It writes nothing back to the file's author.** To write CXF, see [Export](Resolver.md#export).
 
 # The two rules
@@ -97,14 +97,14 @@ $ python3 -X utf8 src/gen/cxf_import.py validation/cxf-import/example.jsonld --l
 written: 1 sequence, 4 blocks, 7 wires; 0 refused, 0 asked. Report: imported/try.example-import.md
 ```
 
-This is part of the spec it writes:
+This is part of the spec it writes. The types of its inputs and outputs are from `hx.comps`, and its comps from `kw.cdl.comps`:
 
 ```
 Supply_air_high: kw.cdl::CdlBlock <cdlClass:"try.example.Supply_air_high"> {
   delay: Number? <cdlParam, cdlName:"delay", cdlType:"Real", cdlUnit:"s", quantity:"time", unit:"sec"> "600"
   tSup: hx.comps::StatusNumber? <cdlInput, cdlName:"TSup", cdlType:"Real", cdlUnit:"K", quantity:"temperature", cdlQuantityInferred>
   yFault: hx.comps::StatusBool? <cdlOutput, cdlName:"yFault", cdlType:"Boolean", transient, readonly, link:"lasting.out">
-  error: hx.comps::Subtract? <cdlInstance, cdlName:"error", cdlOf:@kw.cdl::cdl-RealsSubtract> {
+  error: kw.cdl.comps::Subtract? <cdlInstance, cdlName:"error", cdlOf:@kw.cdl::cdl-RealsSubtract> {
     inA: <link:"tSup">
     inB: <link:"tSupSet">
   }
@@ -169,7 +169,7 @@ Values that only make sense together are not judged. A limiter whose lower limit
 - That project's 64 files made to be rejected. All are refused, each with a reason. The reason is not always the one the project tests for. Some hold a composite written in place, which is refused before anything else in them is looked at.
 - This repo's 116 Guideline 36 sequences, exported with `cdlExport` and imported again. Each gives the same blocks, conditions, values, units and wires. 26 of them need to be told which kelvins are differences.
 - The fault rules, the sequences and the imported exports compile with the xeto compiler.
-- Three of the fault rules, one of the sequences and the example, resolved and run on `hx.comps` against values worked out by hand. See `validation/cxf-import`.
+- Three of the fault rules, one of the sequences and the example, resolved and run on a stock Haxall 4.0.7 against values worked out by hand. See `validation/cxf-import`.
 
 Not checked:
 - The other 130 rules and 33 sequences were compiled and not run.

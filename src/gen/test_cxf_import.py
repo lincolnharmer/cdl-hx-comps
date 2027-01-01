@@ -620,12 +620,42 @@ def test_a_link_in_the_directory_is_never_followed(tmp_path):
     assert main(tmp_path, doc(), lib="b.rules") == 2 and not (tmp_path / "elsewhere").exists()
 
 
+def readme_libs():
+    """The libs the readme tells a person to enable."""
+    text = (HERE.parents[1] / "readme.md").read_text(encoding="utf-8")
+    return set(re.findall(r'"([a-z.]+)"', re.search(r"libAdd\(\[(.*?)\]\)", text, re.S).group(1)))
+
+
 def test_the_lib_names_every_lib_it_uses(tmp_path):
-    """Wrong behaviour caught: a lib that does not compile for a missing depend."""
+    """Wrong behaviour caught: a lib that does not compile for a missing depend, or one that depends on a lib a person who
+    followed the readme does not have."""
     out, _ = run(tmp_path, doc())
-    comp = {r["comp"].split("::")[0] for r in json.loads((HERE / "class-map.json").read_text(encoding="utf-8"))["classes"].values()
-            if r["grade"] == "native"}
-    assert set(re.findall(r'lib: "([^"]+)"', out["lib.xeto"])) == {"sys", "sys.comp", "kw.cdl"} | comp
+    depends = re.findall(r'lib: "([^"]+)"', out["lib.xeto"])
+    assert depends == ["sys", "sys.comp", "hx.comps", "kw.cdl.comps", "kw.cdl"]
+    used = set(re.findall(r"([a-z][a-z0-9_.]*)::", ci.strip_strings(out["sequences.xeto"])))
+    assert used - {"acme.rules"} == {"hx.comps", "kw.cdl.comps", "kw.cdl"}
+    assert set(depends) - {"sys", "sys.comp"} <= readme_libs()
+
+
+def test_the_page_shows_what_the_tool_prints(tmp_path, capsys):
+    """Wrong behaviour caught: the page's example left behind when the comps or the report change."""
+    page = (HERE.parents[1] / "src/xeto/kw.cdl.doc/Import.md").read_text(encoding="utf-8")
+    at = HERE.parents[1] / "validation/cxf-import"
+    args = [str(at / "example.jsonld"), "--lib", "try.example", "--out", str(tmp_path)]
+    blocks = re.findall(r"^```\n(.*?)^```", page, re.M | re.S)
+
+    def shown(out):
+        return "".join(out).replace(str(tmp_path) + os.sep, "imported/")
+    for more, code in (([], 3), (["--answers", str(at / "example-answers.json")], 0)):
+        assert ci.main(args + more) == code
+        said = capsys.readouterr()
+        got = shown((said.err, said.out))
+        assert any(b.startswith("$ ") and b.split("\n", 1)[1] == got for b in blocks), got
+    assert any(b.strip() == (at / "example-answers.json").read_text(encoding="utf-8").strip() for b in blocks)
+    spec = (tmp_path / "try.example/sequences.xeto").read_text(encoding="utf-8").split("\n")
+    part = next(b for b in blocks if b.startswith("Supply_air_high: ")).rstrip("\n").split("\n")
+    left = iter(spec)
+    assert all(line in left for line in part), [x for x in part if x not in spec]
 
 
 def test_importing_leaves_the_generators_tables_as_a_fresh_start_finds_them(tmp_path):

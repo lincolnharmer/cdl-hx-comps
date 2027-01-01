@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # run.sh <work dir>: import the files cases.json names with cxf_import.py, compile the libs it writes beside this
-# repo's own, resolve each with cdlResolve, run it on the hx.comps engine, and compare it with the values worked out by
+# repo's own, resolve each with cdlResolve, run it on Haxall's component engine, and compare it with the values worked out by
 # hand (README.md). Exits 1 when any step fails or any value differs.
 #
-# Environment: FAN_HOME and HX_ENV_PATH, as for validation/mbl-g36 (its build.sh makes the environment); PYTHON, the
-# Python 3 interpreter (default python3, else python). The two projects' files come from src/gen/cxf_corpora.py, which
-# downloads them once.
+# Environment: FAN_HOME, a stock Haxall 4.0.7 or SkySpark 4.0.7 directory. The build.sh of validation/mbl-g36 makes the
+# environment under <work dir>, and nothing in FAN_HOME is changed. PYTHON, the Python 3 interpreter (default python3,
+# else python). The two projects' files come from src/gen/cxf_corpora.py, which downloads them once.
 set -euo pipefail
 [ $# -eq 1 ] || { echo "usage: run.sh <work dir>" >&2; exit 2; }
-: "${FAN_HOME:?set FAN_HOME}" "${HX_ENV_PATH:?set HX_ENV_PATH}"
+: "${FAN_HOME:?set FAN_HOME}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 GEN=$(cd "$HERE/../../src/gen" && pwd)
 if [ -z "${PYTHON:-}" ]; then

@@ -2,7 +2,7 @@
 // Copyright (c) 2026, kW Engineering
 // Licensed under the Academic Free License version 3.0
 //
-// Resolves sequences that cxf_import.py imported, runs each on the hx.comps engine, and compares its outputs with
+// Resolves sequences that cxf_import.py imported, runs each on Haxall's component engine, and compares its outputs with
 // values worked out by hand from the CDL block equations (cases.json).
 //
 //   fan ImportRun.fan <cases.json>
