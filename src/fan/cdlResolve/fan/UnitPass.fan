@@ -218,7 +218,8 @@ internal class UnitPass
 
   ** The factor the value at node `n` is written by, its point unit over SI,
   ** for a product or quotient `what`. A group with no unit of its own has the factor of the products and
-  ** quotients that feed it, and may then hold no value written in SI.
+  ** quotients that feed it, and may then hold no value written in SI and
+  ** reach no connector, which has no unit to say what it was converted into.
   private Float scale(Str n, Str what, Str[] seen := Str[,])
   {
     r := ufind(n)
@@ -252,6 +253,8 @@ internal class UnitPass
       fc.vals.eachWhile |pv, slot| { pv.role != "fixed" && PVal.unwrap(pv.raw) isnot Bool && ufind(node(fc.name, slot)) == r ? "${fc.path}.$slot" : null }
     }
     if (held != null) throw CdlResolveErr("$held: its value sits in a unit group that has no unit (" + members(r) + "), and the products that feed the group are converted to point units")
+    conn := g.comps.find |fc| { (fc.kind == "input" || fc.kind == "output") && ufind(node(fc.name, fc.kind == "input" ? "curVal" : "in")) == r }
+    if (conn != null) throw CdlResolveErr("connector ${conn.path} has no unit, and the products that feed its unit group (" + members(r) + ") are converted to point units")
     return res
   }
 

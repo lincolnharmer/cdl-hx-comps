@@ -139,6 +139,29 @@ class UnitGroupsTest : ResolveTestBase
            les: kw.cdl.comps::LessThanHys? <cdlInstance, cdlName:"les", cdlOf:@kw.cdl::cdl-RealsLessThreshold> { inA: <link:"pro.out">, inB: <link:"les_t.out"> }
            les_t: hx.comps::NumberConst? <cdlFeed:"les.t"> { out: hx.comps::StatusNumber { val: 0.5 } }
          }
+         ProOut: kw.cdl::CdlBlock {
+           dT: hx.comps::StatusNumber? <cdlInput, cdlName:"dT", cdlType:"Real", cdlUnit:"K", cdlDelta>
+           v: hx.comps::StatusNumber? <cdlInput, cdlName:"V", cdlType:"Real", cdlUnit:"m³/s", quantity:"volumetricFlow">
+           y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", transient, readonly, link:"pro.out">
+           pro: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"pro", cdlOf:@kw.cdl::cdl-RealsMultiply> { inA: <link:"dT">, inB: <link:"v"> }
+         }
+         ProIn: kw.cdl::CdlBlock {
+           dT: hx.comps::StatusNumber? <cdlInput, cdlName:"dT", cdlType:"Real", cdlUnit:"K", cdlDelta>
+           v: hx.comps::StatusNumber? <cdlInput, cdlName:"V", cdlType:"Real", cdlUnit:"m³/s", quantity:"volumetricFlow">
+           w: hx.comps::StatusNumber? <cdlInput, cdlName:"W", cdlType:"Real">
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"les.out">
+           pro: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"pro", cdlOf:@kw.cdl::cdl-RealsMultiply> { inA: <link:"dT">, inB: <link:"v"> }
+           les: kw.cdl.comps::LessThanHys? <cdlInstance, cdlName:"les", cdlOf:@kw.cdl::cdl-RealsLess> { inA: <link:"pro.out">, inB: <link:"w"> }
+         }
+         ProTwo: kw.cdl::CdlBlock {
+           dT: hx.comps::StatusNumber? <cdlInput, cdlName:"dT", cdlType:"Real", cdlUnit:"K", cdlDelta>
+           v: hx.comps::StatusNumber? <cdlInput, cdlName:"V", cdlType:"Real", cdlUnit:"m³/s", quantity:"volumetricFlow">
+           q: hx.comps::StatusNumber? <cdlInput, cdlName:"q", cdlType:"Real", cdlUnit:"W", quantity:"power">
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"les.out">
+           pro: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"pro", cdlOf:@kw.cdl::cdl-RealsMultiply> { inA: <link:"dT">, inB: <link:"v"> }
+           sq: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"sq", cdlOf:@kw.cdl::cdl-RealsMultiply> { inA: <link:"dT">, inB: <link:"q"> }
+           les: kw.cdl.comps::LessThanHys? <cdlInstance, cdlName:"les", cdlOf:@kw.cdl::cdl-RealsLess> { inA: <link:"pro.out">, inB: <link:"sq.out"> }
+         }
          G13: kw.cdl::CdlBlock {
            u1: hx.comps::StatusNumber? <cdlInput, cdlName:"u1", cdlType:"Real", cdlUnit:"1", unitless>
            u2: hx.comps::StatusNumber? <cdlInput, cdlName:"u2", cdlType:"Real", cdlUnit:"1", unitless>
@@ -354,6 +377,25 @@ class UnitGroupsTest : ResolveTestBase
   {
     resolve(lib, "LoadLim")
     verifyRefuses(["les_t", "no unit", "converted to point units"], |->Obj?| { return resolve(lib, "LoadLim", Etc.dict0, pu(["V": "gal/min"])) })
+  }
+
+  ** Wrong behaviour caught: a product in K_gal/min handed to a connector
+  ** with no unit, or compared with one, and read there as the SI product.
+  Void testUnlabelledConnectorOnAConvertedProductRefuses()
+  {
+    ["ProOut": "y", "ProIn": "w"].each |conn, n|
+    {
+      resolve(lib, n)
+      verifyRefuses([conn, "has no unit", "converted to point units"], |->Obj?| { return resolve(lib, n, Etc.dict0, pu(["V": "gal/min"])) })
+    }
+  }
+
+  ** Wrong behaviour caught: two products compared after only one of them
+  ** was converted.
+  Void testProductsConvertedByDifferentFactorsRefuse()
+  {
+    resolve(lib, "ProTwo")
+    verifyRefuses(["different factors"], |->Obj?| { return resolve(lib, "ProTwo", Etc.dict0, pu(["V": "gal/min"])) })
   }
 
   ** Wrong behaviour caught: a product of a temperature and a flow accepted
