@@ -12,7 +12,7 @@ We replayed all 17 controller instances in MBL 14.0.0's 14 air-side Guideline 36
 
 # Prerequisites
 
-- **Haxall with the `hx.comps` additions.** The libraries and the resolver need Haxall main after the v4.0.7 release with the `hx.comps` changes of the pull requests haxall/haxall #138 to #152. Haxall v4.0.7 alone is not enough. Those pull requests are proposals; Haxall's maintainers may address the same issues their own way, so this names the pull request branches as of this commit, not a future Haxall release.
+- **Haxall with the `hx.comps` additions.** The libraries and the resolver need Haxall main after the v4.0.7 release with the `hx.comps` changes of the pull requests haxall/haxall #138 to #152. Haxall v4.0.7 alone is not enough. Those pull requests were closed without being merged, so this names their branches in a fork, not a Haxall release.
 
   The published counts were made with the branch `hxcomps/08b-proof-varpulse` of `github.com/lincolnharmer/haxall` at commit `411b33e5d8d81332080f47c940888e448cd7b6f0`. It is Haxall main at `6d54a9be` with thirteen of the fifteen pull requests stacked on it: #138, #139, #141, #142 and #144 to #152. The other two, #140 (the Latch clock) and #143 (the NumberSelect and StrSelect out types), are separate branches off main and are not in that commit. The counts have not been checked with them merged.
 
