@@ -239,7 +239,7 @@ class UnitRulesTest : ResolveTestBase
   ** reported as a missing value, with no word of the enable condition.
   Void testDefaultReadingDisabledParameterSaysWhy()
   {
-    verifyRefuses(["the default of parameter b reads q", "enable condition (not mode) is false"], |->Obj?| { return resolve(lib, "P18") })
+    verifyRefuses(["the default of parameter b reads q", "enable condition (not mode) of q is false"], |->Obj?| { return resolve(lib, "P18") })
   }
 
   ** Wrong behaviour caught (S4): a unit-group conflict that names only the

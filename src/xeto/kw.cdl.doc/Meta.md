@@ -8,7 +8,7 @@ license:    Licensed under the Academic Free License version 3.0
 
 # Overview
 
-`kw.cdl` declares 65 meta tags, in `meta.xeto`. Every generated spec in the four libraries draws its CDL meta from this set. This chapter lists them all, grouped. `meta.xeto` holds the exact rule behind each one.
+`kw.cdl` declares 65 meta tags, in `meta.xeto`. Every generated spec in the five libraries draws its CDL meta from this set. This chapter lists them all, grouped. `meta.xeto` holds the exact rule behind each one.
 
 The specs also carry standard Xeto and `sys.comp` meta that `kw.cdl` does not declare: `abstract`, `key`, `unit`, `quantity`, `unitless`, `minVal`, `maxVal`, `transient`, `readonly` and `link`.
 

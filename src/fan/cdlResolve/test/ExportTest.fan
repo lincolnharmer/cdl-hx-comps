@@ -96,7 +96,20 @@ class ExportTest : ResolveTestBase
          }
          R18: kw.cdl::CdlBlock {
            x: hx.comps::StatusNumber? <cdlInput, cdlName:"x", cdlType:"Real">
+           a_2: kw.cdl.comps::AbsValue? <cdlInstance, cdlName:"a[2]", cdlOf:@kw.cdl::cdl-RealsAbs> { inA: <link:"x"> }
+         }
+         R24: kw.cdl::CdlBlock {
+           x: hx.comps::StatusNumber? <cdlInput, cdlName:"x", cdlType:"Real">
            a_1: kw.cdl.comps::AbsValue? <cdlInstance, cdlName:"a[1]", cdlOf:@kw.cdl::cdl-RealsAbs> { inA: <link:"x"> }
+           a_2: kw.cdl.comps::Sine? <cdlInstance, cdlName:"a[2]", cdlOf:@kw.cdl::cdl-RealsSin> { inA: <link:"x"> }
+         }
+         E: kw.cdl::CdlBlock {
+           mat: List? <cdlParam, cdlName:"mat", cdlType:"Integer", cdlArraySize:"(:,:)">
+           v: List? <cdlInput, cdlName:"v", cdlType:"Boolean", cdlArraySize:"(2)">
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"any.y">
+           g_1: kw.cdl.comps::BoolDelay? <cdlInstance, cdlName:"g[1]", cdlOf:@kw.cdl::cdl-LogicalTrueDelay> { in: <link:"v[1]">, onDelay: 1sec, offDelay: 0sec }
+           g_2: kw.cdl.comps::BoolDelay? <cdlInstance, cdlName:"g[2]", cdlOf:@kw.cdl::cdl-LogicalTrueDelay> { in: <link:"v[2]">, onDelay: 2sec, offDelay: 0sec }
+           any: kw.cdl::LogicalMultiOr? <cdlInstance, cdlName:"any", cdlOf:@kw.cdl::cdl-LogicalMultiOr, cdlBind:{nin:"2"}> { u_1: <link:"g_1.out">, u_2: <link:"g_2.out"> }
          }
          R19: S { tim: Number? <cdlParam, cdlName:"tim", cdlType:"Real", cdlUnit:"s"> "15min" }
          R20: S { tim: Number? <cdlParam, cdlName:"tim", cdlType:"Real", cdlUnit:"s", maxVal:"15min"> "1" }
@@ -181,7 +194,7 @@ class ExportTest : ResolveTestBase
   ** exports, or that loses its MBL name.
   Void testEveryG36Composite()
   {
-    libs := ["kw.cdl.g36.common", "kw.cdl.g36.ahu", "kw.cdl.g36.terminal"]
+    libs := ["kw.cdl.g36.common", "kw.cdl.g36.ahu", "kw.cdl.g36.terminal", "kw.cdl.g36.plant"]
     ns := XetoEnv.cur.resolveNamespace(libs)
     count := 0
     libs.each |name|
@@ -194,7 +207,24 @@ class ExportTest : ResolveTestBase
         count++
       }
     }
-    verifyEq(count, 116)
+    verifyEq(count, 189)
+  }
+
+  ** Wrong behaviour caught: the elements the generator writes as children of
+  ** their own exported as so many instances CDL never declared, a value of
+  ** one element lost, a link into or out of one element written to the whole
+  ** array, or a matrix with no size exported as a vector.
+  Void testElements()
+  {
+    n := nodes(lib.spec("E"))
+    verifyEq(n[".mat"]["S231:numberDimensions"], 2)
+    verify(!n[".mat"].containsKey("S231:sizeOfDimensions"))
+    verifyEq(refs(n[""], "containsBlock").sort, ["E.any", "E.g"])
+    verifyEq(n[".g"]["S231:sizeOfDimensions"], "(2)")
+    verifyEq(n[".g.delayTime"]["S231:value"], "{1,2}")
+    verifyEq(refs(n[".v%5B2%5D"], "isConnectedTo"), ["g%5B2%5D.u"])
+    verifyEq(refs(n[".g%5B2%5D.y"], "isConnectedTo"), ["any.u%5B2%5D"])
+    verifyNull(n[".g%5B2%5D.delayTime"])
   }
 
   ** Wrong behaviour caught: a wire pointing the wrong way, or the Pre a
@@ -266,7 +296,8 @@ class ExportTest : ResolveTestBase
       "R15": ["n.in", "both a link and a value"],
       "R16": ["p2.u is driven by both"],
       "R17": ["feed der_k", "whenNull"],
-      "R18": ["a_1 is one element of a CDL array instance", "a[1]"],
+      "R18": ["the elements of a are not every one of its size [2]"],
+      "R24": ["the elements of a differ in @type"],
       "R19": ["parameter tim is 15min", "no unit"],
       "R20": ["max of", "15min", "no unit"],
       "R21": ["v is an array with no size"],

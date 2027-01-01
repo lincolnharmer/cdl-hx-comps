@@ -29,7 +29,7 @@ The rule:
 | `1/K`, `s/K` | `cdlUnit` or `cdlUnitInferred` only. Neither is in the unit database. |
 | none | Neither `unit` nor `unitless`. A generic connector serves every quantity, and its unit is set per instance. |
 
-These are the only CDL units the four libraries use. `cdlUnit` is MBL's declared unit, except where `cdlUnitOverride` records a correction, and `cdlQuantityKind` is the QUDT kind CXF writes. A slot with an inferred unit carries it in `cdlUnitInferred` instead of `cdlUnit` (below).
+These are the only CDL units the five libraries use. `cdlUnit` is MBL's declared unit, except where `cdlUnitOverride` records a correction, and `cdlQuantityKind` is the QUDT kind CXF writes. A slot with an inferred unit carries it in `cdlUnitInferred` instead of `cdlUnit` (below).
 
 **Why no `unit` on converted slots.** `xeto fits` checks `unit` by exact match. A slot that a resolver shows in a °F, inH₂O or cfm point would carry `unit:"K"` and refuse the converted value. So those slots carry `quantity` instead, which `fits` checks against the value's own unit.
 
@@ -155,6 +155,39 @@ gai_inX2: hx.comps::NumberConst? <cdlFeed:"gai.inX2", cdlLiteralUnits:{out:"K"},
 ```
 
 The resolver writes `chaRat` in seconds, unconverted. It converts the 1 K point with the unit group of `u`, named by `cdlUnitGroup`, as a difference: 1.8 Fahrenheit degrees on a Fahrenheit building. The comp does not convert it, because `Line` refuses a difference beside an absolute value. 540 s per kelvin then acts as 300 s per Fahrenheit degree.
+
+# Products and quotients
+
+The engine gives a product or a quotient a unit by its own arithmetic, and that is not always the unit CDL declares. The chiller plant has three cases:
+- a flow over a flow is a ratio, and the engine labels it with an invented unit;
+- a load in watts times `1/desCap` is a part load ratio, and the engine leaves it in watts;
+- a flow times a temperature difference times a heat capacity is a power, and the engine has no watts for it.
+
+Left alone, the next comp that compares the result with a plain number faults. So the resolver puts a `Line` after such a comp, with `cdlPart` `ratio`. The `Line` passes the value on in the unit CDL declares.
+
+Point units work through a product too. With a chilled water flow in gal/min and temperatures in °F, the `Line` takes the scale of both conversions, and a load comes out in W, or in kW where its point is in kW. A test runs a two-chiller plant for two hours of model time with its points in SI, and again with them in °F, gal/min, psi and kW. Every output agrees within 1e-7.
+
+Four cases refuse, because no scale is right for them:
+- a product with a temperature that is not a difference, in a converted unit;
+- a limit compared with a product that has no declared unit, when the product is made from converted points;
+- a connector with no declared unit that such a product reaches;
+- two products converted by different factors that meet in one group with no declared unit.
+
+The differences of a few plant parameters, such as `TDif`, are recorded decisions. MBL declares them in K, with no quantity that says they are differences. `src/gen/quantities-plant.json` lists each one with its reason.
+
+# Blocks with no unit rule
+
+Some blocks work out a new number from a value, and no unit rule ties the two: a square root, an exponential, a logarithm, the trigonometric functions, a derivative, an integral, and a Real rounded to an Integer. The root of a pressure in psi is not the root of the same pressure in Pa, so a limit that MBL wrote for the one is wrong for the other. The resolver refuses a point unit that would convert a value on either side of such a block, and names the block. It refuses the same way for:
+- `LimitSlewRate` and `Ramp` on a converted value, since their rate is in the unit of the input per second;
+- the output of the enthalpy block. Its temperature may be in any temperature unit, because that comp reads the unit.
+
+A conversion that leaves the number as it is passes: a difference in °C, and a slew rate with its point in °C.
+
+Keep any other such point in SI, or convert it outside the sequence.
+
+No generated sequence met this. All 192 controller instances of the validation harness, and the other sequences at their defaults, were resolved in SI, and again with their points in °F, cfm or gal/min, inH₂O or psi, and kW. This was done once, and no script here repeats it. Two of those 297 were refused, for other reasons. `ChillerLifts` on its own has two outputs in K that MBL does not say are differences; the whole plant resolves. `ModeAndSetPoints` needs more parameters than the sweep gave it, and resolves with them.
+
+Two things are not caught. `Round` rounds to a number of digits in the unit of the point, so in °F it does not give quite what it gives in K. And the time a timer gives stays in seconds when its output point is in minutes: the value says `sec`, and the point says `min`. No Guideline 36 sequence here uses `Round`.
 
 # Bounds on converted slots
 

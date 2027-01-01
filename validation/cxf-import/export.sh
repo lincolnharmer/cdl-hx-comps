@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# export.sh <work dir>: write this repo's 116 Guideline 36 sequences as CXF into <work dir>/exports, with cdlExport.
+# export.sh <work dir>: write this repo's Guideline 36 sequences as CXF with cdlExport, the 116 air-side ones into
+# <work dir>/exports and the chiller plant's 73 into <work dir>/exports/plant.
 # The round trip test reads them: CDL_EXPORTS=<work dir>/exports pytest src/gen/test_cxf_corpora.py
 #
 # Environment: FAN_HOME, a stock Haxall 4.0.7 or SkySpark 4.0.7 directory. The build.sh of validation/mbl-g36 makes the

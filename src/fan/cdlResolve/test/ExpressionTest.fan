@@ -127,8 +127,8 @@ class ExpressionTest : Test
   }
 
   ** Wrong behaviour caught: a malformed fill or size, another function, a
-  ** list where a scalar is needed, a subscript or a literal nested past two
-  ** dimensions accepted (test_fill_and_size_refuse_what_they_must).
+  ** list where a scalar is needed, an element an array lacks or a literal
+  ** nested past two dimensions accepted (test_fill_and_size_refuse_what_they_must).
   Void testFillAndSizeRefuse()
   {
     verifyRefuses("fill(1, 2.5)")
@@ -140,14 +140,14 @@ class ExpressionTest : Test
     verifyRefuses("size(k, 2)", ["k": Obj?[1f]])
     verifyRefuses("size(n, 1)", ["n": 2f])
     verifyRefuses("size(fill(1, 2), 1)")
-    verifyRefuses("max(a, b)", ["a": 1f, "b": 2f])
+    verifyRefuses("abs(a)", ["a": 1f])
     verifyRefuses("k + 1", ["k": Obj?[1f]])
     verifyRefuses("-k", ["k": Obj?[1f]])
     verifyRefuses("k > 1", ["k": Obj?[1f]])
     verifyRefuses("k == k", ["k": Obj?[1f]])
     verifyRefuses("not k", ["k": Obj?[true]])
     verifyRefuses("k and true", ["k": Obj?[true]])
-    verifyRefuses("k[1]", ["k": Obj?[1f]])
+    verifyRefuses("k[2]", ["k": Obj?[1f]])
     verifyRefuses("{{{1}}}")
   }
 
@@ -174,8 +174,8 @@ class ExpressionTest : Test
   }
 
   ** Wrong behaviour caught: a ragged, over-deep or mixed literal, a stepped
-  ** or fractional range, a size past the second dimension, a subscript or a
-  ** list in arithmetic accepted (test_two_dimensional_forms_refuse_what_they_must).
+  ** or fractional range, a size past the second dimension, an element a
+  ** matrix lacks or a list in arithmetic accepted (test_two_dimensional_forms_refuse_what_they_must).
   Void testTwoDimensionalRefuse()
   {
     verifyRefuses("{{1},{2,3}}")
@@ -186,7 +186,7 @@ class ExpressionTest : Test
     verifyRefuses("1:2:3")
     verifyRefuses("1.5:3")
     verifyRefuses("size(m, 3)", ["m": Obj?[Obj?[1f]]])
-    verifyRefuses("m[1,2]", ["m": Obj?[Obj?[1f, 2f]]])
+    verifyRefuses("m[1,3]", ["m": Obj?[Obj?[1f, 2f]]])
     verifyRefuses("{1,2} + 1")
     verifyRefuses("m == m", ["m": Obj?[Obj?[1f]]])
   }
@@ -197,6 +197,8 @@ class ExpressionTest : Test
   {
     verifyEq(Expression.names("not a and b.c or true or a + d"), ["a", "b.c", "d"])
     verifyEq(Expression.names("if x then y else z"), ["x", "y", "z"])
+    verifyEq(Expression.names("sum({i*k for i in 1:j, j in 1:i})"), ["k", "j", "i"])
+    verifyEq(Expression.names("sum({if t[i] == a.B then n else 0 for i in 1:m}) + min(v)"), ["t", "a.B", "n", "m", "v"])
   }
 
   ** Wrong behaviour caught (R21): elseif refused for want of an else,

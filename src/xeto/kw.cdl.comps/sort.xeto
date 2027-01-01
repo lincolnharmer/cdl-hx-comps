@@ -1,0 +1,59 @@
+//
+// Copyright (c) 2027, kW Engineering
+// Licensed under the Academic Free License version 3.0
+//
+
+// One element of a list of numbers in sorted order, and where it stood.
+// CDL `Reals.Sort` gives the whole list, which no comp can, so the resolver
+// adds one of these per element, each reading every input.
+//
+// Equal numbers stand in the order Modelica's `Vectors.sort` leaves them,
+// which is not always the order they came in. A null input sets both outputs
+// to null. An invalid input is still sorted, and every input's status is
+// merged into both outputs.
+SortRank: HxComp {
+  // Input A
+  inA: StatusNumber? <summary, transient>
+
+  // Input B
+  inB: StatusNumber? <summary, transient>
+
+  // Input C
+  inC: StatusNumber? <summary, transient>
+
+  // Input D
+  inD: StatusNumber? <summary, transient>
+
+  // Input E
+  inE: StatusNumber? <transient>
+
+  // Input F
+  inF: StatusNumber? <transient>
+
+  // Input G
+  inG: StatusNumber? <transient>
+
+  // Input H
+  inH: StatusNumber? <transient>
+
+  // Input I
+  inI: StatusNumber? <transient>
+
+  // Input J
+  inJ: StatusNumber? <transient>
+
+  // The number that stands at `rank` once the inputs are sorted
+  out: StatusNumber? <summary, transient, readonly, output>
+
+  // The input it came from, 1 for `inA`
+  index: StatusNumber? <summary, transient, readonly, output>
+
+  // The number of inputs that are read
+  numInputs: Int <minVal:1, maxVal:10> 1
+
+  // The place in the sorted order, from 1
+  rank: Int <minVal:1, maxVal:10> 1
+
+  // Smallest first, or largest first
+  ascending: Bool "true"
+}

@@ -44,6 +44,12 @@ class ParamsTest : ResolveTestBase
            kT: hx.comps::NumberConst? <cdlInstance, cdlName:"kT", cdlOf:@kw.cdl::cdl-RealsSourcesConstant, cdlBind:{k:"T"}>
            kD: hx.comps::NumberConst? <cdlInstance, cdlName:"kD", cdlOf:@kw.cdl::cdl-RealsSourcesConstant, cdlBind:{k:"dT"}>
          }
+         P5: kw.cdl::CdlBlock {
+           lo: List? <cdlParam, cdlName:"lo", cdlType:"Real", cdlArraySize:"(2)", cdlDefault:"{1,5}">
+           hi: List? <cdlParam, cdlName:"hi", cdlType:"Real", cdlArraySize:"(2)", cdlMinExpr:"lo", cdlDefault:"{2,6}">
+           y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", transient, readonly, link:"k.out">
+           k: hx.comps::NumberConst? <cdlInstance, cdlName:"k", cdlOf:@kw.cdl::cdl-RealsSourcesConstant, cdlBind:{k:"hi[1]"}>
+         }
          |>
 
   Lib lib() { if (libRef == null) libRef = temp(src); return libRef }
@@ -112,5 +118,14 @@ class ParamsTest : ResolveTestBase
   Void testAbsoluteGivenAsDifferenceRefuses()
   {
     verifyRefuses(["parameter T is an absolute value", "a difference"], |->Obj?| { return resolve(lib, "P4", Etc.dict1("T", Number(70f, Unit("Δ°F")))) })
+  }
+
+  ** Wrong behaviour caught: a bound that is an array, one for each element,
+  ** passed over.
+  Void testBoundForEachElement()
+  {
+    two := |Float a, Float b->Dict| { Etc.dict1("hi", Obj?[Number(a), Number(b)]) }
+    resolve(lib, "P5", two(1f, 5f))
+    verifyRefuses(["parameter hi = 4", "below its minimum 5"], |->Obj?| { return resolve(lib, "P5", two(9f, 4f)) })
   }
 }

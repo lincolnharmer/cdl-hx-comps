@@ -23,7 +23,10 @@ class NullOutTest : HxCompTest
   }
 
   ** What a reader of the comp's out holds as its inA goes 1, null, 3
-  private StatusNumber?[] passNull(Str qname)
+  private StatusNumber?[] passNull(Str qname) { passAll(qname, [sn(1), null, sn(3)]) }
+
+  ** What a reader of the comp's out holds as its inA takes each value in turn
+  private StatusNumber?[] passAll(Str qname, StatusNumber?[] vals)
   {
     acc := StatusNumber?[,]
     TestHxCompContext().asCur |cx|
@@ -33,7 +36,7 @@ class NullOutTest : HxCompTest
       cs.root.add(a)
       cs.root.add(b)
       b.set("links", b.links.add("inA", Etc.link(a.id, "out")))
-      [sn(1), null, sn(3)].each |v|
+      vals.each |v|
       {
         a.set("inA", v)
         cs.execute
@@ -66,20 +69,33 @@ class NullOutTest : HxCompTest
     }
   }
 
-  ** A linked output that never had a value takes 0 or false, status ok
+  ** A linked output that never had a value stays null, and keeps its link: the
+  ** engine returns from a set of null on a slot with no value before it
+  ** removes anything.  The stock hx.comps::Add shows that it is the engine's
+  ** doing, not this lib's.
   Void testNoValueYet()
+  {
+    ["kw.cdl.comps::Add", "hx.comps::Add"].each |qname|
+    {
+      verifyEq(passAll(qname, [null, null, sn(3), sn(4)]), StatusNumber?[null, null, sn(3), sn(4)])
+    }
+  }
+
+  ** A Bool output with no value is null, not false, and a reader of it takes its own null rule
+  Void testNoValueYetBool()
   {
     TestHxCompContext().asCur |cx|
     {
-      a := createComp("Add")
       n := createComp("Not")
-      b := createComp("NumberSwitch")
-      [a, n, b].each |c| { cs.root.add(c) }
-      b.set("links", b.links.add("inTrue", Etc.link(a.id, "out")).add("inSwitch", Etc.link(n.id, "out")))
+      b := createComp("Not")
+      [n, b].each |c| { cs.root.add(c) }
+      b.set("links", b.links.add("in", Etc.link(n.id, "out")))
       cs.execute
-      verifyEq(a.get("out"), sn(0))
-      verifyEq(n.get("out"), sb(false))
+      verifyNull(n.get("out"))
       verifyNull(b.get("out"))
+      setAndExec(n, "in", sb(true))
+      verifyEq(n.get("out"), sb(false))
+      verifyEq(b.get("out"), sb(true))
     }
   }
 

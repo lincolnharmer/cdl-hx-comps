@@ -16,8 +16,10 @@ using hxComps
 **     and MatrixMax and MatrixMin one Maximum or Minimum tree per row or
 **     column;
 **   - routing (the replicators, VectorFilter, ExtractSignal) is wiring and
-**     makes no comp; Extractor is one select comp;
-**   - Sort and the TimeTables refuse by name: no comp runs them.
+**     makes no comp; Extractor is one select comp, or above 10 inputs one
+**     for each ten and a switch between them;
+**   - Sort is one SortRank comp per element;
+**   - the TimeTables refuse by name: no comp runs them.
 ** Every comp it makes carries the instance's path and a `cdlPart`.
 **
 internal class ArrayExpand
@@ -65,6 +67,7 @@ internal class ArrayExpand
       case "Routing.RealExtractor":
       case "Routing.IntegerExtractor":     return ["y": extractor("kw.cdl.comps::NumberSelect")]
       case "Routing.BooleanExtractor":     return ["y": extractor("kw.cdl.comps::BoolSelect")]
+      case "Reals.Sort":                   return sort
     }
     throw CdlResolveErr("${a.path}: $cls has no expansion onto comps (no comp runs it)")
   }
@@ -288,22 +291,68 @@ internal class ArrayExpand
     return u.copyFacts(Sig(eps, [nout]))
   }
 
-  ** A select comp: one-based, clamped, as Extractor is
+  static const Str[] tenIns := ["inA", "inB", "inC", "inD", "inE", "inF", "inG", "inH", "inI", "inJ"]
+
+  ** One-based and clamped, as Extractor is. A select comp takes ten inputs,
+  ** so more are read ten at a time, and a switch on the index takes the
+  ** group it falls in.
   private Sig extractor(Str qname)
   {
     nin := num("nin")
     u := input("u", [nin])
     if (nin == 1) return scalar(u.eps.first)
-    if (nin > 10) throw CdlResolveErr("${a.path}: $cls over $nin inputs: no select comp takes more than 10")
-    idx := input("index", Int[,])
-    fc := comp("${base}_sel", qname, "sel", UnitRule([["inA", "inB", "inC", "inD", "inE", "inF", "inG", "inH", "inI", "inJ", "out"]], null, Str[,], null, Str:Str[:]))
+    idx := input("index", Int[,]).eps.first
+    cur := select(u.eps[0..<nin.min(10)], idx, qname, "sel")
+    for (at := 10; at < nin; at += 10)
+    {
+      n := at / 10 + 1
+      less := comp("${base}_idx_$n", "kw.cdl.comps::Add", "idx.$n", UnitRule.none)
+      less.links["inA"] = FlatLink(idx)
+      less.links["inB"] = FlatLink(constNum("${base}_m$at", -at.toFloat, "offset.$n"))
+      past := comp("${base}_past_$n", "kw.cdl.comps::GreaterThan", "past.$n", UnitRule.none)
+      past.links["inA"] = FlatLink(idx)
+      past.links["inB"] = FlatLink(constNum("${base}_p$at", at.toFloat, "bound.$n"))
+      isBool := qname.endsWith("::BoolSelect")
+      swi := comp("${base}_swi_$n", "kw.cdl.comps::" + (isBool ? "BoolSwitch" : "NumberSwitch"), "swi.$n", UnitRule([["inTrue", "inFalse", "out"]], null, Str[,], null, Str:Str[:]))
+      swi.links["inSwitch"] = FlatLink(Ep(past.name, "out"))
+      swi.links["inTrue"] = FlatLink(select(u.eps[at..<nin.min(at + 10)], Ep(less.name, "out"), qname, "sel_$n"))
+      swi.links["inFalse"] = FlatLink(cur)
+      cur = Ep(swi.name, "out")
+    }
+    return scalar(cur)
+  }
+
+  private Ep select(Ep[] eps, Ep idx, Str qname, Str part)
+  {
+    if (eps.size == 1) return eps.first
+    fc := comp("${base}_$part", qname, part.replace("_", "."), UnitRule([tenIns.dup.add("out")], null, Str[,], null, Str:Str[:]))
     fc.vals["zeroBasedSelect"] = PVal.fixed(false)
-    fc.vals["numInputs"] = PVal.fixed(nin.max(3))
-    fc.links["select"] = FlatLink(idx.eps.first, false)
-    slots := ["inA", "inB", "inC", "inD", "inE", "inF", "inG", "inH", "inI", "inJ"]
-    u.eps.each |ep, i| { fc.links[slots[i]] = FlatLink(ep, false) }
+    fc.vals["numInputs"] = PVal.fixed(eps.size.max(3))
+    fc.links["select"] = FlatLink(idx, false)
+    eps.each |ep, i| { fc.links[tenIns[i]] = FlatLink(ep, false) }
     // a select takes at least 3 inputs: an index past 2 clamps to u[2], as CDL does
-    if (nin == 2) fc.links["inC"] = FlatLink(u.eps[1], false)
-    return scalar(Ep(fc.name, "out"))
+    if (eps.size == 2) fc.links["inC"] = FlatLink(eps[1], false)
+    return Ep(fc.name, "out")
+  }
+
+  ** One SortRank comp per element, each reading every input
+  private Str:Sig sort()
+  {
+    nin := num("nin")
+    if (nin > 10) throw CdlResolveErr("${a.path}: $cls over $nin inputs: the comp that runs it takes 10")
+    u := input("u", [nin])
+    y := Ep[,]
+    idx := Ep[,]
+    nin.times |k|
+    {
+      fc := comp("${base}_rank_${k+1}", "kw.cdl.comps::SortRank", "rank.${k+1}", UnitRule([tenIns.dup.add("out")], null, Str[,], null, ["index": "1"]))
+      fc.vals["numInputs"] = PVal.fixed(nin)
+      fc.vals["rank"] = PVal.fixed(k + 1)
+      fc.vals["ascending"] = PVal.fixed(a.env["ascending"] != false)
+      u.eps.each |ep, i| { fc.links[tenIns[i]] = FlatLink(ep) }
+      y.add(Ep(fc.name, "out"))
+      idx.add(Ep(fc.name, "index"))
+    }
+    return ["y": Sig(y, [nin]), "yIdx": Sig(idx, [nin])]
   }
 }

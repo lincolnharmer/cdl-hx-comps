@@ -8,7 +8,7 @@ license:    Licensed under the Academic Free License version 3.0
 
 # Overview
 
-`hx.comps` in Haxall 4.0.7 lacks 37 of the comps CDL needs. `kw.cdl.comps` holds them, and its own copy of each stock comp that a sequence could not use as it is. It is bound to the Fantom pod `cdlComps`. Both run beside an untouched `hx.comps`, on a stock Haxall 4.0.7 or SkySpark 4.0.7.
+`hx.comps` in Haxall 4.0.7 lacks 38 of the comps CDL needs. `kw.cdl.comps` holds them, and its own copy of each stock comp that a sequence could not use as it is. It is bound to the Fantom pod `cdlComps`. Both run beside an untouched `hx.comps`, on a stock Haxall 4.0.7 or SkySpark 4.0.7.
 
 A resolved sequence mixes the two libraries. Points, constants, the two conversions to a plain value and the folder come from `hx.comps`. Everything that computes comes from `kw.cdl.comps`. Values travel as the status types of `hx.comps`, so the comps of both libraries link to each other.
 
@@ -27,7 +27,7 @@ A resolved sequence mixes the two libraries. Points, constants, the two conversi
 
 # Where they come from
 
-Every comp but `BoolPre` and `NumberPre` comes from a fork of Haxall, [lincolnharmer/haxall](https://github.com/lincolnharmer/haxall/tree/hxcomps/08b-proof-varpulse): branch `hxcomps/08b-proof-varpulse` at commit `411b33e5d8d81332080f47c940888e448cd7b6f0`, and for the two selects branch `hxcomps/fix-select-out-types` at commit `20057b147`. The switches are as Haxall 4.0.7 has them. Each file keeps SkyFoundry's copyright and the AFL 3.0 notice, and its history block says it was carried here.
+Every comp but `BoolPre`, `NumberPre` and `SortRank` comes from a fork of Haxall, [lincolnharmer/haxall](https://github.com/lincolnharmer/haxall/tree/hxcomps/08b-proof-varpulse): branch `hxcomps/08b-proof-varpulse` at commit `411b33e5d8d81332080f47c940888e448cd7b6f0`, and for the two selects branch `hxcomps/fix-select-out-types` at commit `20057b147`. The switches are as Haxall 4.0.7 has them. Each file keeps SkyFoundry's copyright and the AFL 3.0 notice, and its history block says it was carried here.
 
 A comp keeps the name it has in the fork. If a Haxall release ever ships one of them, a graph moves to it by changing the library's name alone.
 
@@ -37,7 +37,7 @@ The comps behave as the fork's do, except in the four ways this chapter names: l
 
 The engine orders comps by their links, each after the comps it reads. It cannot order a loop of links. It then runs every comp of the loop, and every comp that reads from it, in the order of their ids. A value can wait several cycles on its way, and the wait changes with the ids.
 
-CDL breaks its loops with a `Logical.Pre` or a `Discrete.UnitDelay`. Here a `BoolPre` or a `NumberPre` takes that place. It has no link in. It names its source in the slot `from`, as `comp.slot`, and gives the value the source had at the end of the previous cycle:
+CDL breaks its loops with a `Logical.Pre` or a `Discrete.UnitDelay`, or settles them within one instant. Here a `BoolPre` or a `NumberPre` takes that place. It has no link in. It names its source in the slot `from`, as `comp.slot`, and gives the value the source had at the end of the previous cycle:
 
 ```
 pre1: kw.cdl.comps::BoolPre {
@@ -60,11 +60,11 @@ The engine of Haxall 4.0.7 removes a slot that is set to null, and drops the lin
 
 So where a doc says a null input sets `out` to null, two cases differ:
 - **No link reads `out`.** It goes null.
-- **A link reads `out`.** It keeps its value and its status. If it has no value yet, it takes 0 or false with status ok.
+- **A link reads `out`.** It keeps its value and its status. If it never had a value, it stays null, and its links stay too: the engine removes only a slot that holds something.
 
 What this means for you:
 - A held value looks like a fresh one. Its status is the old one, usually ok.
-- An input that has never had a value reads as 0 or false further down. Set every point input before the first execute.
+- An input that has never had a value gives nulls further down, until it has one. No comp makes up a 0 or a false for it. Still, set every point input before the first execute, so that no comp starts on a null.
 - **Never set a point input's `curVal` to null.** The point comps are the stock ones, so the null drops their links. When a point has no good value, set its last value with the status `fault`, `down`, `disabled` or `stale`. Each comp has a rule for an invalid status, given in its doc.
 
 # Cycles

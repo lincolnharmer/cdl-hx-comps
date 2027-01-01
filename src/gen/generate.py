@@ -3,13 +3,15 @@
 # Copyright (c) 2026, kW Engineering
 # Licensed under the Academic Free License version 3.0
 #
-"""Generate the open libs from the pinned CXF: kw.cdl/blocks.xeto and kw.cdl.g36.{common,ahu,terminal}/g36.xeto.
+"""Generate the open libs from the pinned CXF: kw.cdl/blocks.xeto and kw.cdl.g36.{common,ahu,terminal}/g36.xeto, and
+through plant.py kw.cdl.g36.plant/g36.xeto.
 
 Run from the repo root:
 
   python -X utf8 src/gen/generate.py                # regenerate src/xeto/kw.cdl*/ and the two reports in src/gen/
   python -X utf8 src/gen/generate.py --out DIR      # write a tree of the same shape under DIR: DIR/src/xeto/...
                                                     # and DIR/src/gen/...
+  python -X utf8 src/gen/generate.py --no-plant     # leave the plant lib, and its inputs, alone
   python -X utf8 src/gen/generate.py --no-fetch     # read MBL's .mo from the mbl_fetch.py cache only
   python -X utf8 src/gen/generate.py --collisions   # list generated slot names that are also Project Haystack ph
                                                     # tags, from ph_tags.json
@@ -93,12 +95,15 @@ def clause7():
 # meta. The G36 sample library splits by MBL package into three libs, so ahu and terminal each depend on common and
 # never on each other, which is G36's own direction. FanCoilUnits instantiates
 # AHUs.SingleZone.VAV.SetPoints.ModeAndSetPoints, so it sits in ahu.
-# Plants is in no lib: modelica-json crashes on 16 of its classes.
+# Plants has a lib of its own, PLANT_LIB, which plant.py generates from a later MBL and modelica-json: the pinned
+# modelica-json crashes on 16 of its classes.
 G36_LIBS = {"kw.cdl.g36.common": ("Generic", "Types", "ThermalZones", "VentilationZones", "ZoneGroups"),
             "kw.cdl.g36.ahu": ("AHUs", "FanCoilUnits"),
             "kw.cdl.g36.terminal": ("TerminalUnits",)}
-OPEN_LIBS = ("kw.cdl",) + tuple(G36_LIBS)
-# What each open lib may depend on: the CDL model, and common for ahu and terminal. Nothing else.
+PLANT_LIB = "kw.cdl.g36.plant"
+OPEN_LIBS = ("kw.cdl",) + tuple(G36_LIBS) + (PLANT_LIB,)
+# What each open lib may depend on: the CDL model, and common for ahu and terminal. Nothing else. The plant lib holds
+# every shared class it uses itself, as its own MBL version writes it, so it does not depend on common.
 # test_open_libs.py reads every lib.xeto in the repo against this.
 # kw.cdl depends on hx.comps and kw.cdl.comps, which hold the comps that run CDL. The G36 libs also name Project
 # Haystack point specs, so they depend on ph, ph.points and ph.points.x.
@@ -106,17 +111,19 @@ G36_DEPENDS = ("sys", "sys.comp", "hx.comps", "kw.cdl.comps", "kw.cdl", "ph", "p
 OPEN_DEPENDS = {"kw.cdl": ("sys", "sys.comp", "hx.comps", "kw.cdl.comps"),
                 "kw.cdl.g36.common": G36_DEPENDS,
                 "kw.cdl.g36.ahu": G36_DEPENDS + ("kw.cdl.g36.common",),
-                "kw.cdl.g36.terminal": G36_DEPENDS + ("kw.cdl.g36.common",)}
+                "kw.cdl.g36.terminal": G36_DEPENDS + ("kw.cdl.g36.common",),
+                PLANT_LIB: G36_DEPENDS}
 
 
 # Packages outside G36 and outside CDL whose classes a G36 sequence instantiates, by their name under OBC, and the
 # open lib that holds them. Utilities (PIDWithEnable, PIDWithInputGains) holds composites of CDL blocks that name no
-# G36 class, so common holds it: every G36 lib that can name one depends on common, and common depends on kw.cdl alone,
-# so no lib gains a depend and no dependency direction changes. A class held here is named from Buildings.Controls, so
-# its spec name keeps Obc (ObcUtilitiesPidWithEnable) and no G36 package can collide with it. regen_cxf.sh pins
-# none: no class the committed libs hold instantiates one.
-OBC_PACKAGES = {"Utilities": "kw.cdl.g36.common"}
+# G36 class. Only the plant classes instantiate one, so the plant lib holds it. A class held here is named from
+# Buildings.Controls, so its spec name keeps Obc (ObcUtilitiesPidWithEnable) and no G36 package can collide with it.
+OBC_PACKAGES = {"Utilities": PLANT_LIB}
 OBC_NAME_PREFIX = "Buildings.Controls."
+# The shared G36 classes the plant lib carries under another name, because its MBL writes them differently from the
+# one common is generated from: class path to spec name. plant.py fills it while it generates.
+CARRIED = {}
 
 
 def obc_package(cls):
@@ -132,6 +139,8 @@ def held(cls):
 
 def held_name(cls):
     """The spec name of a class a G36 lib holds."""
+    if cls in CARRIED:
+        return CARRIED[cls]
     return spec_name(cls, G36_PREFIX if cls.startswith(G36_PREFIX) else OBC_NAME_PREFIX)
 
 
@@ -139,6 +148,8 @@ def g36_lib(cls):
     """The open lib that holds a G36 class, by its first package under G36, or a class under OBC_PACKAGES."""
     if obc_package(cls) is not None:
         return OBC_PACKAGES[obc_package(cls)]
+    if cls in CARRIED or cls.startswith(G36_PREFIX + "Plants."):
+        return PLANT_LIB
     if not cls.startswith(G36_PREFIX):
         raise CxfError("%s is not a G36 class" % cls)
     pkg = cls[len(G36_PREFIX):].split(".", 1)[0]
@@ -260,7 +271,7 @@ class Inst:
         self.finals = finals or set()   # modifier names CXF marked S231:isFinal
         self.units = {}                 # sub-connector name -> CDL unit, MBL's per-instance `u1(unit="Pa")`
         self.size = size                # a vectorized instance name[size]: the size expression
-        self.dims = dims                # 1 for a vectorized instance; 2 is refused in a design class
+        self.dims = dims                # 1 or 2 for a vectorized instance
         self.cdl_name = name            # what cdlName writes: an unrolled element's is its CDL name, sub1[1]
         self.protected = False          # CXF S231:accessSpecifier "protected"
 
@@ -344,6 +355,12 @@ def _unit(node, doc):
     return UNITS[key]
 
 
+def modelica_unit(path, name, unit):
+    if unit not in MODELICA_UNITS:
+        raise CxfError("%s: %s has unit %s, which has no symbol in generate.MODELICA_UNITS" % (path, name, unit))
+    return MODELICA_UNITS[unit]
+
+
 def _qkind(node):
     q = _qudt(node, "hasQuantityKind")
     return None if q is None else (local(q["@id"]) if "#" in q["@id"] else q["@id"].rsplit("/", 1)[-1])
@@ -400,7 +417,7 @@ def _class_constants(ci):
     return env
 
 
-def _bound(raw, where, ci, env):
+def _bound(raw, where, ci, env, array=False):
     """One min or max as CXF writes it, as (number, constant expression, parameter expression).
 
     A literal is the number alone. An expression that names only CDL constants and the class's own constants
@@ -427,6 +444,8 @@ def _bound(raw, where, ci, env):
                            % (where, expr, ", ".join(missing), ci.path))
         return None, None, expr
     v = cxf.evaluate(expr, env, lambda n: _cdl_constant(n, ci.path))
+    if array and isinstance(v, list):
+        return None, None, expr                         # one number for each element
     if not isinstance(v, float):
         raise CxfError("%s: bound %s is not a number" % (where, expr))
     return v, (expr if names else None), None
@@ -613,6 +632,8 @@ def _split_bind(ci, text, shape, top=True):
     gives each element its item, and a fill of the instance's size or a scalar gives every element the same value."""
     if not shape:
         return [_scalar_bind(ci, text)]
+    if re.search(r"(?<![\w.])for(?![\w.])", text):
+        raise CxfError("is a comprehension, which is not split into elements; write its values out")
     items = brace_items(text)
     if items is None and top:
         m = re.fullmatch(r"\s*fill\s*\((.*)\)\s*", text, re.S)
@@ -884,7 +905,8 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
         if "[" in name:
             raise Unsupported("%s: parameter id %s carries a subscript" % (path, name))
         raw = doc.get(p, "value")
-        raw_size, size, dims = _array(doc, p, path, name, design, raw is not None)
+        # one that says how many dimensions it has needs no size: who uses the class gives the value (staMat[:,:])
+        raw_size, size, dims = _array(doc, p, path, name, design, raw is not None or doc.get(p, "numberDimensions") is not None)
         if isinstance(raw, list):                  # an array default: kept as text, typed by cdlArraySize
             val, expr = None, json.dumps(raw)
         else:
@@ -927,6 +949,9 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
                 raise CxfError("%s: parameter %s is %s in the CXF and %s in the json output" % (path, name, dtype, d.type))
             pm = ci.params[-1]
             pm.enable, pm.group, pm.tab, pm.value_in_reference = d.enable, d.group, d.tab, d.value_in_reference
+            if pm.raw_size is not None and pm.unit is None and d.unit is not None:
+                pm.unit = modelica_unit(path, name, d.unit)      # unit=fill("K", n), which CXF drops, as on a connector
+                pm.qkind = pm.qkind or d.quantity
             pm.quantity_mbl = quantity_mbl(pm.qkind, d)
             pm.unit, pm.unit_mbl = unit_override(path, name, pm.unit)
             pm.uinferred = infer_unit(path, name, pm.unit, pm.qkind)
@@ -953,10 +978,7 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
             if d is not None and unit is None and d.unit is not None:
                 # CXF writes no unit for an array connector declared `unit=fill("K", n)` (measured on MBL 14.0.0,
                 # ZoneGroups and the outdoor-air SumZone blocks); the json output keeps it.
-                if d.unit not in MODELICA_UNITS:
-                    raise CxfError("%s: connector %s has unit %s, which has no symbol in generate.MODELICA_UNITS"
-                                   % (path, cname, d.unit))
-                unit = MODELICA_UNITS[d.unit]
+                unit = modelica_unit(path, cname, d.unit)
             if d is not None and qkind is None and d.quantity is not None:
                 qkind = d.quantity
             uinferred = infer_unit(path, cname, unit, qkind)
@@ -992,8 +1014,8 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
     for x in ci.params + ci.conns:
         lo, hi = getattr(x, "raw_bounds", (None, None))
         where = "%s.%s" % (path, x.name)
-        lo, x.min_const, x.min_expr = _bound(lo, where, ci, env)
-        hi, x.max_const, x.max_expr = _bound(hi, where, ci, env)
+        lo, x.min_const, x.min_expr = _bound(lo, where, ci, env, x.raw_size is not None)
+        hi, x.max_const, x.max_expr = _bound(hi, where, ci, env, x.raw_size is not None)
         if isinstance(x, Param):
             x.vmin, x.vmax = lo, hi
         else:
@@ -1004,8 +1026,6 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
         binds, finals, units = {}, set(), {}
         iname = local(iid).rsplit(".", 1)[1]
         _, isize, idims = _array(doc, inode, path, iname, design)
-        if design and idims == 2:
-            raise CxfError("%s: instance %s has 2 dimensions; a vectorized instance has one" % (path, iname))
         for child in doc.ids(inode, "hasInstance"):
             if "[" in local(child).rsplit(".", 1)[1]:
                 # An indexed leaf (u[1]) is an endpoint modelica-json lists, never a modifier.
@@ -1044,9 +1064,10 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
 
 
 def _quoted(bind, decl, name, path):
-    """A string modifier with the single quotes CXF strips from it, from the json output: `'triAmo'`."""
+    """A string modifier with the single quotes CXF strips from it, from the json output: `'triAmo'`. The plant's
+    modelica-json leaves them."""
     text = decl.strings.get(name) if decl is not None else None
-    if text is None or "'" not in text:
+    if text is None or "'" not in text or bind == (None, text):
         return bind
     if bind[0] is not None or bind[1] != text.replace("'", ""):
         raise CxfError("%s: %s.%s is %r in the CXF and %r in the json output" % (path, decl.name, name, bind[1], text))
@@ -1151,16 +1172,17 @@ def drop_incomplete(classes, report):
     return dropped
 
 
-def load_classes(root, override=None, quantities=None):
+def load_classes(root, override=None, quantities=None, more=()):
     """Every class the generator knows, from the pinned CXF. `override` maps a class path to a CXF document (tests).
-    `quantities` adds a caller's decisions to quantities.json's, in its shape (add_quantities)."""
+    `quantities` adds a caller's decisions to quantities.json's, in its shape (add_quantities). `more` lists further
+    (cxf.Cxf, json output) pairs, one class each; a class in both is read from `more`."""
     override = override or {}
     docs = [cxf.Cxf.load(root / "kw.cdl/cdl-elementary.jsonld")]
     for f in g36_sources(root, "cxf"):
         docs.append(cxf.Cxf.load(f))
+    docs += [d for d, _ in more]
     decls, descs, bad_json, jclasses = {}, {}, {}, {}
-    for f in g36_sources(root, "json"):
-        jdoc = json.loads(f.read_text(encoding="utf-8"))
+    for jdoc in [json.loads(f.read_text(encoding="utf-8")) for f in g36_sources(root, "json")] + [j for _, j in more]:
         jclasses.update(mjson.classes(jdoc))
         cls = mjson.class_path(jdoc)
         descs[cls] = one_line(mjson.class_description(jdoc))
@@ -1614,7 +1636,8 @@ def emit_constants(path, c, stamp):
     for n in sorted(c["items"]):
         if c["items"][n][1]:
             lines.append("//   %s: %s" % (n, one_line(c["items"][n][1])))
-    lines.append("@%s: kw.cdl::CdlConstants {" % lower(spec_name(path, G36_PREFIX)))   # an instance name starts lower case
+    # an instance name starts lower case; CDL.Constants keeps its Cdl (cdlConstants)
+    lines.append("@%s: kw.cdl::CdlConstants {" % lower(spec_name(path, G36_PREFIX if held(path) else OBC)))
     lines.append("  cdlClass: " + xs(path))
     lines.append("  cdlType: " + xs(c["type"]))
     lines.append("  cdlConstants: {")
@@ -1712,13 +1735,12 @@ def point_unit(cls, name, unit):
 
 
 def infer_quantity(cls, name, unit, qkind, decl):
-    """The quantity of a K slot with no quantity kind, from MBL's displayUnit or a recorded decision; else None."""
+    """The quantity of a K slot with no quantity kind, from a recorded decision or MBL's displayUnit; else None. The
+    decision comes first: MBL writes displayUnit degC on a few differences too (SetpointController's TDif)."""
     if unit != "K" or qkind is not None or decl is None:
         return None
-    if decl.displayUnit in DISPLAY_QUANTITY:
-        return DISPLAY_QUANTITY[decl.displayUnit]
     rec = QUANTITY_DECISIONS.get(cls + "." + name)
-    return rec["quantity"] if rec else None
+    return rec["quantity"] if rec else DISPLAY_QUANTITY.get(decl.displayUnit)
 
 
 # A slot MBL declares with neither unit nor quantity, which its description and the connector or parameter it feeds
@@ -1976,7 +1998,19 @@ def emit_param(p, slot, classes, cls):
     if p.raw_size is not None:
         # An array parameter (for example MultiSum's k): typed as a List and never compiled.
         meta = ["cdlParam", "cdlName:" + xs(p.name), "cdlType:" + xs(_cdl_type(p.dtype)),
-                "cdlArraySize:" + xs(p.raw_size)] + ["cdlProtected"] * bool(p.protected) + ["cdlFinal"] * bool(p.final)
+                # a parameter with no size of its own (staMat[:,:]): the plant lib and an imported one say how many
+                # dimensions it has
+                "cdlArraySize:" + xs(p.raw_size or ("(%s)" % ",".join(":" * p.dims) if cls in OTHER_SPECS or held(cls)
+                                                    and g36_lib(cls) == PLANT_LIB else ""))]
+        meta += unit_meta(cls, p.name, p.unit, p.qkind, getattr(p, "qinferred", None),
+                          bool(getattr(p, "uinferred", None)), getattr(p, "uvia", None),
+                          quantity_mbl=getattr(p, "quantity_mbl", None))
+        meta += ["cdlProtected"] * p.protected + ["cdlFinal"] * p.final
+        # a List takes no minVal, so a bound that is a number goes out as the expression it is
+        meta += bound_meta(p)
+        for side, n in (("Min", p.vmin), ("Max", p.vmax)):
+            if n is not None:
+                meta.append("cdl%sExpr:%s" % (side, xs(fmt_num(n))))
         if p.expr is not None:
             meta.append("cdlDefault:" + xs(p.expr))
         meta += dialog_meta(p)
@@ -2213,6 +2247,8 @@ LIB_PRAGMAS = {
                           "hx.comps and kw.cdl.comps comps", "0.8.0"),
     "kw.cdl.g36.ahu": ("The AHUs and FanCoilUnits packages of LBNL's Guideline 36 sample library, generated from the "
                        "Modelica Buildings Library and wired from hx.comps and kw.cdl.comps comps", "0.8.0"),
+    PLANT_LIB: ("The Chillers package of LBNL's Guideline 36 sample library, generated from a commit of the Modelica "
+                "Buildings Library after its 14.0.0 release, and wired from hx.comps and kw.cdl.comps comps", "0.8.0"),
     "kw.cdl.g36.terminal": ("The TerminalUnits package of LBNL's Guideline 36 sample library, generated from the "
                             "Modelica Buildings Library and wired from hx.comps and kw.cdl.comps comps", "0.8.0"),
 }
@@ -2256,13 +2292,18 @@ def lib_xeto_files():
     return [LIBS + "/" + lib + "/lib.xeto" for lib in OPEN_LIBS]
 
 
+def stamp_line(stamp):
+    """MBL's version as a generated header names it, a release (14.0.0) or a branch and its date (master, 2026-12-23)."""
+    return stamp["mbl"] + (", %s" % stamp["mblDate"] if "mblDate" in stamp else "")
+
+
 def render(classes, paths, stamp, title, facts=None, emit=None):
     """A generated file: the header, then each class in `paths` through `emit` (emit_class by default)."""
     emit = emit or (lambda ci: emit_class(ci, classes, stamp, facts))
     lines = [COPYRIGHT, AFL_NOTICE, "//",
              "// %s" % title,
              "// GENERATED from MBL %s (%s) via modelica-json %s. Do not edit."
-             % (stamp["mbl"], stamp["mblCommit"][:8], stamp["modelicaJson"][:8]),
+             % (stamp_line(stamp), stamp["mblCommit"][:8], stamp["modelicaJson"][:8]),
              "// CXF carries no MBL version; the version above is pinned by the generator.",
              "// MBL's class names, descriptions and defaults are redistributed under MBL's license: see NOTICE.", ""]
     for p in paths:
@@ -2276,6 +2317,7 @@ def main(argv=None):
     ap.add_argument("--out", default=str(REPO))
     ap.add_argument("--collisions", action="store_true")
     ap.add_argument("--no-fetch", action="store_true")
+    ap.add_argument("--no-plant", action="store_true")
     a = ap.parse_args(argv)
     if a.collisions:
         print("\n".join(sorted(tag_collisions(REPO))))
@@ -2293,7 +2335,7 @@ def main(argv=None):
     if load_classes.report:
         print("left out, with reasons:\n  " + "\n  ".join(load_classes.report))
     out = pathlib.Path(a.out)
-    for lib in OPEN_LIBS:
+    for lib in [l for l in OPEN_LIBS if l != PLANT_LIB or not a.no_plant]:
         (out / LIBS / lib).mkdir(parents=True, exist_ok=True)
         # The hand-written header from the repo's lib.xeto, then the pragma render_pragma writes.
         header, _ = split_lib_xeto((REPO / LIBS / lib / "lib.xeto").read_text(encoding="utf-8"))
@@ -2365,13 +2407,17 @@ def main(argv=None):
     print("bounds: " + rep.split("\n")[[i for i, l in enumerate(rep.split("\n")) if l.startswith("all ")][0]].strip())
     print("kw.cdl: %d elementary block classes and %d enumerations; %s; left out: %d"
           % (len(elem), len(cdl_enums), "; ".join(counts), len(load_classes.report)))
+    if not a.no_plant:
+        import plant
+        plant.generate(out)
 
 
 # One phrase per G36 lib, after the lib name in its generated file's title.
 G36_TITLES = {"kw.cdl.g36.common": "the Generic, Types, ThermalZones, VentilationZones and ZoneGroups packages of "
                                    "LBNL's G36 sample library",
               "kw.cdl.g36.ahu": "the AHUs and FanCoilUnits packages of LBNL's G36 sample library",
-              "kw.cdl.g36.terminal": "the TerminalUnits package of LBNL's G36 sample library"}
+              "kw.cdl.g36.terminal": "the TerminalUnits package of LBNL's G36 sample library",
+              PLANT_LIB: "the Chillers package of LBNL's G36 sample library"}
 
 
 def check_lib_refs(lib, text):
@@ -2503,7 +2549,8 @@ def _count_line(c):
 
 def generated_files():
     """Every generated .xeto file, relative to the repo root."""
-    return [LIBS + "/kw.cdl/blocks.xeto", LIBS + "/kw.cdl/classes.xeto"] + [LIBS + "/" + lib + "/g36.xeto" for lib in G36_LIBS]
+    return [LIBS + "/kw.cdl/blocks.xeto", LIBS + "/kw.cdl/classes.xeto"] + [LIBS + "/" + lib + "/g36.xeto" for lib in G36_LIBS] \
+        + [LIBS + "/" + PLANT_LIB + "/g36.xeto"]
 
 
 def hx_rows(classes):
@@ -2849,8 +2896,10 @@ def compare(want, got, elementary=False):
         if g is None:
             continue
         wd, gd = _norm(w["default"]), _norm(g["default"])
-        if wd is not None and wd.startswith(OBC):
+        if wd is not None and wd.startswith(OBC) and gd != wd:
             wd = wd.rsplit(".", 1)[1]
+        if w["array"]:
+            wd, gd = _num_norm(wd), _num_norm(gd)
         try:
             same = float(wd) == float(gd)
         except (TypeError, ValueError):

@@ -11,7 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 osp() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 
-LIBS="kw.cdl.comps kw.cdl kw.cdl.g36.common kw.cdl.g36.ahu kw.cdl.g36.terminal kw.cdl.resolve"
+LIBS="kw.cdl.comps kw.cdl kw.cdl.g36.common kw.cdl.g36.ahu kw.cdl.g36.terminal kw.cdl.g36.plant kw.cdl.resolve"
 mkdir -p "$1"; WORK=$(cd "$1" && pwd); ENVD=$WORK/env
 rm -rf "$ENVD/src" "$ENVD/lib"
 mkdir -p "$ENVD/src/xeto" "$ENVD/src/fan" "$ENVD/lib/xeto" "$ENVD/lib/fan"

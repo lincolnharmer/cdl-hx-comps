@@ -210,7 +210,7 @@ class StructureTest : ResolveTestBase
   ** to run in the order of its comp ids.
   Void testUnbrokenLoopRefuses()
   {
-    verifyRefuses(["loop", "a", "b", "no Logical.Pre or UnitDelay"], |->Obj?| { return resolve(lib, "S7") })
+    verifyRefuses(["loop", "a", "b", "no Logical.Pre, UnitDelay"], |->Obj?| { return resolve(lib, "S7") })
   }
 
   ** Wrong behaviour caught: a loop through a UnitDelay that runs in the order

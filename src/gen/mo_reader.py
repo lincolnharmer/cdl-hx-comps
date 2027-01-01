@@ -96,17 +96,30 @@ def _decl(stmt):
         mods, k = _balanced(rest, 0)
         rest = rest[k:].strip()
     default = cond = None
-    # `= if c then a else b` is an if-expression default, not a conditional declaration (`... if c`): read it to
-    # the description string (Reheat Controller's heaCoi, MBL 14.0.0).
-    im = re.match(r"=\s*(if\b.*?)\s*(?=(\"\x00|$))", rest, re.S)
-    dm = im or re.match(r"=\s*(.*?)\s*(?=(\bif\b|\"\x00|$))", rest, re.S)
-    if dm:
-        default = dm.group(1).strip() or None
-        rest = rest[dm.end():].strip()
+    if rest.startswith("="):
+        k = _default_end(rest)
+        default = rest[1:k].strip() or None
+        rest = rest[k:].strip()
     cm = re.match(r"if\s+(.*?)\s*(?=(\"\x00|$))", rest, re.S)
     if cm:
         cond = cm.group(1).strip()
     return prefix, typ, name, mods, default, cond, array
+
+
+def _default_end(rest):
+    """Where the default that opens `rest` ends: at the description string, or at the `if` of a conditional
+    declaration. An `if` that opens the default (`= if c then a else b`, Reheat Controller's heaCoi) or sits in
+    brackets (`= sum({if i <= j then 1 else 0 for i in 1:n})`) is part of it."""
+    depth, body = 0, len(rest) - len(rest[1:].lstrip())
+    for m in re.finditer(r'[({\[]|[)}\]]|"\x00|\bif\b', rest):
+        t = m.group(0)
+        if t in "({[":
+            depth += 1
+        elif t in ")}]":
+            depth -= 1
+        elif depth == 0 and not (t == "if" and (m.start() == body or rest.startswith("if", body))):
+            return m.start()
+    return len(rest)
 
 
 UNIT_ATTRS = ("unit", "quantity", "displayUnit")
@@ -137,7 +150,7 @@ def _mods(mods, strs):
 
 
 # Modelica unit strings -> the Haystack symbols the generator writes (one symbol per unit).
-UNIT = {"m3/s": "m³/s", "degC": "°C", "1": "1"}
+UNIT = {"m3/s": "m³/s", "degC": "°C", "1": "1", "kg/m3": "kg/m³", "J/(kg.K)": "J/kg°K"}
 
 
 def is_extension_block(src):
@@ -226,7 +239,7 @@ def read(src, cls, root=None):
         fm = re.match(r'^fill\(\s*"([^"]*)"\s*,.*\)$', m.get("unit") or "", re.S)
         if fm:
             u = fm.group(1)          # an array's unit, `unit=fill("K", nZon)`: one unit for every element
-        if "parameter" in prefix:
+        if "parameter" in prefix or "constant" in prefix:
             if default is not None and re.match(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$", default) \
                     and not default.startswith("Buildings."):
                 # A relative enumeration literal (`CDL.Types.Smoothness.LinearSegments`, TimeTable.mo) is
@@ -235,7 +248,7 @@ def read(src, cls, root=None):
             if typ not in ("Real", "Integer", "Boolean", "String") and not typ.startswith("Buildings."):
                 typ = _scope(typ, cls, root)
             res["params"][name] = {"default": default, "unit": UNIT.get(u, u),
-                                   "protected": section == "protected", "type": typ,
+                                   "protected": section == "protected" or "constant" in prefix, "type": typ,
                                    "final": "final" in prefix, "array": array, "dialog": dialog}
         elif leaf_type in CONN and ".Interfaces." in "." + typ:
             res["inputs" if "Input" in leaf_type else "outputs"][name] = {

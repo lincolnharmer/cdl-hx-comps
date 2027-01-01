@@ -1,0 +1,29 @@
+//
+// Copyright (c) 2027, kW Engineering
+// Licensed under the Academic Free License version 3.0
+//
+// kw.cdl.g36.plant - the Plants.Chillers package of LBNL's Guideline 36
+// sample library: the controller of a primary-only chiller plant and every
+// class it uses. It comes from the master branch of MBL, not from the 14.0.0
+// release the other libs come from, because one of these classes
+// was corrected after that release. The shared classes it uses are carried here
+// as the master branch writes them. ASHRAE 231 links this sample library
+// informatively (A2.1). These specs are the sample's types, not
+// Guideline 36's text.
+//
+
+pragma: Lib <
+  doc: "The Chillers package of LBNL's Guideline 36 sample library, generated from a commit of the Modelica Buildings Library after its 14.0.0 release, and wired from hx.comps and kw.cdl.comps comps"
+  version: "0.8.0"
+  depends: {
+    { lib: "sys" }
+    { lib: "sys.comp" }
+    { lib: "hx.comps" }
+    { lib: "kw.cdl.comps" }
+    { lib: "kw.cdl" }
+    { lib: "ph" }
+    { lib: "ph.points" }
+    { lib: "ph.points.x" }
+  }
+  publish: {"/NOTICE"}
+>

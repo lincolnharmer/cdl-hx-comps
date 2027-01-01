@@ -183,7 +183,7 @@ RealsMultiSum: CdlBlock <cdlClass:"Buildings.Controls.OBC.CDL.Reals.MultiSum", a
 
 The array classes keep their state facts as meta on the spec. Their `CdlClass` instance names the spec as `comp`, with grade `array`.
 
-No comp runs `Sort` or the three `TimeTable` classes. No Guideline 36 sequence outside Plants uses them.
+No one comp runs `Sort`. The resolver expands it onto `kw.cdl.comps::SortRank`, one comp per output, for up to 10 inputs. Only the chiller plant uses it. No comp runs the three `TimeTable` classes, and no Guideline 36 sequence uses them.
 
 # Composed classes
 

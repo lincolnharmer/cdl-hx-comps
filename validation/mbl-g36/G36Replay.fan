@@ -9,8 +9,9 @@
 // time and an input CSV computed from the validation model's source blocks. Each step: apply the CSV row for this
 // time, setting a point input only when its value changes; set the closed-loop inputs from the feedback blocks;
 // move the clock to start + t; execute the comp space once; read the point outputs; update the feedback blocks
-// (the validation model's own Not, Timer and Latch, in MBL semantics, on this step's outputs, so a loop through
-// the validation model carries one step of delay). Writes:
+// (the validation model's own blocks, in MBL semantics, on this step's outputs, so a loop through the validation
+// model carries one step of delay). A plant model's loops run through Logical.Pre, which takes no time, so there the
+// last three are repeated at one time until no closed-loop input changes. Writes:
 //   trace.csv    every recorded column on every step within `window` steps of a reference grid or raw time, and two
 //                steps either side of every event (a change logged in changes.csv or events.csv)
 //   events.csv   every change of every Boolean comp in the graph: the model's events, as Dymola stores events
@@ -72,47 +73,122 @@ class FbBlock
   Str type := ""
   Str:Obj? params := [:]
   Str:Str inputs := [:]
-  // state
-  Bool y := false
+  // state; x and y are a Bool as 1 and 0
+  Float y := 0f
   Bool passed := false
   Float entry := 0f
-  Bool prevU := false
-  Bool prevClr := false
+  Float prevU := 0f
+  Float prevClr := 0f
+  Float held := 0f
   Bool inited := false
-  Float yReal := 0f
 
-  Obj? out(Str port) { port == "passed" ? passed : (type == "Timer" && port == "y" ? yReal : y) }
+  Obj out(Str port) { port == "passed" ? passed : (isBool ? y > 0.5f : y) }
 
-  Void update(Float t, |Str->Obj?| read)
+  private once Bool isBool()
   {
+    ["Not", "Latch", "Pre", "Or", "And", "MultiOr", "FallingEdge", "TrueDelay", "TrueFalseHold", "StatusEmulator", "BooleanScalarReplicator"].contains(type)
+  }
+
+  ** The output before the first step
+  Void init()
+  {
+    if (type == "Pre") y = param("pre_u_start")
+    if (type == "UnitDelay" || type == "TriggeredSampler") { y = param("y_start"); held = y }
+  }
+
+  ** True for a block that only computes from its inputs
+  once Bool isPlain()
+  {
+    ["Not", "Or", "And", "MultiOr", "Switch", "BooleanScalarReplicator", "IntegerToReal", "RealToInteger", "AddParameter", "MultiplyByParameter", "Add", "Subtract", "Max"].contains(type)
+  }
+
+  Float param(Str n) { toF(params[n]) }
+
+  ** One pass over the block at time t. `pass` counts the passes at this time from 0: a sample is taken on the first,
+  ** and at the start time on the first two, as initialization and the first event each take one.
+  Void update(Float t, Int pass, Bool start, |Str->Obj?| read)
+  {
+    in := |Str n->Float| { toF(read(inputs[n])) }
+    b := |Bool x->Float| { x ? 1f : 0f }
     switch (type)
     {
-      case "Not":
-        y = !toB(read(inputs["u"]))
+      case "Not": y = 1f - in("u")
+      case "Or":  y = in("u1").max(in("u2"))
+      case "And": y = in("u1").min(in("u2"))
+      case "MultiOr": y = inputs.keys.reduce(0f) |Float r, n->Float| { r.max(in(n)) }
+      case "Switch": y = in("u2") > 0.5f ? in("u1") : in("u3")
+      case "Pre":
+      case "BooleanScalarReplicator":
+      case "IntegerToReal": y = in("u")
+      case "RealToInteger": u := in("u"); y = u > 0f ? (u + 0.5f).floor : (u - 0.5f).ceil
+      case "AddParameter": y = in("u") + param("p")
+      case "MultiplyByParameter": y = in("u") * param("k")
+      case "Add": y = in("u1") + in("u2")
+      case "Subtract": y = in("u1") - in("u2")
+      case "Max": y = in("u1").max(in("u2"))
+      case "FallingEdge":
+        u := in("u"); if (!inited) prevU = param("pre_u_start")
+        y = b(u < 0.5f && prevU > 0.5f)
+        inited = true; prevU = u
+      case "TriggeredSampler":
+        trig := in("trigger")
+        if (trig > 0.5f && prevU < 0.5f && inited) y = in("u")
+        inited = true; prevU = trig
+      case "ZeroOrderHold":
+        if (samples(t, pass, start)) y = in("u")
+      case "UnitDelay":
+        if (samples(t, pass, start)) { u := in("u"); y = held; held = u }
+      case "TrueDelay":
+        u := in("u"); d := param("delayTime")
+        if (!inited) { entry = params["delayOnInit"] == true ? t + d : t - 1000f; y = params["delayOnInit"] == true && d > 0f ? 0f : u }
+        else if (u > 0.5f && prevU < 0.5f) { entry = t + d; y = b(d <= 0f) }
+        else if (u < 0.5f) y = 0f
+        else if (t >= entry - 1e-9f) y = u
+        inited = true; prevU = u
+      case "TrueFalseHold":
+        u := in("u")
+        if (!inited) { y = u; entry = t }
+        else if (u != y && t >= entry + (y > 0.5f ? param("trueHoldDuration") : (params["falseHoldDuration"] == null ? param("trueHoldDuration") : param("falseHoldDuration"))) - 1e-9f) { y = u; entry = t }
+        inited = true
+      case "StatusEmulator":
+        u := in("y1")
+        if (u == y) passed = false
+        else
+        {
+          if (!passed) { passed = true; entry = t }
+          if (t >= entry + param("delayTime") - 1e-9f) { y = u; passed = false }
+        }
       case "Timer":
-        u := toB(read(inputs["u"]))
-        th := ((Num)params["t"]).toFloat
+        u := in("u") > 0.5f
+        th := param("t")
         if (!inited) { entry = t; passed = th <= 0f; inited = true }
-        else if (u && !prevU) { entry = t; passed = th <= 0f }
+        else if (u && prevU < 0.5f) { entry = t; passed = th <= 0f }
         else if (u && t >= th + entry) passed = true
-        else if (!u && prevU) passed = false
-        yReal = u ? t - entry : 0f
-        prevU = u
+        else if (!u && prevU > 0.5f) passed = false
+        y = u ? t - entry : 0f
+        prevU = b(u)
       case "Latch":
-        u := toB(read(inputs["u"])); clr := toB(read(inputs["clr"]))
-        if (!inited || (u && !prevU) || (clr && !prevClr)) y = !clr && u
+        u := in("u"); clr := in("clr")
+        if (!inited || (u > prevU) || (clr > prevClr)) y = b(clr < 0.5f && u > 0.5f)
         inited = true; prevU = u; prevClr = clr
       default: throw Err("feedback block type $type")
     }
   }
 
-  static Bool toB(Obj? v)
+  private Bool samples(Float t, Int pass, Bool start)
   {
-    if (v is Bool) return v
-    if (v is StatusBool) return ((StatusBool)v).val
-    if (v is Num) return ((Num)v).toFloat > 0.5f
-    if (v is StatusNumber) return ((StatusNumber)v).num.toFloat > 0.5f
-    throw Err("not a boolean: $v")
+    if (pass > (start ? 1 : 0)) return false
+    q := t / param("samplePeriod")
+    return start || (q - q.round).abs < 1e-7f
+  }
+
+  static Float toF(Obj? v)
+  {
+    if (v is Bool) return v == true ? 1f : 0f
+    if (v is StatusBool) return ((StatusBool)v).val ? 1f : 0f
+    if (v is Num) return ((Num)v).toFloat
+    if (v is StatusNumber) return ((StatusNumber)v).num.toFloat
+    throw Err("no value: $v")
   }
 }
 
@@ -134,7 +210,7 @@ class G36Replay
   Int runOne(Str file)
   {
     sc := (Str:Obj?)JsonInStream(File.os(file).in).readJson
-    ns := XetoEnv.cur.resolveNamespace(["kw.cdl.g36.terminal", "kw.cdl.g36.ahu"])
+    ns := XetoEnv.cur.resolveNamespace(["kw.cdl.g36.terminal", "kw.cdl.g36.ahu", "kw.cdl.g36.plant"])
     qn := sc["qname"].toStr
     params := Str:Obj[:]
     ((Str:Obj?)sc["params"]).each |v, k| { if (v != null) params[k] = toParam(v) }
@@ -142,7 +218,8 @@ class G36Replay
     echo("params: $params")
     t0 := Duration.now
     Dict? g := null
-    try g = CdlResolver(ns).resolve(qn, Etc.makeDict(params))
+    res := CdlResolver(ns)
+    try g = res.resolve(qn, Etc.makeDict(params))
     catch (CdlResolveErr e) { echo("REFUSED: $e.msg"); return 3 }
     x := CdlResolver.toXeto(ns, g)
     try CompSpace.uninstall; catch (Err e) {}
@@ -200,6 +277,7 @@ class G36Replay
     {
       // it.: a bare `params` here would assign the method's own params local
       b := FbBlock { it.name = d["name"]; it.type = d["type"]; it.params = d["params"]; it.inputs = d["inputs"] }
+      b.init
       fbs[b.name] = b
     }
     fbIn := (Str:Obj?)sc["feedbackInputs"]
@@ -207,6 +285,11 @@ class G36Replay
     Str:Obj? fbVal := [:]
     // a closed-loop input starts from MBL's own initial value where the reference records it, else false or 0
     fbIn.each |src, n| { iv := fbInit[n]; fbVal[n] = iv == null ? 0f : ((Num)iv).toFloat }
+    // a plant model's loops run through Logical.Pre and holds, which take no time in MBL: every time is iterated until
+    // no closed-loop input changes, as Modelica iterates an event, and each starts from its own block's start value
+    iterate := sc["iterate"] == true
+    if (iterate) initBlocks(fbs, curIn, rs.pending, hdr)
+    if (iterate) fbIn.each |src, n| { if (src.toStr.startsWith("blk:")) { p := src.toStr[4..-1].split('.'); fbVal[n] = FbBlock.toF(fbs[p[0]].out(p[1])) } }
 
     h := ((Num)sc["step"]).toFloat
     tEnd := ((Num)sc["tEnd"]).toFloat
@@ -228,11 +311,18 @@ class G36Replay
     alias := Str:Obj?[:]
     if (sc["alias"] != null) alias = sc["alias"]
     innerCols := Str:Comp[:]
+    innerSlot := Str:Str[:]
     cols.each |Str col|
     {
       if (!col.contains(".")) return
       a := alias[col]
       c := byPath[a != null ? a.toStr : col[0..<col.indexr(".")]]
+      if (iterate)
+      {
+        at := res.carrier(col)
+        if (at == null) { echo("WARN internal column " + col + ": this configuration has none"); return }
+        c = cs.root.get(at.split('.')[0]); innerSlot[col] = at.split('.')[1]
+      }
       if (c == null) { echo("WARN internal column " + col + ": no comp") }
       else { innerCols[col] = c }
     }
@@ -244,6 +334,37 @@ class G36Replay
     rs.trace.printLine("t," + cols.join(","))
     rs.chg = File.os(sc["changes"].toStr).out
     rs.chg.printLine("t,col,val")
+
+    // run the feedback blocks on the outputs as they stand; true when a closed-loop input changed
+    feedback := |Float t, Int pass, Bool first->Bool|
+    {
+      read := |Str ref->Obj?|
+      {
+        if (ref.startsWith("out:")) return outs[ref[4..-1]].get("in")
+        if (ref.startsWith("blk:")) { p := ref[4..-1].split('.'); return fbs[p[0]].out(p[1]) }
+        if (ref.startsWith("in:")) return curIn[ref[3..-1]]
+        throw Err(ref)
+      }
+      fbs.each |b| { b.update(t, pass, first, read) }
+      any := false
+      fbIn.each |src, n|
+      {
+        nv := FbBlock.toF(read(src))
+        if (nv == fbVal[n]) return
+        if (!iterate) echo("feedback $n = $nv at t=$t for the next step (" + fbs.vals.map |b->Str| { b.name + ":" + b.out("y") + "/" + b.passed } .join(" ") + ")")
+        fbVal[n] = nv
+        any = true
+      }
+      return any
+    }
+
+    // a diagnostic, never a validation: with G36_SETTLE set, the comps run again at one time until every Pre comp holds
+    // its source's value, so a Logical.Pre inside the sequence takes no time. A miss that goes away with it comes from
+    // the one step each Pre takes in the engine.
+    settle := Env.cur.vars["G36_SETTLE"] != null
+    Comp[] pres := [,]
+    cs.root.each |v, nm| { c := v as Comp; if (c != null && (c.spec.name == "BoolPre" || c.spec.name == "NumberPre")) pres.add(c) }
+    lastPre := Int:Obj?[:]
 
     faultSteps := Str:Int[:]
     nullSteps := Str:Int[:]
@@ -261,9 +382,22 @@ class G36Replay
         rs.pending = rs.inp.readLine
       }
       hdr.each |col, i| { if (i > 0 && ins[col] != null) setIn(ins[col], col, curIn[col], inUnit[col]) }
-      fbVal.each |v, n| { if (v != null) setIn(ins[n], n, v, inUnit[n]) }
       cx.now = start + Duration((tStart * 1e9f).round.toInt + k * hns)
-      cs.execute
+      for (pass := 0;; ++pass)
+      {
+        if (pass == 50) throw Err("the closed loop does not settle at t=$t")
+        fbVal.each |v, n| { if (v != null) setIn(ins[n], n, v, inUnit[n]) }
+        cs.execute
+        if (settle) pres.each |c, n| { lastPre[n] = c.get("out") }
+        for (i := 0; settle && i < 50; ++i)
+        {
+          cs.execute
+          moved := false
+          pres.each |c, n| { v := c.get("out"); if (lastPre[n] != v) { lastPre[n] = v; moved = true } }
+          if (!moved) break
+        }
+        if (!iterate || fbs.isEmpty || !feedback(t, pass, k == 0)) break
+      }
       // outputs
       outs.each |c, n|
       {
@@ -283,28 +417,11 @@ class G36Replay
         if (rs.lastLogged["in:"+n] != s) { rs.chg.printLine("${fmtT(t)},in:$n,$s"); rs.lastLogged["in:"+n] = s; rs.anyEvent = true }
       }
       if (logBools(rs.boolComps, rs.lastBool, rs.evo, t)) rs.anyEvent = true
-      row := fmtT(t) + "," + cols.map |col->Str| { ic := innerCols[col]; return ic != null ? fmt(ic.get("out")) : fmt(outs[col]?.get("in") ?: ins[col]?.get("curVal")) }.join(",")
+      row := fmtT(t) + "," + cols.map |col->Str| { ic := innerCols[col]; return ic != null ? fmt(ic.get(innerSlot[col] ?: "out")) : fmt(outs[col]?.get("in") ?: ins[col]?.get("curVal")) }.join(",")
       // rows go out around every grid and raw point, and two steps either side of every event
       rs.write(k, row, rec[k] == true)
-      // feedback blocks see this step's outputs; their outputs feed the next step
-      if (!fbs.isEmpty || !fbIn.isEmpty)
-      {
-        read := |Str ref->Obj?|
-        {
-          if (ref.startsWith("out:")) return outs[ref[4..-1]].get("in")
-          if (ref.startsWith("blk:")) { p := ref[4..-1].split('.'); return fbs[p[0]].out(p[1]) }
-          if (ref.startsWith("in:")) return curIn[ref[3..-1]]
-          throw Err(ref)
-        }
-        fbs.each |b| { b.update(t, read) }
-        fbIn.each |src, n|
-        {
-          v := read(src)
-          nv := v is Bool ? (((Bool)v) ? 1f : 0f) : (v is Float ? v : (v is StatusBool ? (((StatusBool)v).val ? 1f : 0f) : ((StatusNumber)v).num.toFloat))
-          if (nv != fbVal[n]) echo("feedback $n = $nv at t=$t for the next step (" + fbs.vals.map |b->Str| { b.name + ":" + b.y + "/" + b.passed } .join(" ") + ")")
-          fbVal[n] = nv
-        }
-      }
+      // without iteration the outputs feed the next step
+      if (!iterate && (!fbs.isEmpty || !fbIn.isEmpty)) feedback(t, 0, k == 0)
     }
     rs.trace.close
     rs.chg.close
@@ -351,6 +468,27 @@ class G36Replay
     out.printLine("step=" + sc["step"])
     out.printLine("started=" + DateTime.now.toIso)
     out.close
+  }
+
+  ** Before the first step: each plain block whose inputs are open loop, or come from a block that has its start value,
+  ** is computed, as Modelica's initialization does
+  static Void initBlocks(Str:FbBlock fbs, Str:Obj? curIn, Str? row, Str[] hdr)
+  {
+    row?.split(',')?.each |v, i| { if (i > 0) curIn[hdr[i]] = v.toFloat }
+    known := fbs.vals.findAll |b| { !b.isPlain }.map |b->Str| { b.name }
+    while (true)
+    {
+      more := fbs.vals.findAll |b|
+      {
+        !known.contains(b.name) && b.inputs.vals.all |r| { r.startsWith("in:") || (r.startsWith("blk:") && known.contains(r[4..-1].split('.').first)) }
+      }
+      if (more.isEmpty) return
+      more.each |b|
+      {
+        b.update(0f, 0, true) |r| { r.startsWith("in:") ? curIn[r[3..-1]] : fbs[r[4..-1].split('.')[0]].out(r.split('.')[1]) }
+        known.add(b.name)
+      }
+    }
   }
 
   static Obj toParam(Obj v)

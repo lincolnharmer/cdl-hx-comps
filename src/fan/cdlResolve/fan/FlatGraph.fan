@@ -191,6 +191,8 @@ internal class PVal
   Str? si
   ** The parameter whose declaration gave `si`, for a bound value
   Str? siFrom
+  ** The unit this number is counted per: W for a gain bound to 1/desCap
+  Str? per
   ** True for a temperature difference, false for an absolute temperature
   Bool? delta
   ** Never converted: a compound gain written in its numerator unit
@@ -204,7 +206,7 @@ internal class PVal
   PVal dup()
   {
     p := make(raw, convert, role, what)
-    p.si = si; p.siFrom = siFrom; p.delta = delta; p.unitFixed = unitFixed; p.onlyWithUnit = onlyWithUnit; p.written = written
+    p.si = si; p.siFrom = siFrom; p.per = per; p.delta = delta; p.unitFixed = unitFixed; p.onlyWithUnit = onlyWithUnit; p.written = written
     return p
   }
 

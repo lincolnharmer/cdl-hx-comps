@@ -2,7 +2,7 @@
 
 These Xeto libraries model the Control Description Language (CDL) of ANSI/ASHRAE Standard 231-2026 and LBNL's Guideline 36 sample library, which writes the ASHRAE Guideline 36 sequences in CDL. They run on a stock [Haxall](https://haxall.io/) 4.0.7 or SkySpark 4.0.7, where CDL runs on the component engine of `hx.comps`.
 
-The specs are generated from the Modelica Buildings Library (MBL) 14.0.0, LBNL's reference implementation of CDL, read through modelica-json. The generator is in this repo, under `src/gen`. See [Regenerating](#regenerating).
+The specs are generated from the Modelica Buildings Library (MBL), LBNL's reference implementation of CDL, read through modelica-json: MBL 14.0.0, and for the chiller plant a later commit of its master branch. The generator is in this repo, under `src/gen`. See [Regenerating](#regenerating).
 
 # Libraries
 
@@ -13,6 +13,7 @@ The specs are generated from the Modelica Buildings Library (MBL) 14.0.0, LBNL's
 | `kw.cdl.g36.common` | `sys`, `sys.comp`, `hx.comps`, `kw.cdl.comps`, `kw.cdl`, `ph`, `ph.points`, `ph.points.x` | Shared Guideline 36 types, constants and composites |
 | `kw.cdl.g36.ahu` | as `kw.cdl.g36.common`, and `kw.cdl.g36.common` | Guideline 36 air handler and fan coil sequences |
 | `kw.cdl.g36.terminal` | as `kw.cdl.g36.common`, and `kw.cdl.g36.common` | Guideline 36 terminal unit sequences |
+| `kw.cdl.g36.plant` | as `kw.cdl.g36.common` | Guideline 36 chiller plant sequences, for primary-only plants |
 | `kw.cdl.doc` | `sys` | Documentation |
 | `kw.cdl.resolve` | `sys`, `axon`, `hx` | The Axon functions `cdlResolve` and `cdlExport`, bound to the `cdlResolve` pod |
 
@@ -34,6 +35,8 @@ The sequences are MBL's as written, its bugs included. Two are known to matter: 
 - Java, as your Haxall or SkySpark needs it. Haxall 4.0.7 was tested on Java 21.
 
 Until January 2027 the comps came from a fork of Haxall, whose pull requests were closed without being merged. Everything here is version 0.8.0, alpha, and not released.
+
+The chiller plant is for primary-only plants. LBNL has not written the secondary pumps, rotation of lead and lag equipment, or the handling of a chiller that fails. It comes from MBL's master branch and not from a release, and it was checked by replay, not on a real plant. [Sequences](src/xeto/kw.cdl.doc/Sequences.md#the-chiller-plant) says what it covers.
 
 # Building
 
@@ -63,10 +66,10 @@ In bash, from an empty directory. On Windows use Git Bash.
    ```
    $FAN_HOME/bin/fan src/fan/cdlComps/build.fan
    $FAN_HOME/bin/fan src/fan/cdlResolve/build.fan
-   $FAN_HOME/bin/fan xeto build kw.cdl.comps kw.cdl kw.cdl.g36.common kw.cdl.g36.ahu kw.cdl.g36.terminal kw.cdl.resolve kw.cdl.doc
+   $FAN_HOME/bin/fan xeto build kw.cdl.comps kw.cdl kw.cdl.g36.common kw.cdl.g36.ahu kw.cdl.g36.terminal kw.cdl.g36.plant kw.cdl.resolve kw.cdl.doc
    ```
 
-   The last command must end with `Success`. It writes seven `.xetolib` files to `lib/xeto`, and the first two write `cdlComps.pod` and `cdlResolve.pod` to `lib/fan`.
+   The last command must end with `Success`. It writes eight `.xetolib` files to `lib/xeto`, and the first two write `cdlComps.pod` and `cdlResolve.pod` to `lib/fan`.
 
 4. Run the example. It resolves one small Guideline 36 sequence, runs it and prints its output. [Resolver](src/xeto/kw.cdl.doc/Resolver.md#running-a-graph) explains it.
 
@@ -94,17 +97,18 @@ Then enable them in a project, in Axon. Leave out a library the project already 
 
 ```
 libAdd(["hx.comps", "ph.points", "ph.points.x", "kw.cdl.comps", "kw.cdl", "kw.cdl.g36.common",
-  "kw.cdl.g36.ahu", "kw.cdl.g36.terminal", "kw.cdl.resolve"])
+  "kw.cdl.g36.ahu", "kw.cdl.g36.terminal", "kw.cdl.g36.plant", "kw.cdl.resolve"])
 ```
 
 After that, `cdlResolve("kw.cdl.g36.common::GenericTimeSuppression", {})` returns a sequence as a graph, and `cdlExport("kw.cdl.g36.common::GenericTimeSuppression")` returns it as CXF.
 
 # Regenerating
 
-The generator in `src/gen` rebuilds the four generated libraries (`kw.cdl`, `kw.cdl.g36.common`, `kw.cdl.g36.ahu`, `kw.cdl.g36.terminal`) from MBL 14.0.0. It is Python with no packages beyond the standard library; the tests need pytest. Run on the pinned versions, it writes `src/xeto/kw.cdl*/` byte for byte as committed.
+The generator in `src/gen` rebuilds the five generated libraries: `kw.cdl`, `kw.cdl.g36.common`, `kw.cdl.g36.ahu` and `kw.cdl.g36.terminal` from MBL 14.0.0, and `kw.cdl.g36.plant` from a later commit. It is Python with no packages beyond the standard library; the tests need pytest. Run on the pinned versions, it writes `src/xeto/kw.cdl*/` byte for byte as committed.
 
 The repo keeps no MBL source and no modelica-json output. The generator's inputs are rebuilt on each machine:
 - `regen_cxf.sh` runs modelica-json over MBL and writes its output into a source directory outside the repo, `~/.cache/kw-cdl/source` unless `KW_CDL_SOURCE` names another. It empties that directory first, so it refuses one inside the repo, and a non-empty one it did not write itself. It then checks every file against `src/gen/source_manifest.json`. A file missing, differing or unlisted stops it, naming the file. `generate.py` makes the same check before it reads anything.
+- `regen_plant.sh` does the same for the plant library, from its own two clones, into `~/.cache/kw-cdl/source-plant` or `KW_CDL_PLANT_SOURCE`, checked against `src/gen/source_manifest_plant.json`. `src/gen/stamp_plant.json` names the two commits.
 - `generate.py` downloads the 132 CDL `.mo` files it reads from MBL's repository at the release commit, into `~/.cache/kw-cdl/mbl` unless `KW_CDL_MBL_CACHE` names another, and checks each one against `src/gen/mbl_manifest.json`.
 
 Prerequisites:
@@ -113,6 +117,7 @@ Prerequisites:
 - git and bash (Git Bash on Windows).
 - A clone of [modelica-buildings](https://github.com/lbl-srg/modelica-buildings) at tag `v14.0.0`, commit `ad48324b74e9751e2e49dac5fe3c4dcb546755a2`.
 - A clone of [modelica-json](https://github.com/lbl-srg/modelica-json) at commit `5460add3b273286157412d8f5992493bd48ab061`. `regen_cxf.sh` copies `src/gen/package-lock.json` into it and runs `npm ci` there, which replaces its `node_modules`.
+- For the plant library, a second clone of each: modelica-buildings at commit `a81f60acc3fbf98909a3437970e68d2475cb419c` and modelica-json at commit `194db6d0dcebc41fbfe37662176eaa7728260b1c`. `generate.py --no-plant` leaves that library alone and needs neither.
 - Network access to github.com for the `.mo` download.
 
 From the repo root, in bash:
@@ -123,21 +128,27 @@ git -C ../mbl checkout ad48324b74e9751e2e49dac5fe3c4dcb546755a2
 git clone https://github.com/lbl-srg/modelica-json ../modelica-json
 git -C ../modelica-json checkout 5460add3b273286157412d8f5992493bd48ab061
 
+git clone https://github.com/lbl-srg/modelica-buildings ../mbl-plant
+git -C ../mbl-plant checkout a81f60acc3fbf98909a3437970e68d2475cb419c
+git clone https://github.com/lbl-srg/modelica-json ../modelica-json-plant
+git -C ../modelica-json-plant checkout 194db6d0dcebc41fbfe37662176eaa7728260b1c
+
 MBL_DIR=$PWD/../mbl MJ_DIR=$PWD/../modelica-json bash src/gen/regen_cxf.sh    # rebuild and check the inputs
+MBL_PLANT_DIR=$PWD/../mbl-plant MJ_PLANT_DIR=$PWD/../modelica-json-plant bash src/gen/regen_plant.sh
 python3 -X utf8 src/gen/generate.py                                             # write the libraries and reports
 python3 -X utf8 src/gen/class_facts.py                                          # write the facts cxf_import.py reads
 git status --short src                                                          # a regeneration changes nothing
 python3 -X utf8 src/gen/check_open_libs.py                                      # depends, notices, names
-MBL_DIR=$PWD/../mbl python3 -X utf8 -m pytest src/gen -q -p no:cacheprovider    # the generator's tests
+MBL_DIR=$PWD/../mbl MBL_PLANT_DIR=$PWD/../mbl-plant python3 -X utf8 -m pytest src/gen -q -p no:cacheprovider    # the generator's tests
 ```
 
 Where `python3` is not the Python 3 interpreter, as on many Windows installs, run `python` instead; `regen_cxf.sh` makes that choice itself. On Windows, give `KW_CDL_SOURCE` and `KW_CDL_MBL_CACHE` as Windows paths if you set them.
 
-The tests that read the source directory, the `.mo` cache or `MBL_DIR` are marked `inputs`. When one of those is missing or does not verify, they skip and the run ends with a line naming what is missing; the other tests run either way. A few tests run only where more is installed, and skip elsewhere:
+The tests that read the source directory, the `.mo` cache or `MBL_DIR` are marked `inputs`. When one of those is missing or does not verify, they skip and the run ends with a line naming what is missing; the other tests run either way. The plant library's are marked `plant_inputs`, and need `MBL_PLANT_DIR` and its source directory as well. A few tests run only where more is installed, and skip elsewhere:
 - `FAN_HOME` holds a Haxall toolchain: the xeto compiler's reading of the depends, and the xetolib packaging check.
 - `CDL_FAN_WORK` names a work directory that holds the built `cdlComps` pod and `kw.cdl.comps`, such as this repo after [Building](#building), beside `FAN_HOME`: the comp semantics check. `CDL_BASH` names the shell that runs it, `bash` by default (Git Bash on Windows).
 - `HX_COMPS_SRC` names `src/xeto/hx.comps` of a haxall checkout at tag `v4.0.7`: the check of `hx_comps_index.json`.
-- `CDL_EXPORTS` names a directory of the 116 Guideline 36 sequences as CXF, which `validation/cxf-import/export.sh` makes: the round trip of export and import.
+- `CDL_EXPORTS` names a directory of the 189 Guideline 36 sequences as CXF, which `validation/cxf-import/export.sh` makes: the round trip of export and import.
 - `src/gen/cxf_corpora.py`, run once, fetches two public projects at pinned commits: the importer's tests on their files. `KW_CDL_CXF_CACHE` moves them from `~/.cache/kw-cdl/cxf`.
 - `HAYSTACK_XETO_SRC` names a Project Haystack xeto checkout's `src/xeto` at commit `23be968cdf07dd23ce59c69a159608084c363451`: the checks of `xeto_names.json` and `ph_tags.json`.
 
@@ -147,7 +158,7 @@ Browse the markdown documentation in this repo: [kw.cdl.doc](src/xeto/kw.cdl.doc
 
 # Validation
 
-[validation/mbl-g36](validation/mbl-g36/README.md) replays MBL 14.0.0's air-side Guideline 36 controller validation models through the resolver on a stock Haxall 4.0.7, and compares every output with MBL's reference results. It downloads MBL at run time. No MBL results are kept in this repo.
+[validation/mbl-g36](validation/mbl-g36/README.md) replays MBL's Guideline 36 validation models through the resolver on a stock Haxall 4.0.7, the air-side controllers and every chiller plant model, and compares every output with MBL's reference results. It downloads MBL at run time. No MBL results are kept in this repo.
 
 [validation/cxf-import](validation/cxf-import/README.md) imports CXF from two public projects and runs it on the component engine: five sequences against values worked out by hand, and 165 against a second evaluation written from the CDL definitions.
 

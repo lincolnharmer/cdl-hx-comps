@@ -13,9 +13,10 @@
 import sys, os, json, math, bisect, glob, re
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import mo, refres, paths
+import mo, refres, paths, network
 
-LIBS = {"TerminalUnits": "kw.cdl.g36.terminal", "AHUs": "kw.cdl.g36.ahu", "FanCoilUnits": "kw.cdl.g36.ahu"}
+LIBS = {"TerminalUnits": "kw.cdl.g36.terminal", "AHUs": "kw.cdl.g36.ahu", "FanCoilUnits": "kw.cdl.g36.ahu",
+        "Plants": "kw.cdl.g36.plant"}
 
 def qname_of(typ):
     p = "Buildings.Controls.OBC.ASHRAE.G36."
@@ -30,12 +31,6 @@ def qname_of(typ):
     hit = [n for n in names if n.lower() == want.lower()]
     if len(hit) != 1: raise ValueError("no unique spec for %s in %s: %s" % (want, lib, hit))
     return lib + "::" + hit[0]
-
-def norm_type(typ):
-    i = typ.find("CDL.")
-    if i >= 0: return typ[i:]
-    if typ.endswith("Controls.SetPoints.OccupancySchedule"): return "OccupancySchedule"
-    return typ
 
 # ---- block semantics on the grid ---------------------------------------------------------------------------------
 
@@ -64,14 +59,89 @@ def occ_sched(t, occupancy, period, first):
         occ[k] = 1.0 if o else 0.0; tno[k] = tOcc - tk; tnn[k] = tNon - tk
     return {"occupied": occ, "tNexOcc": tno, "tNexNonOcc": tnn}
 
-FEEDBACK_TYPES = {"CDL.Logical.Not", "CDL.Logical.Timer", "CDL.Logical.Latch"}
+def table_points(m):
+    """(time stamps in seconds, rows of values) of a time table's parameters"""
+    tab = np.array(m["table"], dtype=float); sc = float(m.get("timeScale", 1))
+    return tab[:, 0] * sc, tab[:, 1:]
+
+def real_table(t, m, edge):
+    """Reals.Sources.TimeTable, one series per column; edge(time) notes each time stamp as an event"""
+    ts, v = table_points(m); off = np.array(m.get("offset", 0.0), dtype=float)
+    rng = ts[-1] - ts[0]; ext = m["extrapolation"]
+    if ext == "Periodic" and len(ts) > 1:
+        t0 = math.floor(t[0] / rng + 1e-12) * rng
+        x = np.round(np.mod(t - t0 - ts[0], rng), 9) + ts[0]; x = np.where(x >= ts[-1] - 1e-9, ts[0], x)
+        reps = range(0, int((t[-1] - t0) / rng) + 2)
+    elif ext == "HoldLastPoint" or len(ts) == 1:
+        x = np.clip(t, ts[0], ts[-1]); reps = [0]; t0 = 0.0
+    else: raise ValueError("TimeTable extrapolation %s is not modelled" % ext)
+    for r in reps:
+        for s in ts: edge(t0 + r * rng + s if ext == "Periodic" else s)
+    k = np.clip(np.searchsorted(ts, x + 1e-9, side="right") - 1, 0, len(ts) - 1)
+    if m["smoothness"] == "ConstantSegments": return (v[k] + off).T
+    if m["smoothness"] != "LinearSegments": raise ValueError("TimeTable smoothness %s is not modelled" % m["smoothness"])
+    k1 = np.minimum(k + 1, len(ts) - 1); dt = ts[k1] - ts[k]
+    w = np.where(dt > 0, (x - ts[k]) / np.where(dt > 0, dt, 1.0), 0.0)
+    return (v[k] + (v[k1] - v[k]) * w[:, None] + off).T
+
+def step_table(t, m, edge):
+    """Integers.Sources.TimeTable and Logical.Sources.TimeTable: the row whose time stamp was last passed"""
+    ts, v = table_points(m); per = float(m["period"])
+    x = np.round(np.mod(t, per), 9)
+    for r in range(int(t[0] // per), int(t[-1] // per) + 1):
+        for s in ts: edge(r * per + s)
+    return v[np.searchsorted(ts, x + 1e-6, side="right") - 1].T
+
+def true_delay(t, u, delay, on_init):
+    y = np.zeros(len(t)); tn = None; st = False; prev = False
+    for k in range(len(t)):
+        uk = u[k] > 0.5
+        if k == 0:
+            tn = t[0] + delay if on_init else None
+            st = uk if not (on_init and delay > 0) else False
+        elif uk and not prev: tn = t[k] + delay; st = delay <= 0
+        elif not uk and prev: tn = None; st = False
+        elif tn is not None and t[k] >= tn - 1e-9: tn = None; st = uk
+        prev = uk; y[k] = 1.0 if st else 0.0
+    return y
+
+def true_false_hold(t, u, hold_true, hold_false):
+    """the output takes u once its last change is the hold time of its value ago"""
+    y = np.zeros(len(t)); st = u[0] > 0.5; at = t[0]
+    for k in range(len(t)):
+        uk = u[k] > 0.5
+        if uk != st and t[k] >= at + (hold_true if st else hold_false) - 1e-9: st = uk; at = t[k]
+        y[k] = 1.0 if st else 0.0
+    return y
+
+def status_emulator(t, u, delay):
+    """Templates.Components.Controls.StatusEmulator: the command, once it has held for the delay time"""
+    y = np.zeros(len(t)); st = False; since = None
+    for k in range(len(t)):
+        if (u[k] > 0.5) == st: since = None
+        else:
+            if since is None: since = t[k]
+            if t[k] >= since + delay - 1e-9: st = not st; since = None
+        y[k] = 1.0 if st else 0.0
+    return y
+
+# the blocks the replay driver runs in a loop through the validation model (FbBlock in G36Replay.fan)
+FEEDBACK_TYPES = {"CDL." + x for x in (
+    "Logical.Not", "Logical.Timer", "Logical.Latch", "Logical.Pre", "Logical.Switch", "Logical.Or", "Logical.And",
+    "Logical.MultiOr", "Logical.FallingEdge", "Logical.TrueDelay", "Logical.TrueFalseHold",
+    "Routing.BooleanScalarReplicator", "Discrete.ZeroOrderHold",
+    "Discrete.UnitDelay", "Discrete.TriggeredSampler", "Reals.Switch", "Reals.AddParameter",
+    "Reals.MultiplyByParameter", "Conversions.RealToInteger", "Conversions.IntegerToReal", "Integers.Add",
+    "Integers.Subtract", "Integers.Max")} | {"StatusEmulator"}
 
 def main():
-    model, inst, h, run = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4]
+    model, inst, run = sys.argv[1], sys.argv[2], sys.argv[4]
     comps, mparams, conns = mo.parse(model)
     env = mo.eval_params(mparams)
     grid, ref = refres.load_ref(model)
     tEnd = float(sys.argv[5]) if len(sys.argv) > 5 else grid[-1]
+    # auto: 0.1 s, or a tenth of Dymola's raw output interval where that is smaller (a model of a few seconds)
+    h = min(0.1, round(raw_interval(model, grid[-1]) / 10, 9)) if sys.argv[3] == "auto" else float(sys.argv[3])
     tStart = grid[0]          # a validation model may start before 0 (TimeSuppressionNegativeStartTime)
     N = int(round((tEnd - tStart) / h))
     hns = int(round(h * 1e9))
@@ -80,28 +150,8 @@ def main():
     ctl = comps[inst]
     qn = qname_of(ctl.typ)
 
-    # what drives what: dest "a.u" -> src "b.y"
-    drv = {}
-    for a, b in conns:
-        # connect is undirected in text; the source side is a known output port
-        for s, d in ((a, b), (b, a)):
-            sc, sp = s.split(".", 1); dc, dp = d.split(".", 1)
-            if is_output(comps, sc, sp, inst):
-                drv[d] = s; break
-        else:
-            raise ValueError("cannot orient connect(%s, %s)" % (a, b))
-
-    # blocks downstream of a controller output are closed loop
-    closed = set()
-    changed = True
-    while changed:
-        changed = False
-        for d, s in drv.items():
-            dc = d.split(".")[0]; sc = s.split(".")[0]
-            if dc == inst: continue
-            if (sc == inst or sc in closed) and dc not in closed:
-                closed.add(dc); changed = True
-
+    net = network.Net(comps, conns, env, inst)
+    drv, closed = net.drv, net.closed
     cache = {}
     tev = set()     # the validation model's own time events (Dymola stores a raw output point at each)
     def pulse_edges(width, period, shift):
@@ -111,11 +161,13 @@ def main():
             for e in (t0 + k0 * period, t0 + k0 * period + width * period):
                 if t[0] < e <= t[-1]: tev.add(round(e, 9))
             k0 += 1
+    def edge(e):
+        if t[0] < e <= t[-1]: tev.add(round(float(e), 9))
     def val(port):
         """the open-loop series of an output port 'blk.y'"""
         if port in cache: return cache[port]
         c, p = port.split(".", 1)
-        b = comps[c]; ty = norm_type(b.typ); m = dict(mo.block_defaults(ty)); m.update({k: mo.ev(v, env) for k, v in b.mods.items()})
+        ty, m = net.block(c)
         def inp(name):
             src = drv.get(c + "." + name)
             if src is None: raise ValueError("%s.%s is unconnected" % (c, name))
@@ -150,9 +202,43 @@ def main():
             y = np.where(u > 0, np.floor(u * fac + 0.5) / fac, np.ceil(u * fac - 0.5) / fac)
         elif ty == "CDL.Reals.Abs":
             y = np.abs(inp("u"))
+        elif ty in ("CDL.Reals.Max", "CDL.Integers.Max"):
+            y = np.maximum(inp("u1"), inp("u2"))
+        elif ty in ("CDL.Reals.Min", "CDL.Integers.Min"):
+            y = np.minimum(inp("u1"), inp("u2"))
+        elif ty in ("CDL.Reals.Sources.TimeTable", "CDL.Integers.Sources.TimeTable", "CDL.Logical.Sources.TimeTable"):
+            for i, col in enumerate((real_table if "Reals" in ty else step_table)(t, m, edge)): cache["%s.y[%d]" % (c, i + 1)] = col
+            return cache[port]
+        elif ty.startswith("CDL.Routing.") and ty.endswith("ScalarReplicator"):
+            y = inp("u")
+        elif ty == "CDL.Logical.Sources.SampleTrigger":
+            # true at the instant of each sample alone: here, on its one step
+            T = m["period"]; y = np.zeros(len(t))
+            for e in np.arange(math.fmod(m["shift"], T) + math.floor(t[0] / T) * T, t[-1] + 1e-9, T):
+                if e >= t[0] - 1e-9: y[int(round((e - tStart) / h))] = 1.0; edge(float(e))
+        elif ty == "CDL.Integers.GreaterThreshold":
+            y = (inp("u") > m["t"]).astype(float)
+        elif ty == "CDL.Logical.TrueDelay":
+            y = true_delay(t, inp("u"), float(m["delayTime"]), bool(m["delayOnInit"]))
+        elif ty == "CDL.Logical.TrueFalseHold":
+            y = true_false_hold(t, inp("u"), float(m["trueHoldDuration"]), float(m.get("falseHoldDuration", m["trueHoldDuration"])))
+        elif ty == "StatusEmulator":
+            y = status_emulator(t, inp("y1"), float(m["delayTime"]))
+        elif ty == "CDL.Logical.Latch":
+            u, clr = inp("u") > 0.5, inp("clr") > 0.5; y = np.zeros(len(t)); st = bool(u[0] and not clr[0])
+            for k in range(len(t)):
+                if k and ((u[k] and not u[k - 1]) or (clr[k] and not clr[k - 1])): st = bool(u[k] and not clr[k])
+                y[k] = 1.0 if st else 0.0
+        elif ty in ("CDL.Discrete.Sampler", "CDL.Discrete.ZeroOrderHold"):
+            # the input at the last sample; a zero order hold puts the new sample out at the same time
+            T = m["samplePeriod"]; kT = int(round(T / h)); assert abs(kT * h - T) < 1e-9, "samplePeriod %s is not a whole number of steps" % T
+            for k in range(int(math.ceil(t[0] / T)), int(t[-1] // T) + 1): edge(round(k * T, 9))
+            y = inp("u")[np.maximum(np.round((np.floor(t / T + 1e-9) * T - tStart) / h).astype(np.int64), 0)]
+        elif ty in ("CDL.Integers.Add", "CDL.Integers.Subtract"):
+            y = inp("u1") + inp("u2") * (1 if ty.endswith("Add") else -1)
         elif ty == "CDL.Reals.Add":
             y = inp("u1") + inp("u2")
-        elif ty == "CDL.Reals.Switch":
+        elif ty in ("CDL.Reals.Switch", "CDL.Integers.Switch", "CDL.Logical.Switch"):
             y = np.where(inp("u2") > 0.5, inp("u1"), inp("u3"))
         elif ty == "CDL.Reals.Subtract":
             y = inp("u1") - inp("u2")
@@ -216,33 +302,29 @@ def main():
     for d, s in drv.items():
         dc, dp = d.split(".", 1)
         if dc != inst: continue
-        sc = s.split(".")[0]
-        if sc == inst or sc in closed:
-            fb_inputs[dp] = s
-        else:
-            cols[dp] = val(s)
+        if s.split(".")[0] == inst or s.split(".")[0] in closed: fb_inputs[dp] = s
+        else: cols[dp] = val(s)
     # feedback blocks, in dependency order
     fb = []
     for c in sorted(closed):
-        b = comps[c]; ty = norm_type(b.typ)
+        ty, m = net.block(c)
         if ty not in FEEDBACK_TYPES: raise ValueError("closed-loop block %s is a %s, which the driver does not model" % (c, ty))
         ins = {}
-        for d, s in drv.items():
-            dc, dp = d.split(".", 1)
-            if dc != c: continue
+        for dp, s in net.inputs(c).items():
             sc = s.split(".")[0]
             if sc == inst: ins[dp] = "out:" + s.split(".", 1)[1]
             elif sc in closed: ins[dp] = "blk:" + s
             else:
                 name = "src:" + s; cols[name] = val(s); ins[dp] = "in:" + name
-        fp = {k: mo.plain(v) for k, v in mo.block_defaults(ty).items()}
-        fp.update({k: mo.plain(mo.ev(v, env)) for k, v in b.mods.items()})
-        fb.append({"name": c, "type": ty.split(".")[-1], "params": fp, "inputs": ins})
+        if "samplePeriod" in m:          # the samples of a hold in the loop are time events of the model too
+            for k in range(int(math.ceil(t[0] / m["samplePeriod"])), int(t[-1] // m["samplePeriod"]) + 1): edge(round(k * m["samplePeriod"], 9))
+        fb.append({"name": c, "type": ty.split(".")[-1], "params": {k: mo.plain(v) for k, v in m.items()}, "inputs": ins})
     # dependency order: a block after every block it reads
-    order = []; left = list(fb)
+    order = []; left = list(fb); states = {b["name"] for b in fb if b["type"] in ("Pre", "UnitDelay")}
     while left:
         for b in left:
-            deps = {v[4:].split(".")[0] for v in b["inputs"].values() if v.startswith("blk:")}
+            # a block whose output only holds a state closes no loop, so nothing waits for it
+            deps = {v[4:].split(".")[0] for v in b["inputs"].values() if v.startswith("blk:")} - states
             if deps <= {x["name"] for x in order}:
                 order.append(b); left.remove(b); break
         else:
@@ -283,7 +365,9 @@ def main():
     # 500). The reference is buildingspy's linear resample of that raw output onto its grid, so a grid point that
     # is not a raw point is an interpolation between the two raw points around it: record those too.
     import alias as aliasmod
-    aliases = {o: aliasmod.resolve(ctl.typ, o) for o in outs if "." in o}
+    # a plant class's inner signals run through arrays, which alias.py does not read: the driver asks the resolver
+    plant = qn.startswith("kw.cdl.g36.plant::")
+    aliases = {} if plant else {o: aliasmod.resolve(ctl.typ, o) for o in outs if "." in o}
     rawDt = raw_interval(model, grid[-1])
     extra = []
     for ti in grid:
@@ -295,7 +379,7 @@ def main():
           "trace": os.path.join(rd, "trace.csv").replace("\\", "/"),
           "changes": os.path.join(rd, "changes.csv").replace("\\", "/"),
           "grid": grid, "window": 10, "record": outs, "rawDt": rawDt, "tStart": tStart, "sourceEvents": srcEvents, "extraTimes": extra, "alias": aliases,
-          "feedback": fb, "feedbackInputs": fbin, "feedbackInit": fbinit,
+          "feedback": fb, "feedbackInputs": fbin, "feedbackInit": fbinit, "iterate": plant,
           "startIso": "2025-10-15T00:00:00Z"}
     json.dump(sc, open(os.path.join(rd, "scenario.json"), "w"), indent=1)
 
@@ -375,26 +459,9 @@ def raw_interval(model, stop):
     assert abs(st - stop) < 1e-6, (st, stop)
     return st / (int(m.group(1)) if m else 500)
 
-_ctl_ports = {}
 def ctl_ports(typ):
     """the controller's connectors {name: (Real|Boolean|Integer, Input|Output)} from its own .mo"""
-    if typ not in _ctl_ports:
-        path = typ[len("Buildings.Controls.OBC.ASHRAE.G36."):]
-        src = mo.strip_comments(open(mo.mo_path(path), encoding="utf-8").read())
-        _ctl_ports[typ] = {m.group(3): (m.group(1), m.group(2)) for m in
-            re.finditer(r"CDL\.Interfaces\.(Real|Boolean|Integer)(Input|Output)\s+(\w+)", src)}
-    return _ctl_ports[typ]
-
-def is_output(comps, c, p, inst):
-    if c not in comps: raise ValueError("unknown component %s" % c)
-    ty = norm_type(comps[c].typ)
-    if ty.startswith("Buildings.Controls.OBC.ASHRAE.G36."):
-        ports = ctl_ports(comps[c].typ)
-        if p not in ports: raise ValueError("%s has no connector %s" % (c, p))
-        return ports[p][1] == "Output"
-    if ty == "OccupancySchedule": return p in ("occupied", "tNexOcc", "tNexNonOcc")
-    if ty == "CDL.Logical.Timer": return p in ("y", "passed")
-    return p == "y"
+    return {n: p[:2] for n, p in network.ctl_ports(typ).items()}
 
 if __name__ == "__main__":
     main()
