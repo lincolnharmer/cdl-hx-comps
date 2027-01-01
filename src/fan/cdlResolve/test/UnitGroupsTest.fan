@@ -183,6 +183,11 @@ class UnitGroupsTest : ResolveTestBase
            y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Integer", transient, readonly, link:"rou.out">
            rou: kw.cdl.comps::Round? <cdlInstance, cdlName:"rou", cdlOf:@kw.cdl::cdl-ConversionsRealToInteger> { in: <link:"tA"> }
          }
+         WhoDif: kw.cdl::CdlBlock {
+           dT: hx.comps::StatusNumber? <cdlInput, cdlName:"dT", cdlType:"Real", cdlUnit:"K", cdlDelta>
+           y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Integer", transient, readonly, link:"rou.out">
+           rou: kw.cdl.comps::Round? <cdlInstance, cdlName:"rou", cdlOf:@kw.cdl::cdl-ConversionsRealToInteger> { in: <link:"dT"> }
+         }
          Tot: kw.cdl::CdlBlock {
            q: hx.comps::StatusNumber? <cdlInput, cdlName:"q", cdlType:"Real", cdlUnit:"W", quantity:"power">
            r: hx.comps::StatusBool? <cdlInput, cdlName:"r", cdlType:"Boolean">
@@ -449,6 +454,16 @@ class UnitGroupsTest : ResolveTestBase
       resolve(lib, x[0])
       verifyRefuses([x[3], "no unit rule", "converted to"], |->Obj?| { return resolve(lib, x[0], Etc.dict0, pu([x[1]: x[2]])) })
     }
+  }
+
+  ** Wrong behaviour caught: a slew rate or a difference in °C refused, where
+  ** the number is the one in K; or an absolute temperature in °C taken.
+  Void testCelsiusThroughABlockWithNoUnitRule()
+  {
+    resolve(lib, "Slew", Etc.dict0, pu(["TA": "°C"]))
+    resolve(lib, "WhoDif", Etc.dict0, pu(["dT": "Δ°C"]))
+    verifyRefuses(["rou (Round)", "no unit rule"], |->Obj?| { return resolve(lib, "WhoDif", Etc.dict0, pu(["dT": "Δ°F"])) })
+    verifyRefuses(["rou (Round)", "no unit rule"], |->Obj?| { return resolve(lib, "Who", Etc.dict0, pu(["TA": "°C"])) })
   }
 
   ** Wrong behaviour caught: a psychrometric block, which reads the unit of

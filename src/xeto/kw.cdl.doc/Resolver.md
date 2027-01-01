@@ -106,7 +106,7 @@ Every refusal raises `CdlResolveErr`, naming the parameter, expression, child, c
 - a loop passes through nothing that breaks it ([Loops](#loops));
 - a point unit does not fit its connector;
 - a unit group reaches two point units, or holds a value it cannot convert;
-- a point unit converts a value on either side of a block with no unit rule, such as a square root ([Units](Units.md#blocks-with-no-unit-rule)).
+- a point unit changes the number on either side of a block with no unit rule, such as a square root ([Units](Units.md#blocks-with-no-unit-rule)).
 
 ## Expressions
 

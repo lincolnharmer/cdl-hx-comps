@@ -69,7 +69,7 @@ def test_what_the_grammar_refuses_has_no_type(n):
     ("m[n]", ("Integer", 1)), ("m[:,n]", ("Integer", 1)), ("m[1:n]", ("Integer", 2)), ("m[n,1]/2", ("Real", 0)), ("v[{1, n}]", ("Real", 1)),
     ("{i/2 for i in 1:n}", ("Real", 1)), ("{m[j,i] for i in 1:n, j in 1:n}", ("Integer", 2)), ("{x for x in 1:n}", ("Integer", 1)),
     ("{if i > 5 then v[i] else 0 for i in 1:n}", ("Real", 1)), ("{{i, x} for i in {}}", ("Real", 2)), ("sum({})", ("Integer", 0)),
-    ("sum(m)", ("Integer", 0)), ("max(n, x)", ("Real", 0)), ("min(v)", ("Real", 0)), ("fill(c, n)", ("T.C", 1)), ("{c for i in 1:n}", ("T.C", 1))], ids=str)
+    ("sum(m)", ("Integer", 0)), ("max(n, x)", ("Real", 0)), ("min(v)", ("Real", 0)), ("fill(c, n)", ("T.C", 1)), ("{size(m,k) for k in 1:2}", ("Integer", 1)), ("size(m,(2))", ("Integer", 0)), ("{c for i in 1:n}", ("T.C", 1))], ids=str)
 def test_types_follow_modelica(src, want):
     """Wrong behaviour caught: a division read as an Integer, or a branch nobody takes left out."""
     env = {"n": ("Integer", 0), "x": ("Real", 0), "b": ("Boolean", 0), "v": ("Real", 1), "c": ("T.C", 0), "m": ("Integer", 2)}
@@ -81,7 +81,8 @@ def test_types_follow_modelica(src, want):
     ("b == 1", "compares a Boolean with an Integer"), ("(c) == (T.H.a)", "compares an item of T.C with an item of T.H"),
     ("if b then T.C.a else T.H.a", "an item of T.C beside an item of T.H"), ("v + 1", "an array of Real where a number"),
     ("size(n,1)", "has 0"), ("not n", "where a Boolean is needed"),
-    ("v[1/2]", "a Real as a subscript of v"), ("v[b]", "a Boolean as a subscript"), ("v[{1:2, 1:2}]", "an array of Integer as a subscript"),
+    ("v[1/2]", "a Real as a subscript of v"), ("1:x", "a Real where a whole"), ("fill(0, n/2)", "a Real where a whole"),
+    ("sum({k for k in x:x})", "a Real where a whole"), ("size(m,x)", "a Real where a whole"), ("v[b]", "a Boolean as a subscript"), ("v[{1:2, 1:2}]", "an array of Integer as a subscript"),
     ("v[1,n]", "past its dimensions"), ("n[1]", "past its dimensions"), ("{i for i in n}", "runs over an Integer"),
     ("{i for i in {{1}}}", "runs over a matrix"), ("{if n > 5 then true else i for i in 1:n}", "a Boolean beside an Integer"),
     ("{i for i in 1:n} + i", "where a number is needed"), ("sum({b for i in 1:n})", "a Boolean where a number"), ("sum(n)", "takes an array"),
@@ -89,6 +90,6 @@ def test_types_follow_modelica(src, want):
     ("{v[i] + b for i in 1:n}", "a Boolean where a number"), ("{{{i}} for i in 1:n}", "past two dimensions")], ids=str)
 def test_types_that_do_not_go_together_are_named(src, says):
     """Wrong behaviour caught: a clash taken because it sits in a branch, a bracket or an element."""
-    env = {"n": ("Integer", 0), "b": ("Boolean", 0), "v": ("Real", 1), "c": ("T.C", 0)}
+    env = {"n": ("Integer", 0), "b": ("Boolean", 0), "v": ("Real", 1), "c": ("T.C", 0), "x": ("Real", 0), "m": ("Integer", 2)}
     with pytest.raises(cxf.CxfError, match=says):
         cxf_types.type_of(src, env, lambda n: (n.rpartition(".")[0], 0))

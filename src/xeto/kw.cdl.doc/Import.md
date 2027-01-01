@@ -151,13 +151,16 @@ An answers file is JSON with up to four parts. Each key is a name as the report 
 - A wire that leaves its class, ends at a node the file does not hold, or joins two types, sizes or units. A wire from a temperature to a temperature difference is one.
 - An array fed both whole and by element at once, or with an element left out or past the end.
 - A wire into one element of an output of the class itself, and one into an element of a block whose size is a parameter. Both are plain CDL, and no form of these libraries carries them. Drive the output whole, or have the size as a whole number written out.
+- A value that cannot be worked out at the file's own values, such as an element an array lacks or a division by zero.
+- A list built by counting, such as `{2*i for i in 1:n}`, given to an array of blocks that is wired by element. Write its values out.
+- A count, a size or the end of a range that is a Real, even one that is whole.
 - A value whose size is not its parameter's, one outside the min and max the parameter has, and one in another unit. A bound may be one number or an array with one for each element. A value that its class switches off is not held to its bounds, as in the resolver, and the report names it. CXF has no word for a parameter that is switched off. So this works for a class of this repo, and not for one the files define. MBL's minimum flow bypass controller for a chiller plant gives its PI loop a `Td` of 0, under the minimum. It imports with this repo's `PIDWithEnable`, and is refused when that class is among the files.
 - A Real given to an Integer. As in Modelica, a division is a Real, even `4/2`.
 - A value given to a final or protected parameter, unless it repeats the class's own.
 - A signal loop with no `Logical.Pre` or `Discrete.UnitDelay` in it, and no comparison of Reals. A loop with only a comparison imports, because the resolver [cuts it there](Resolver.md#loops), and the report names it.
 - An expression outside the grammar of [Resolver](Resolver.md), or one of the wrong type.
 - A unit that is not SI, such as a degree Celsius, or one that does not fit its quantity. CDL values are in SI units.
-- An array of more than 10,000 elements, an expression nested more than 50 deep, and one whose `for` turns more than 20,000 times.
+- An array or a block of more than 10,000 elements, its dimensions multiplied, an expression nested more than 50 deep, and one whose `for` turns more than 20,000 times.
 - A value of a composite written in place that names a parameter which both it and the block around it have. Which one is meant is not said. Only `k` given as the value of `k` is clear: it is the one around the block.
 - An enumeration the file defines, and a String parameter of the class itself.
 - A name of a Xeto type for a spec. Name it under `names`.

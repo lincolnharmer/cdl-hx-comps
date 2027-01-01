@@ -211,6 +211,7 @@ class Kid:
     def __init__(self, nid, name, cls):
         self.id, self.name, self.cls, self.sub, self.here, self.members = nid, name, cls, None, False, {}
         self.elements = []              # (node, index) of each element of an array the files hold a node for, sub[1]
+        self.parts = []                 # (node, connector, index) of each element of a connector listed by itself, u[1]
 
 
 class Seq:
@@ -225,6 +226,7 @@ class Seq:
         self.renamed = {}               # a name as the file spells it -> its safe form
         self.wires = []                 # (end, end) in CDL names
         self.quantity = {}              # member name -> quantity of a K slot, and quantity_mbl
+        self.units = {}                 # an element of a connector (g[1].u) -> the unit its node says
         self.bad = self.open = False    # refused; waiting for an answer
         self.ci = self.lines = self.slot = None     # slot: its name in `home`
 
@@ -246,6 +248,7 @@ class Importer:
         self.refused, self.asks, self.assumed, self.changed = [], [], [], []
         self.not_kept, self.notes, self.unitless, self.annotations = OrderedDict(), [], [], []
         self.seqs, self.ends, self.owner, self.seen = OrderedDict(), {}, {}, set()
+        self.rows = {}                  # parameter -> its number of dimensions, read from its value
         self.given_up = []              # nodes that hold blocks and are no class that is read
         self.elements = {}              # id of an array -> [(node, index)], each element with a node of its own
         for nid in source.nodes:
@@ -656,9 +659,12 @@ class Importer:
             if port:                            # u[1], which its wire names too
                 if not self.class_member(k, port)[2]:
                     self.refuse(nid, "is an element of %s of %s, which is no array" % (port, cls), seq)
-                self.ends[nid] = (seq, "%s.%s[%s]" % (k.name, port, re.sub(r"\s", "", one.group(2))))
+                index = [int(x) for x in one.group(2).split(",")]
+                k.parts.append((nid, port, index))
+                self.ends[nid] = (seq, "%s.%s[%s]" % (k.name, port, ",".join(map(str, index))))
                 if nid in self.src.nodes:
                     self.agree(seq, k, port, nid, self.class_member(k, port))
+                    self.element_unit(seq, k, port, nid)
                 continue
             if len(hits) != 1:
                 self.refuse(nid, "is listed by %s, and %s of %s" % (
@@ -704,6 +710,16 @@ class Importer:
                 self.ends[m] = (seq, "%s%s.%s" % (k.name, at, n))
                 if m in self.src.nodes:
                     self.agree(seq, k, n, m, self.class_member(k, n))
+                    self.element_unit(seq, k, n, m)
+
+    def element_unit(self, seq, k, n, nid):
+        """Hold the unit said of one element of a connector to its class; `check` holds it to the other end of its wire."""
+        sym, mine = self.units_of(seq, nid)[0], self.class_member(k, n)[3]
+        if None not in (sym, mine) and sym != mine:
+            self.refuse(nid, "has the unit %s, and its class gives %s the unit %s" % (sym, n, mine), seq)
+        if sym is not None:
+            seq.units[self.ends[nid][1]] = sym
+        self.leave(nid, *UNIT_PROPS, *QUANTITY_PROPS, "qudt:isDeltaQuantity", "LBL:unit")
 
     def port_type(self, nid):
         """(direction, CDL type) of a connector node's @type, each None when it gives none."""
@@ -918,6 +934,16 @@ class Importer:
             n = self.src.nodes[nid].get("S231:numberDimensions", [None])[0]
             n = self.scalar(n, nid, "S231:numberDimensions") if isinstance(n, Typed) else n
             seq.dims[name] = n if isinstance(n, int) else str(size).count(",") + 1
+            v = self.src.nodes[nid].get("S231:value", [])
+            if n is None and not size and len(v) == 1:
+                # neither a size nor how many: a value in rows says it, when it is written out
+                text = v[0] if isinstance(v[0], str) else "{{0}}" if isinstance(v[0], jsonld.List) and any(
+                    isinstance(x, jsonld.List) for x in v[0]) else "{0}"
+                try:
+                    seq.dims[name] = cxf_types.type_of(text, {}, self.item_type)[1] or 1
+                except CxfError:
+                    pass
+                self.rows[nid] = seq.dims[name]
 
     def outside(self, seq, name):
         """Whether the value of a parameter of a block written in place is its user's to work out: it names the user's
@@ -963,6 +989,9 @@ class Importer:
         if t in g.XETO_TYPE:
             self.unit(seq, nid, name, node, t)
             self.in_unit(seq, nid, self.units_of(seq, nid)[0], v)
+        said = self.dimensions(seq, v) if array and isinstance(v, str) else 0
+        if said and said != seq.dims[name]:
+            self.refuse(nid, "its value %s has another size: %d dimensions, where it has %d" % (v, said, seq.dims[name]), seq)
         self.bounds(seq, nid, node, t, where, array)
         self.common(seq, nid, node)
         final, hidden = self.flag(nid, "S231:isFinal", seq), self.access(seq, nid) == "protected"
@@ -1048,6 +1077,8 @@ class Importer:
             if not isinstance(n, int) or isinstance(n, bool):
                 self.refuse(nid, "S231:numberDimensions is %s, and not a whole number" % jsonld.show(n), seq)
             node["S231:numberDimensions"] = n
+        elif nid in self.rows:
+            node["S231:numberDimensions"] = self.rows[nid]
         return True
 
     def condition(self, seq, nid, node, where):
@@ -1082,7 +1113,10 @@ class Importer:
             if isinstance(v, bool) or t not in ("Real", "Integer"):
                 self.refuse(nid, "S231:%s is %s, which is no bound of a %s" % (side, v, t), seq)
             elif isinstance(v, str):
-                each = re.fullmatch(r"\s*fill\s*\(([^,()]+),.*\)\s*", v) if array else None     # one bound, said of each element
+                each = re.fullmatch(r"\s*fill\s*\(([^,()]+),(.*)\)\s*", v) if array else None     # one bound, said of each element
+                if each and [p.strip() for p in g.split_top(each.group(2))] != g.split_top(g.strip_size(
+                        node.get("S231:sizeOfDimensions", ""))):
+                    each = None                         # of another size than the array: it is held to that as it is
                 e = self.expr(seq, each.group(1).strip() if each else v, "Real", where + " (its %s)" % side, None, "each" if array else False)
                 if e is not None:
                     node["S231:" + side] = e
@@ -1325,6 +1359,14 @@ class Importer:
             self.refuse(where, why, seq)
             return None
         return text
+
+    def dimensions(self, seq, text):
+        """How many dimensions an expression has, 0 when its type is not known yet or it is empty."""
+        try:
+            kind, dims = cxf_types.type_of(text, {n: (x, seq.dims.get(n, 0)) for n, x in seq.types.items()}, self.item_type)
+            return dims if kind else 0
+        except (CxfError, TypeError):
+            return 0
 
     def item(self, lit):
         full, owner = self.dotted(lit)
@@ -1681,7 +1723,10 @@ class Importer:
                 str(d) for x in s.ci.params + s.ci.conns + s.ci.insts for d in (x.size if isinstance(x.size, tuple) else (x.size,))]
             used = [getattr(classes[i.cls].param(k), "enable", None) if e.strip() == p.name else None for i, k, e in binds]
             when = [w and g.lift_guard(w, i, classes[i.cls]) for w, (i, _, _) in zip(used, binds)]
-            if None not in when and not any(word.search(x) for x in others if x):
+            if None in when or any(word.search(x) for x in others if x):
+                self.assume("%s.%s" % (s.spec, p.name), "its default %s is outside the bound %s it takes from a block inside; the "
+                            "resolver asks for another value" % (num_text(p.val), num_text(odd[0])))
+            else:
                 p.enable = " or ".join("(%s)" % w for w in sorted(set(when))) if len(set(when)) > 1 else when[0]
                 self.assume("%s.%s" % (s.spec, p.name), "its default %s is outside the bound %s of %s, which uses it only when %s" % (
                     num_text(p.val), num_text(odd[0]), " and ".join("%s.%s" % (i.name, k) for i, k, _ in binds), p.enable))
@@ -1712,6 +1757,8 @@ class Importer:
             drivers.setdefault(".".join(g.base_name(p) for p in b.split(".")), []).append((a, b))
         for a, b in ci.edges:
             (ua, qa), (ub, qb) = self.unit_at(ci, a, allc), self.unit_at(ci, b, allc)
+            cdl = [".".join([getattr(ci.inst(h), "cdl_name", h)] + r) for h, *r in (x.split(".") for x in (a, b))]
+            ua, ub = [s.units.get(x.replace(" ", ""), u) for x, u in zip(cdl, (ua, ub))]
             if ua is not None and ub is not None and ua != ub:
                 raise CxfError("the wire from %s to %s joins %s to %s" % (a, b, ua, ub))
             if ua == ub == "K" and None not in (qa, qb) and qa != qb:
@@ -1818,6 +1865,16 @@ class Importer:
         except CxfError:
             return None
 
+    def undone(self, expr, env):
+        """Why an expression has no value though every name in it has one, or None."""
+        if any("." not in n and n not in env for n in cxf.names(expr)):
+            return None
+        try:
+            cxf.evaluate(expr, env, self.item)
+        except CxfError as e:
+            return str(e)
+        return None
+
     def extent(self, size, env):
         """An array's size in each dimension at a set of values, each None when they do not settle it; () for a scalar."""
         out = [self.settle(str(d), env) for d in (size if isinstance(size, tuple) else () if size is None else (size,))]
@@ -1856,22 +1913,33 @@ class Importer:
         on = {i.name: self.truth(i.cond, env) is not False for i in ci.insts}
         for x in ci.params + ci.conns + ci.insts:
             size = self.extent(x.size, env)
-            if any(n is not None and (n < 0 or not n.is_integer() or n > MAX_ELEMENTS) for n in size):
+            if any(n is not None and (n < 0 or not n.is_integer()) for n in size) or \
+                    math.prod(n for n in size if n is not None) > MAX_ELEMENTS:
                 return no("the size of %s comes to %s" % (x.name, say(size)))
         for p in ci.params:
             self.fits(no, p.name, p, env.get(p.name), self.extent(p.size, env), env)
+            if p.expr is not None and p.name not in env and p.dtype != "String" and (why := self.undone(p.expr, env)):
+                no("the value of %s cannot be worked out: %s" % (p.name, why))
         for c in ci.conns:
-            self.fits(no, c.name, c, None, (), env)
+            self.fits(no, c.name, c, None, self.extent(c.size, env), env)
         for i in ci.insts:
             for n in i.binds if on[i.name] else ():
                 p = allc[i.cls].param(n)
                 v, each = subs[i.name].get(n), self.extent(i.size, env)
                 size = self.extent(p.size, subs[i.name])
+                if v is None and p.dtype != "String" and i.binds[n][1] is not None and (why := self.undone(i.binds[n][1], env)):
+                    no("the value of %s.%s cannot be worked out: %s" % (i.name, n, why))
                 if each and isinstance(v, list) and len(shape_of(v)) != len(size):
                     size = each + size                  # a value for each element of a vectorized block
                 off = getattr(p, "enable", None) and self.truth(p.enable, subs[i.name]) is False
                 self.fits(no, "%s.%s" % (i.name, n), p, v, size, subs[i.name], off)
         for k in s.kids.values() if not nested else ():
+            i = s.whole.inst(k.name)
+            for nid, port, index in k.parts:
+                size = self.extent(i.size, env) + self.extent(
+                    allc[i.cls].conn(port).size, subs.get(i.name) or self.inner(i, allc[i.cls], env))
+                if len(index) != len(size) or any(x < 1 or n is not None and x > n for x, n in zip(index, size)):
+                    self.refuse(nid, "is none of the elements of %s.%s, whose size is %s" % (k.name, port, say(size)), s)
             size = self.extent(s.whole.inst(k.name).size, env) if k.elements else ()
             for nid, index in k.elements:
                 if len(index) != len(size) or any(x < 1 or n is not None and x > n for x, n in zip(index, size)):
@@ -1970,9 +2038,12 @@ class Importer:
         lo, hi = [e if n is None and e is not None else n for n, e in zip(*ends)]
         lo, hi = [self.settle(e, env) if isinstance(e, str) else e for e in (lo, hi)]
         for side, e in (("min", lo), ("max", hi)):      # a bound for each element
-            if isinstance(e, list) and v is not None and shape_of(v)[-len(shape_of(e)):] != shape_of(e):
-                return no("the %s of %s has the size %s, and its value the size %s" % (
-                    side, at, *(",".join(map(str, shape_of(y))) or "of one value" for y in (e, v))))
+            have = shape_of(v)[-x.dims:] if v is not None else size
+            if isinstance(e, list) and (len(have) != len(shape_of(e)) or any(a is not None and a != b for a, b in zip(have, shape_of(e)))) \
+                    and not (v is None and not size):
+                return no("the %s of %s has the size %s, and %s the size %s" % (
+                    side, at, ",".join(map(str, shape_of(e))), "it" if v is None else "its value",
+                    ",".join("?" if y is None else num_text(y) for y in have) or "of one value"))
         los, his = [e if isinstance(e, list) else [e] for e in (lo, hi)]
         los, his = flatten(los), flatten(his)
         pairs = zip(los * (len(his) if len(los) == 1 else 1), his * (len(los) if len(his) == 1 else 1))

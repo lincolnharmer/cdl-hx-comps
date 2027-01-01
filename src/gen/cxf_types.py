@@ -32,6 +32,12 @@ class _Typer(cxf._Parser):
             self.fail("%s where a number is needed" % a_kind(v))
         return v
 
+    def whole(self, v):
+        """A count, or the end of a range: an Integer, since a Real is whole at some values only."""
+        if self.number(v)[0] != "Integer":
+            self.fail("a Real where a whole number is needed")
+        return v
+
     def join(self, a, b):
         """The one type of two values that stand side by side."""
         if a[1] == b[1] and (a[0] == b[0] or not b[0]):
@@ -91,7 +97,7 @@ class _Typer(cxf._Parser):
         if not self.at("op", ":"):
             return v
         self.take()
-        self.number(v), self.number(self.add())
+        self.whole(v), self.whole(self.add())
         if self.at("op", ":"):
             self.fail("range with a step")
         return "Integer", 1
@@ -198,19 +204,24 @@ class _Typer(cxf._Parser):
         if v[1]:
             self.fail("fill of something other than a number, a Boolean or an enumeration item")
         for n in ns:
-            self.number(n)
+            self.whole(n)
         return v[0], len(ns)
 
     def size(self):
-        name, d = self.src, None
-        toks = self.toks[self.i:self.i + 5]
-        if len(toks) == 5 and toks[1][0] == "name" and [toks[i] for i in (0, 2, 4)] == [("op", "("), ("op", ","), ("op", ")")]:
-            name, d = toks[1][1], toks[3][1]
-        if name not in self.env or d not in (1.0, 2.0):
+        self.take()
+        k, name = self.take()
+        if k != "name" or name not in self.env:
             self.fail("size takes the name of an array and 1 or 2")
-        if self.env[name][1] < d:
-            self.fail("size of %s in dimension %d, which has %d" % (name, d, self.env[name][1]))
-        self.i += 5
+        if not self.at("op", ","):
+            self.fail("size takes two arguments, the second 1 or 2")
+        self.take()
+        d = self.peek()[1] if self.toks[self.i + 1:self.i + 2] == [("op", ")")] and self.peek()[0] == "num" else None
+        self.whole(self.expr())
+        if not self.at("op", ")"):
+            self.fail("size takes two arguments, the second 1 or 2")
+        self.take()
+        if d is not None and d not in (1.0, 2.0) or self.env[name][1] < (d or 1):
+            self.fail("size of %s in dimension %d, which has %d" % (name, d or 1, self.env[name][1]))
         return "Integer", 0
 
 

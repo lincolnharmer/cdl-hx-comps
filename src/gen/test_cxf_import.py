@@ -1851,3 +1851,115 @@ def test_a_long_comprehension_is_refused_at_once(tmp_path, text):
     d = doc()
     param(d, "p", "Real", text)
     assert re.search("more than [0-9]+ (turns|elements)", refused(tmp_path, d))
+
+
+def _gains(d, k, n=1):
+    """An array of `n` gains, wired by element, and the greatest of them."""
+    block(d, "g", "Reals.MultiplyByParameter", {"k": k}, **arr("(%d)" % n))
+    block(d, "m", "Reals.MultiMax", {"nin": n})
+    for i in range(1, n + 1):
+        wired(d, "seq.u1", "seq.g[%d].u" % i)
+        wired(d, "seq.g[%d].y" % i, "seq.m.u[%d]" % i)
+    return d
+
+
+@pytest.mark.parametrize("k,n", [("{i*5 for i in 1:1}", 1), ("{i for i in 1:2}", 2)])
+def test_a_comprehension_on_an_array_wired_by_element(tmp_path, k, n):
+    """Wrong behaviour caught: one element given the inside of a comprehension as its value."""
+    assert "is a comprehension" in refused(tmp_path, _gains(doc(), k, n))
+
+
+@pytest.mark.parametrize("text", ["m[3]", "m[0]", "m[k]", "1/z", "max(e)"])
+def test_a_value_that_cannot_be_worked_out(tmp_path, text):
+    """Wrong behaviour caught: an element an array lacks, or a division by zero, at the file's own values, written with no word."""
+    d = doc()
+    param(d, "m", "Real", "{1,2}", **arr("(2)"))
+    param(d, "e", "Real", "fill(0,0)", **arr("(0)"))
+    param(d, "k", "Integer", 3)
+    param(d, "z", "Real", 0)
+    e = json.loads(json.dumps(d))
+    param(d, "n", "Real", text)
+    assert "the value of n cannot be worked out" in refused(tmp_path, d)
+    node(e, "hi.t")["S231:value"] = text
+    assert "the value of hi.t cannot be worked out" in refused(tmp_path, e)
+
+
+@pytest.mark.parametrize("extra", ["u[3]", "u[0]", "u[1,2]"])
+def test_an_element_of_a_connector_past_its_end(tmp_path, extra):
+    """Wrong behaviour caught: a listed element that the connector does not have, left out with no word."""
+    d = doc()
+    block(d, "s", "Reals.MultiSum", {"nin": 2})
+    at(d, "seq.s")["S231:hasInstance"] += [ref("s.u[1]"), ref("s.u[2]"), ref("s." + extra)]
+    d["@graph"] += [{"@id": "x:seq.s." + x} for x in ("u[1]", "u[2]", extra)]
+    wired(d, "seq.u1", "seq.s.u[1]", "seq.s.u[2]")
+    assert "is none of the elements of s.u, whose size is 2" in refused(tmp_path, d)
+
+
+def test_a_block_too_large_in_two_dimensions(tmp_path):
+    """Wrong behaviour caught: a block of 300 by 300, past the limit only when both are counted, looked at element by element."""
+    d = doc()
+    outer(d, {"delay": "{{60,90},{1,2}}"})
+    d["@graph"].append({"@id": "x:top.n", "@type": "S231:Parameter", "S231:isOfDataType": {"@id": "S231:Integer"}, "S231:value": 10000})
+    at(d, "top")["S231:hasParameter"] = [{"@id": "x:top.n"}]
+    for x in ("top.one", "top.a"):
+        at(d, x).update({"S231:isArray": True, "S231:numberDimensions": 2, "S231:sizeOfDimensions": "(n,n)"})
+    assert "comes to 10000,10000" in refused(tmp_path, d)
+
+
+def test_an_iterator_with_the_name_of_a_parameter(tmp_path):
+    """Wrong behaviour caught: the parameter of the same name taken for the iterator outside the comprehension."""
+    d = doc()
+    param(d, "i", "Integer", 7)
+    param(d, "links", "Integer", 2)
+    param(d, "n", "Integer", "i + links + sum({i*links for i in 1:3})")
+    assert "i + links_ + sum({i*links_ for i in 1:3})" in reads(tmp_path, d)
+
+
+def test_a_bound_of_the_wrong_shape(tmp_path):
+    """Wrong behaviour caught: a bound for each column of a matrix, or a fill of another size, taken."""
+    def d(value, size, **kw):
+        x = doc()
+        param(x, "lo", "Real", "{1,2,3}", **arr("(3)"))
+        param(x, "k", "Real", value, **dict(arr(size), **kw))
+        return x
+    assert 'cdlMinExpr:"{1,5}"' in reads(tmp_path, d("{1,6}", "(2)", S231_min="{1,5}"))
+    assert "is under its min 5" in refused(tmp_path, d("{1,4}", "(2)", S231_min="{1,5}"))
+    assert "the min of k has the size 3" in refused(tmp_path, d("{{1,2,3},{4,5,6}}", "(2,3)", S231_min="lo", S231_numberDimensions=2))
+    assert "the min of k has the size 7" in refused(tmp_path, d("{1,2}", "(2)", S231_min="fill(0,7)"))
+    x = doc()
+    vector(x, "v", "(2)", S231_min="fill(0,7)")
+    assert "the min of v has the size 7, and it the size 2" in refused(tmp_path, x)
+
+
+def test_a_value_with_other_dimensions_than_it_says(tmp_path):
+    """Wrong behaviour caught: a parameter that says two dimensions and holds a vector, and the other way round."""
+    for n, v in ((2, "{1,2}"), (1, "{{1,2}}")):
+        d = doc()
+        param(d, "k", "Real", v, S231_isArray=True, S231_numberDimensions=n)
+        assert "dimensions, where it has %d" % n in refused(tmp_path, d)
+    d = doc()
+    param(d, "k", "Real", "{{1,2}}", S231_isArray=True)
+    assert 'cdlArraySize:"(:,:)"' in reads(tmp_path, d)
+
+
+def test_a_unit_said_of_one_element(tmp_path):
+    """Wrong behaviour caught: an element's connector in K fed from one in Pa."""
+    d = _pair(doc())
+    node(d, "u1")["S231:unit"] = "Pa"
+    at(d, "seq.g[1].u")["S231:unit"] = "K"
+    assert "joins Pa to K" in refused(tmp_path, d)
+
+
+@pytest.mark.parametrize("text", ["sum(fill(1,1e308*10))", "sum(1:1e308*10)", "{1,2}[1e308*10]"])
+def test_an_infinite_count(tmp_path, text):
+    """Wrong behaviour caught: Python's own OverflowError."""
+    d = doc()
+    param(d, "p", "Real", text)
+    refused(tmp_path, d)
+
+
+def test_a_long_sum_is_refused_at_once(tmp_path):
+    d = doc()
+    param(d, "v", "Real", "fill(1,10000)", **arr("(10000)"))
+    param(d, "p", "Real", "sum({sum(v) for i in 1:19000})")
+    assert "more than 1000000 elements" in refused(tmp_path, d)

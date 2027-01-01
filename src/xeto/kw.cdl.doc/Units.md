@@ -181,11 +181,13 @@ Some blocks work out a new number from a value, and no unit rule ties the two: a
 - `LimitSlewRate` and `Ramp` on a converted value, since their rate is in the unit of the input per second;
 - the output of the enthalpy block. Its temperature may be in any temperature unit, because that comp reads the unit.
 
-Keep such a point in SI, or convert it outside the sequence.
+A conversion that leaves the number as it is passes: a difference in °C, and a slew rate with its point in °C.
 
-No generated sequence met this. All 192 controller instances of the validation harness, and the other sequences at their defaults, were resolved in SI, and again with their points in °F, cfm or gal/min, inH₂O or psi, and kW. Two of those 297 were refused, for other reasons. `ChillerLifts` on its own has two outputs in K that MBL does not say are differences; the whole plant resolves. `ModeAndSetPoints` needs more parameters than the sweep gave it, and resolves with them.
+Keep any other such point in SI, or convert it outside the sequence.
 
-`Round` is not one of these blocks. It rounds to a number of digits in the unit of the point, so in °F it does not give quite what it gives in K.
+No generated sequence met this. All 192 controller instances of the validation harness, and the other sequences at their defaults, were resolved in SI, and again with their points in °F, cfm or gal/min, inH₂O or psi, and kW. This was done once, and no script here repeats it. Two of those 297 were refused, for other reasons. `ChillerLifts` on its own has two outputs in K that MBL does not say are differences; the whole plant resolves. `ModeAndSetPoints` needs more parameters than the sweep gave it, and resolves with them.
+
+Two things are not caught. `Round` rounds to a number of digits in the unit of the point, so in °F it does not give quite what it gives in K. And the time a timer gives stays in seconds when its output point is in minutes: the value says `sec`, and the point says `min`. No Guideline 36 sequence here uses `Round`.
 
 # Bounds on converted slots
 

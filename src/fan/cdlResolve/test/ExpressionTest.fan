@@ -197,6 +197,7 @@ class ExpressionTest : Test
   {
     verifyEq(Expression.names("not a and b.c or true or a + d"), ["a", "b.c", "d"])
     verifyEq(Expression.names("if x then y else z"), ["x", "y", "z"])
+    verifyEq(Expression.names("sum({i*k for i in 1:j, j in 1:i})"), ["k", "j", "i"])
     verifyEq(Expression.names("sum({if t[i] == a.B then n else 0 for i in 1:m}) + min(v)"), ["t", "a.B", "n", "m", "v"])
   }
 

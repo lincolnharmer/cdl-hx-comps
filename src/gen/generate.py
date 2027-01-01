@@ -417,7 +417,7 @@ def _class_constants(ci):
     return env
 
 
-def _bound(raw, where, ci, env):
+def _bound(raw, where, ci, env, array=False):
     """One min or max as CXF writes it, as (number, constant expression, parameter expression).
 
     A literal is the number alone. An expression that names only CDL constants and the class's own constants
@@ -444,6 +444,8 @@ def _bound(raw, where, ci, env):
                            % (where, expr, ", ".join(missing), ci.path))
         return None, None, expr
     v = cxf.evaluate(expr, env, lambda n: _cdl_constant(n, ci.path))
+    if array and isinstance(v, list):
+        return None, None, expr                         # one number for each element
     if not isinstance(v, float):
         raise CxfError("%s: bound %s is not a number" % (where, expr))
     return v, (expr if names else None), None
@@ -630,6 +632,8 @@ def _split_bind(ci, text, shape, top=True):
     gives each element its item, and a fill of the instance's size or a scalar gives every element the same value."""
     if not shape:
         return [_scalar_bind(ci, text)]
+    if re.search(r"(?<![\w.])for(?![\w.])", text):
+        raise CxfError("is a comprehension, which is not split into elements; write its values out")
     items = brace_items(text)
     if items is None and top:
         m = re.fullmatch(r"\s*fill\s*\((.*)\)\s*", text, re.S)
@@ -1010,8 +1014,8 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
     for x in ci.params + ci.conns:
         lo, hi = getattr(x, "raw_bounds", (None, None))
         where = "%s.%s" % (path, x.name)
-        lo, x.min_const, x.min_expr = _bound(lo, where, ci, env)
-        hi, x.max_const, x.max_expr = _bound(hi, where, ci, env)
+        lo, x.min_const, x.min_expr = _bound(lo, where, ci, env, x.raw_size is not None)
+        hi, x.max_const, x.max_expr = _bound(hi, where, ci, env, x.raw_size is not None)
         if isinstance(x, Param):
             x.vmin, x.vmax = lo, hi
         else:

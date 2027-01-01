@@ -206,6 +206,8 @@ class _Parser:
     def number(self, v):
         if isinstance(v, bool) or not isinstance(v, float):
             self.fail("expected a number")
+        if not math.isfinite(v):
+            self.fail("a number too large")
         return v
 
     def scalar(self, v):
@@ -436,6 +438,9 @@ class _Parser:
             xs = a
         else:
             self.fail("%s takes an array%s" % (name, "" if name == "sum" else ", or two numbers"))
+        self.made += len(xs)
+        if self.made > MAX_ELEMENTS:
+            self.fail("more than %d elements" % MAX_ELEMENTS)
         xs = [self.number(x) for x in xs]
         if not xs and name != "sum":
             self.fail("%s of no elements" % name)
@@ -608,11 +613,22 @@ class _Parser:
 
 def names(src):
     """Every name an expression mentions, dotted or not, in order of first appearance (keywords, literals and the
-    iterators of a comprehension excluded). Refuses an expression outside the grammar, as evaluate does."""
+    iterators of a comprehension excluded). An iterator is one in its own body only, so a parameter of its name counts
+    elsewhere. Refuses an expression outside the grammar, as evaluate does."""
     out, toks = [], _tokens(src)
-    its = {v for (k, v), nxt in zip(toks, toks[1:]) if k == "name" and nxt == ("name", "in")}
-    for kind, v in toks:
-        if kind == "name" and v not in KEYWORDS and v not in out and v not in its and v not in FUNCTIONS:
+    its = set()                                         # (place, name) of each iterator
+    for k, t in enumerate(toks):
+        if t == ("name", "in") and k:
+            its.add((k - 1, toks[k - 1][1]))
+            at, depth, body = k, 0, False
+            while at > 0 and depth >= 0:                # back to the { that opens the comprehension
+                at -= 1
+                depth += {")": 1, "]": 1, "}": 1, "(": -1, "[": -1, "{": -1}.get(toks[at][1], 0) if toks[at][0] == "op" else 0
+                body = body or depth == 0 and toks[at] == ("name", "for")
+                if body:
+                    its.add((at, toks[k - 1][1]))
+    for k, (kind, v) in enumerate(toks):
+        if kind == "name" and v not in KEYWORDS and v not in out and (k, v) not in its and v not in FUNCTIONS:
             out.append(v)
     return out
 

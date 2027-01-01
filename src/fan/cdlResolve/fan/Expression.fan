@@ -48,16 +48,35 @@ const class Expression
   }
 
   ** Each name `src` mentions, dotted or not, once, in reading order. The
-  ** functions and the iterators of a comprehension are not among them.
+  ** functions are not among them, nor an iterator in the body of its
+  ** comprehension; a parameter of its name counts elsewhere.
   static Str[] names(Str src)
   {
     acc := Str[,]
     toks := ExprLexer.lex(src)
-    its := toks.findAll |tok, i| { i + 1 < toks.size && toks[i+1].isWord("in") }.map |tok->Str| { tok.text }
-    toks.each |tok|
+    its := Str:Bool[:]  // the place and name of each iterator
+    toks.each |tok, i|
+    {
+      if (i == 0 || !tok.isWord("in")) return
+      name := toks[i-1].text
+      its["${i-1} $name"] = true
+      // back to the { that opens the comprehension
+      depth := 0
+      body := false
+      for (at := i - 1; at >= 0; --at)
+      {
+        t := toks[at]
+        if (t.isSym(")") || t.isSym("]") || t.isSym("}")) depth++
+        if (t.isSym("(") || t.isSym("[") || t.isSym("{")) depth--
+        if (depth < 0) break
+        if (depth == 0 && t.isWord("for")) body = true
+        if (body) its["$at $name"] = true
+      }
+    }
+    toks.each |tok, i|
     {
       if (tok.kind != ExprTok.word || ExprLexer.reserved.contains(tok.text) || acc.contains(tok.text)) return
-      if (ExprLexer.functions.contains(tok.text) || its.contains(tok.text)) return
+      if (ExprLexer.functions.contains(tok.text) || its["$i $tok.text"] == true) return
       acc.add(tok.text)
     }
     return acc

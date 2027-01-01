@@ -241,6 +241,13 @@ internal class UnitPass
         n := node(fc.name, slot)
         disp := dispOf[ufind(n)]
         if (disp == null && (siOf[ufind(n)] != null || scale(n, fc.name) == 1f)) return
+        if (disp != null)
+        {
+          // a difference in °C is the number it is in K, and so is a rate per second
+          unit := Unit.fromStr(siOf[ufind(n)])
+          zero := unit.convertTo(0f, disp)
+          if (unit.convertTo(1f, disp) - zero == 1f && (kindOf[kfind(n)] == true || fc.vals.containsKey("raisingSlewRate"))) return
+        }
         throw CdlResolveErr("${fc.path} (${fc.spec.name}): it has no unit rule, and its $slot is converted to " + (disp?.symbol ?: "point units") + ", which would change what it works out; keep that point in SI")
       }
     }
