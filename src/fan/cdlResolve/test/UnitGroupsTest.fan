@@ -113,6 +113,32 @@ class UnitGroupsTest : ResolveTestBase
            y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", transient, readonly, link:"pro.out">
            pro: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"pro", cdlOf:@kw.cdl::cdl-RealsMultiply> { inA: <link:"tA">, inB: <link:"v"> }
          }
+         Plr: kw.cdl::CdlBlock {
+           desCap: Number? <cdlParam, cdlName:"desCap", cdlType:"Real", cdlUnit:"W"> "1000"
+           q: hx.comps::StatusNumber? <cdlInput, cdlName:"q", cdlType:"Real", cdlUnit:"W", quantity:"power">
+           y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", cdlUnit:"1", unitless, transient, readonly, link:"gai.out">
+           yLow: hx.comps::StatusBool? <cdlOutput, cdlName:"yLow", cdlType:"Boolean", transient, readonly, link:"les.out">
+           gai: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"gai", cdlOf:@kw.cdl::cdl-RealsMultiplyByParameter, cdlBind:{k:"1/desCap"}> { inA: <link:"q">, inB: <link:"gai_k.out"> }
+           gai_k: hx.comps::NumberConst? <cdlFeed:"gai.k">
+           les: kw.cdl.comps::LessThanHys? <cdlInstance, cdlName:"les", cdlOf:@kw.cdl::cdl-RealsLessThreshold> { inA: <link:"gai.out">, inB: <link:"les_t.out"> }
+           les_t: hx.comps::NumberConst? <cdlFeed:"les.t"> { out: hx.comps::StatusNumber { val: 0.5 } }
+         }
+         Load: kw.cdl::CdlBlock {
+           dT: hx.comps::StatusNumber? <cdlInput, cdlName:"dT", cdlType:"Real", cdlUnit:"K", cdlDelta>
+           v: hx.comps::StatusNumber? <cdlInput, cdlName:"V", cdlType:"Real", cdlUnit:"m³/s", quantity:"volumetricFlow">
+           y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", cdlUnit:"W", quantity:"power", transient, readonly, link:"gai.out">
+           pro: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"pro", cdlOf:@kw.cdl::cdl-RealsMultiply> { inA: <link:"dT">, inB: <link:"v"> }
+           gai: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"gai", cdlOf:@kw.cdl::cdl-RealsMultiplyByParameter> { inA: <link:"pro.out">, inB: <link:"gai_k.out"> }
+           gai_k: hx.comps::NumberConst? <cdlFeed:"gai.k"> { out: hx.comps::StatusNumber { val: 4186000 } }
+         }
+         LoadLim: kw.cdl::CdlBlock {
+           dT: hx.comps::StatusNumber? <cdlInput, cdlName:"dT", cdlType:"Real", cdlUnit:"K", cdlDelta>
+           v: hx.comps::StatusNumber? <cdlInput, cdlName:"V", cdlType:"Real", cdlUnit:"m³/s", quantity:"volumetricFlow">
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"les.out">
+           pro: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"pro", cdlOf:@kw.cdl::cdl-RealsMultiply> { inA: <link:"dT">, inB: <link:"v"> }
+           les: kw.cdl.comps::LessThanHys? <cdlInstance, cdlName:"les", cdlOf:@kw.cdl::cdl-RealsLessThreshold> { inA: <link:"pro.out">, inB: <link:"les_t.out"> }
+           les_t: hx.comps::NumberConst? <cdlFeed:"les.t"> { out: hx.comps::StatusNumber { val: 0.5 } }
+         }
          G13: kw.cdl::CdlBlock {
            u1: hx.comps::StatusNumber? <cdlInput, cdlName:"u1", cdlType:"Real", cdlUnit:"1", unitless>
            u2: hx.comps::StatusNumber? <cdlInput, cdlName:"u2", cdlType:"Real", cdlUnit:"1", unitless>
@@ -289,12 +315,53 @@ class UnitGroupsTest : ResolveTestBase
     verifyNum(comp(g, "inn_gre_t")["out"], 5f, "Pa")
   }
 
+  ** One cycle of a resolved graph with its point inputs set
+  private StatusNumber ran(Dict g, Str:Number ins)
+  {
+    cs := load(g)
+    ins.each |v, n| { ((Comp)cs.root.get(n)).set("curVal", StatusNumber(v, Status.ok)) }
+    execute(cs)
+    return ((Comp)cs.root.get("y")).get("in")
+  }
+
+  ** Wrong behaviour caught: a part load ratio, a power times 1/capacity,
+  ** left in watts, so every comp that mixes it with a number faults; or a
+  ** power point in kW read as watts.
+  Void testPowerOverACapacityIsDimensionless()
+  {
+    g := resolve(lib, "Plr")
+    verifyEq(linkOf(g, "y", "in"), "gai_ratio.out")
+    verifyNum(ran(g, ["q": Number(400f, Unit("W"))]), 0.4f, null)
+    verifyNum(ran(resolve(lib, "Plr", Etc.dict0, pu(["q": "kW"])), ["q": Number(0.4f, Unit("kW"))]), 0.4f, null)
+  }
+
+  ** Wrong behaviour caught: a flow times a temperature difference times a
+  ** heat capacity that does not come out in the unit CDL declares for it,
+  ** in SI or with each point in its own unit.
+  Void testProductTakesItsDeclaredUnit()
+  {
+    si := ran(resolve(lib, "Load"), ["dT": Number(5f, Unit("K")), "v": Number(0.01f, Unit("m³/s"))])
+    verifyNum(si, 209300f, "W")
+    ip := ran(resolve(lib, "Load", Etc.dict0, pu(["dT": "Δ°F", "V": "gal/min", "y": "kW"])),
+              ["dT": Number(9f, Unit("Δ°F")), "v": Number(Unit("m³/s").convertTo(0.01f, Unit("gal/min")), Unit("gal/min"))])
+    verifyEq(ip.num.unit?.symbol, "kW")
+    verify((ip.num.toFloat - 209.3f).abs < 1e-6f, ip.toStr)
+  }
+
+  ** Wrong behaviour caught: a limit in SI compared with a product in °F
+  ** and gal/min, where the product has no unit of its own to convert into.
+  Void testLimitOnAnUnlabelledProductRefuses()
+  {
+    resolve(lib, "LoadLim")
+    verifyRefuses(["les_t", "no unit", "converted to point units"], |->Obj?| { return resolve(lib, "LoadLim", Etc.dict0, pu(["V": "gal/min"])) })
+  }
+
   ** Wrong behaviour caught: a product of a temperature and a flow accepted
   ** under °F, though its result has no unit to convert into.
   Void testProductOfUnitsInConvertedGroupRefuses()
   {
     resolve(lib, "G12")
-    verifyRefuses(["pro", "mul of values in K and m³/s", "converted"], |->Obj?| { return resolve(lib, "G12", Etc.dict0, pu(["TA": "°F"])) })
+    verifyRefuses(["pro", "a temperature that is not a difference", "converted"], |->Obj?| { return resolve(lib, "G12", Etc.dict0, pu(["TA": "°F"])) })
   }
 
   ** Wrong behaviour caught: the product of two dimensionless signals left

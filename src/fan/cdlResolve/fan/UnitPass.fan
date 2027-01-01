@@ -50,6 +50,8 @@ internal class UnitPass
   private Str:Bool kindConflict := [:]
   private Str:Unit dispOf := [:]
   private Str:Str derived := [:]
+  ** The Line each product or quotient reads through, by the comp's name
+  private Str:FlatComp lines := [:]
   ** Each constant's readers, by constant name
   private Str:Str[] reads := [:]
 
@@ -160,10 +162,26 @@ internal class UnitPass
     }
   }
 
-  ** A product or quotient of two values with units has no Haystack unit to
-  ** convert into, so it may not touch a converted group
+  ** A product or quotient that touches a converted group keeps its meaning
+  ** in two cases: its unit is that of one input, or it reads through a Line
+  ** that gives it its declared unit (`ratios`), which then takes the scale of
+  ** the conversion. Any other has no unit to convert into.
   private Void products()
   {
+    lines.each |line, name|
+    {
+      fc := g.comps[name]
+      r := rules[name]
+      a := ufind(node(name, r.ins[0])); b := ufind(node(name, r.ins[1])); o := ufind(node(line.name, "out"))
+      if (r.op == "div" && a == b) return
+      sa := scale(a, name); sb := scale(b, name)
+      u := siOf[o]
+      unit := u == "1" ? null : (dispOf[o] ?: Unit.fromStr(u, false))
+      if (dispOf[o] != null && Unit.fromStr(u).convertTo(0f, dispOf[o]) != 0f) unit = Unit.fromStr("Δ" + dispOf[o].symbol)
+      line.vals["inX2"] = PVal.fixed(StatusNumber(Number(tidy(r.op == "mul" ? sa * sb : sa / sb)), Status.ok))
+      line.vals["inF1"] = PVal.fixed(StatusNumber(Number(0f, unit), Status.ok))
+      line.vals["inF2"] = PVal.fixed(StatusNumber(Number(tidy(scale(o, name)), unit), Status.ok))
+    }
     g.comps.each |fc|
     {
       r := rules[fc.name]
@@ -171,6 +189,8 @@ internal class UnitPass
       a := node(fc.name, r.ins[0]); b := node(fc.name, r.ins[1]); o := node(fc.name, r.out)
       ra := ufind(a); rb := ufind(b); ro := ufind(o)
       if (dispOf[ra] == null && dispOf[rb] == null && dispOf[ro] == null) return
+      if (lines[fc.name] != null && ra != rb) return
+      if (siOf[ro] == null) { scale(ro, fc.name); return }
       ok := (ro == ra && siOf[rb] == "1") || (ro == rb && siOf[ra] == "1") || (r.op == "div" && ra == rb)
       // a ratio of two values in one unit holds under a change of scale, but
       // not of offset: two temperatures must both be differences
@@ -181,6 +201,44 @@ internal class UnitPass
       }
       if (!ok) throw CdlResolveErr("${fc.path} (${fc.spec.name}): a ${r.op} of values in " + (siOf[ra] ?: "an unknown unit") + " and " + (siOf[rb] ?: "an unknown unit") + " touches a unit group converted to a point unit, and the result has no unit to convert into")
     }
+  }
+
+  ** The factor a value of unit group `r` is written by, its point unit over
+  ** SI. A group with no unit of its own has the factor of the products and
+  ** quotients that feed it, and may then hold no value written in SI.
+  private Float scale(Str r, Str what, Str[] seen := Str[,])
+  {
+    si := siOf[r]
+    if (si != null)
+    {
+      disp := dispOf[r]
+      if (disp == null || si == "1") return 1f
+      unit := Unit.fromStr(si)
+      zero := unit.convertTo(0f, disp)
+      if (zero != 0f && uparent.keys.any { ufind(it) == r && kindOf[kfind(it)] != true })
+        throw CdlResolveErr("${g.comps[what].path} (${g.comps[what].spec.name}): a product or quotient of a temperature that is not a difference changes when converted to ${disp.symbol}")
+      return unit.convertTo(1f, disp) - zero
+    }
+    if (seen.contains(r)) return 1f
+    seen = seen.dup.add(r)
+    Float? res := null
+    g.comps.each |fc|
+    {
+      rule := rules[fc.name]
+      if ((rule.op != "mul" && rule.op != "div") || lines[fc.name] != null || ufind(node(fc.name, rule.out)) != r) return
+      sa := scale(ufind(node(fc.name, rule.ins[0])), what, seen)
+      sb := scale(ufind(node(fc.name, rule.ins[1])), what, seen)
+      x := rule.op == "mul" ? sa * sb : sa / sb
+      if (res != null && !res.approx(x, x.abs * 1e-9f)) throw CdlResolveErr("unit group of " + members(r) + " has no unit, and products converted by different factors feed it")
+      res = x
+    }
+    if (res == null || res == 1f) return 1f
+    held := g.comps.eachWhile |fc|
+    {
+      fc.vals.eachWhile |pv, slot| { pv.role != "fixed" && PVal.unwrap(pv.raw) isnot Bool && ufind(node(fc.name, slot)) == r ? "${fc.path}.$slot" : null }
+    }
+    if (held != null) throw CdlResolveErr("$held: its value sits in a unit group that has no unit (" + members(r) + "), and the products that feed the group are converted to point units")
+    return res
   }
 
 //////////////////////////////////////////////////////////////////////////
@@ -266,26 +324,53 @@ internal class UnitPass
 //////////////////////////////////////////////////////////////////////////
 
   **
-  ** A Divide of two values in one unit gives a dimensionless ratio, but
-  ** haystack's `Number.divUnit` labels it with an invented unit,
-  ** `_m³/s/m³/s`, that no other value shares, so a comp that compares two
-  ** such ratios faults. Each such Divide reads through an identity Line
-  ** with unitless values on its second axis, which gives the ratio with no
-  ** unit. The Line carries the Divide's path and `cdlPart` `ratio`.
+  ** The engine gives a product or quotient a unit by its own arithmetic.
+  ** Where that is not the unit CDL declares for it, every comp that reads
+  ** the two together faults:
+  **   - a Divide of two values in one unit is a ratio, and haystack's
+  **     `Number.divUnit` labels it with an invented unit, `_m³/s/m³/s`;
+  **   - a gain of 1/P, with P a power, turns a power into a part load ratio,
+  **     and the product stays in watts;
+  **   - a flow times a temperature difference times a heat capacity is a
+  **     power, and carries the unit of none of the three.
+  ** Each such comp reads through an identity Line with unitless values on
+  ** its first axis and the declared unit on its second. The Line carries the
+  ** comp's path and `cdlPart` `ratio`.
   **
   private Void ratios()
   {
+    // groups with no declared unit that a product of two units reaches
+    odd := Str:Bool[:]
+    isOdd := |Str n->Bool| { odd[ufind(n)] == true }
+    more := true
+    while (more)
+    {
+      more = false
+      g.comps.each |fc|
+      {
+        r := rules[fc.name]
+        if (r.op != "mul" && r.op != "div") return
+        a := node(fc.name, r.ins[0]); b := node(fc.name, r.ins[1]); o := ufind(node(fc.name, r.out))
+        if (siOf[o] != null || odd[o] == true) return
+        if ((real(siOf[ufind(a)]) && real(siOf[ufind(b)])) || isOdd(a) || isOdd(b)) { odd[o] = true; more = true }
+      }
+    }
     g.comps.vals.each |fc|
     {
       r := rules[fc.name]
-      if (r.op != "div") return
-      a := ufind(node(fc.name, r.ins[0])); b := ufind(node(fc.name, r.ins[1]))
-      u := siOf[a]
-      if (a != b || u == null || u == "1") return
+      if (r.op != "mul" && r.op != "div") return
+      na := node(fc.name, r.ins[0]); nb := node(fc.name, r.ins[1])
+      a := ufind(na); b := ufind(nb); o := ufind(node(fc.name, r.out))
+      ua := siOf[a]; ub := siOf[b]; uo := siOf[o]
+      Str? unit := null
+      if (r.op == "div" && a == b && real(ua)) unit = "1"
+      else if (uo != null && (isOdd(na) || isOdd(nb) || (real(ua) && real(ub)) || (uo == "1" && (real(ua) || real(ub))))) unit = uo
+      if (unit == null) return
       from := Ep(fc.name, r.out)
       readers := g.comps.vals.findAll |x| { x.links.any |l| { l.from == from } }
       if (readers.isEmpty) return
       line := g.add("${fc.name}_ratio", fc.path, fc.cdlPath, lib.ns.spec("kw.cdl.comps::Line"), null, "ratio")
+      lines[fc.name] = line
       line.extra["cdlPart"] = "ratio"
       line.vals["limitBelow"] = PVal.fixed(false)
       line.vals["limitAbove"] = PVal.fixed(false)
@@ -304,7 +389,7 @@ internal class UnitPass
         }
       }
       rules[line.name] = UnitRule.none
-      derived[node(line.name, "out")] = "1"
+      derived[node(line.name, "out")] = unit
       readers.each |x| { x.links.each |l, slot| { if (l.from == to) join(node(line.name, "out"), node(x.name, slot), true) } }
     }
   }
