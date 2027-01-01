@@ -156,7 +156,7 @@ An answers file is JSON with up to four parts. Each key is a name as the report 
 - An expression outside the grammar of [Resolver](Resolver.md), or one of the wrong type.
 - A unit that is not SI, such as a degree Celsius, or one that does not fit its quantity. CDL values are in SI units.
 - An array of more than 10,000 elements, and an expression nested more than 50 deep.
-- A composite written in place whose values name a parameter that both it and the block around it have. Which one is meant is not said.
+- A value of a composite written in place that names a parameter which both it and the block around it have. Which one is meant is not said. Only `k` given as the value of `k` is clear: it is the one around the block.
 - An enumeration the file defines, and a String parameter of the class itself.
 - A name of a Xeto type for a spec. Name it under `names`.
 
@@ -173,6 +173,7 @@ Importing:
 - 35 sequences that an older modelica-json made from the Modelica Buildings Library, kept by [open-control-engine](https://github.com/jscott3201/open-control-engine). 17 import as they are. 17 import once the lost expressions, types and quantities are answered. One is refused for a unit per degree Fahrenheit.
 - That project's 64 files made to be rejected. All are refused, each with a reason. In all but two the reason is the fault the project planted. Those two put a block inside an elementary one, which is refused first.
 - That project's 47 other files of Guideline 36 sequences, some with blocks written in place. 38 import, and 3 ask for a quantity first. Three are refused because they list single elements of an array as connectors. Three are refused because the wires of a part that is switched off are missing from the file.
+- Three optimal start files of that project are refused. Their blocks name parameters that only the block around them has, and one value is in kelvin per second, a unit the tool does not read.
 - This repo's 116 Guideline 36 sequences, exported with `cdlExport` and imported again. Each gives the same blocks, conditions, values, units and wires. 26 of them need to be told which kelvins are differences.
 
 Running, on a stock Haxall 4.0.7 and a stock SkySpark 4.0.7 ([validation/cxf-import](https://github.com/lincolnharmer/cdl-hx-comps/tree/main/validation/cxf-import)):

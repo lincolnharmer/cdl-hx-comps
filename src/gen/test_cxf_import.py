@@ -1098,9 +1098,10 @@ def test_a_wire_between_two_ports_of_a_nested_block_is_read_by_its_direction(tmp
     at(d, "top.one.u1")["S231:isConnectedTo"].append({"@id": "x:top.one.z"})
     text, r = taken(tmp_path, d)
     assert re.search(r'(?m)^  z: .*link:"u1"', text) and any("inside the block" in x["what"] for x in r["assumed"])
+    # stated from its far end: outside, u1 would have two drivers and z none, so it is the same wire
     at(d, "top.one.u1")["S231:isConnectedTo"].pop()
     at(d, "top.one.z")["S231:isConnectedTo"] = [{"@id": "x:top.one.u1"}]
-    assert "nothing drives z" in refused(tmp_path, d)
+    assert body(taken(tmp_path, d)[0]) == body(text)
 
 
 def _both(d):
@@ -1532,3 +1533,164 @@ def test_an_unused_block_needs_no_value_its_class_leaves_open(tmp_path):
         outer(d, {})
         at(d, "top.one").update({"S231:isConditionalComponent": True, "S231:conditionalExpression": "false"})
     right(tmp_path, edit)
+
+
+# ---- what its second pass found, on blocks written in place ----
+
+TWO = {"S231:isArray": True, "S231:sizeOfDimensions": "(2)"}
+
+
+def add(d, owner, kind, name, **kw):
+    """A parameter or port `name` of the block `owner`."""
+    at(d, owner).setdefault("S231:has" + kind, []).append({"@id": "x:%s.%s" % (owner, name)})
+    d["@graph"].append(dict({"@id": "x:%s.%s" % (owner, name)}, **{k.replace("_", ":", 1): v for k, v in kw.items()}))
+
+
+def par(d, owner, name, typ, value):
+    add(d, owner, "Parameter", name, S231_isOfDataType={"@id": "S231:" + typ}, S231_value=value)
+    at(d, "%s.%s" % (owner, name))["@type"] = "S231:Parameter"
+
+
+def wired(d, a, *bs):
+    n = next((n for n in d["@graph"] if n["@id"] == "x:" + a), None)
+    if n is None:
+        n = {"@id": "x:" + a}
+        d["@graph"].append(n)
+    n["S231:isConnectedTo"] = n.get("S231:isConnectedTo", []) + [{"@id": "x:" + b} for b in bs]
+
+
+def sub(d, owner, name, cls, **binds):
+    at(d, owner)["S231:containsBlock"].append({"@id": "x:%s.%s" % (owner, name)})
+    d["@graph"].append({"@id": "x:%s.%s" % (owner, name), "@type": "cdl:" + cls, "S231:hasInstance": [
+        {"@id": "x:%s.%s.%s" % (owner, name, k)} for k in binds]})
+    d["@graph"] += [{"@id": "x:%s.%s.%s" % (owner, name, k), "S231:value": v} for k, v in binds.items()]
+
+
+def reads(tmp_path, d, answers=None):
+    out, r = run(tmp_path, d, answers=answers)
+    assert out is not None, (r["refused"], r["asked"])
+    return out["sequences.xeto"]
+
+
+@pytest.mark.parametrize("kw", [{"S231_accessSpecifier": "protected"}, {"S231_isFinal": True}])
+def test_a_protected_or_final_array_parameter(tmp_path, kw):
+    d = doc()
+    param(d, "k", "Real", "{1,2}", **arr("(2)"), **kw)
+    reads(tmp_path, d)
+
+
+def test_a_parameter_passed_under_its_own_name(tmp_path):
+    d = nested(delay="delay")
+    par(d, "top", "delay", "Real", 7)
+    assert 'cdlBind:{delay:"delay"}' in reads(tmp_path, d)
+
+
+def test_not_written_as_a_bang_in_a_nested_value(tmp_path):
+    d = nested()
+    par(d, "top", "f", "Boolean", True)
+    par(d, "top.one", "g", "Boolean", "!f")
+    reads(tmp_path, d)
+
+
+def test_an_answer_may_name_the_parameters_around_a_nested_block(tmp_path):
+    reads(tmp_path, nested(delay="undefined"), {"expressions": {"Top_one.delay": "wait"}})
+
+
+@pytest.mark.parametrize("value", ["{5,6}", {"@list": [5, 6]}, "fill(5,2)"])
+def test_a_value_for_each_element_of_a_nested_block(tmp_path, value):
+    d = nested(delay=value)
+    for n in ("top.one", "top.a", "top.b"):
+        at(d, n).update(TWO)
+    reads(tmp_path, d)
+
+
+def test_an_array_of_open_size_given_whole_to_a_vectorized_block(tmp_path):
+    d = doc()
+    param(d, "k", "Real", "{1,1}", **arr("(:)"))
+    block(d, "s", "Reals.MultiSum", {"nin": 2, "k": "k"})
+    wired(d, "seq.u1", "seq.s.u[1]", "seq.s.u[2]")
+    outer(d, {"k": "{3,4}"})
+    at(d, "top.one").update(TWO)
+    at(d, "top.a").update(TWO)
+    reads(tmp_path, d)
+
+
+def test_a_unit_that_clashes_with_the_parameter_around_a_nested_block(tmp_path):
+    d = nested()
+    at(d, "top.one.delay")["S231:unit"] = "s"
+    at(d, "top.wait")["S231:unit"] = "Pa"
+    assert run(tmp_path, d)[0] is None
+
+
+def test_a_unit_that_clashes_with_a_default(tmp_path):
+    d = doc()
+    change("delay", S231_unit="s", S231_value="q")(d)
+    param(d, "q", "Real", 3, S231_unit="Pa")
+    assert run(tmp_path, d)[0] is None
+
+
+def test_a_loop_around_a_nested_block_stated_at_its_input(tmp_path):
+    def build(back):
+        d = nested()
+        add(d, "top.one", "Input", "fb", **{"@type": "S231:RealInput"})
+        add(d, "top.one", "Output", "z", **{"@type": "S231:RealOutput"})
+        sub(d, "top.one", "ud", "Discrete.UnitDelay", samplePeriod=1)
+        sub(d, "top.one", "ab", "Reals.Abs")
+        wired(d, "top.one.u1", "top.one.ud.u")
+        wired(d, "top.one.ud.y", "top.one.z")
+        wired(d, "top.one.fb", "top.one.ab.u")
+        wired(d, *(("top.one.fb", "top.one.z") if back else ("top.one.z", "top.one.fb")))
+        return d
+    lines = lambda t: [x for x in t.split("\n") if x[:2] != "//"]  # noqa: E731
+    assert lines(reads(tmp_path, build(True))) == lines(reads(tmp_path, build(False)))
+
+
+@pytest.mark.parametrize("typ,value,kw", [("cdl:Types.SimpleController", CDL.split("#")[1] + "Types.SimpleController.PI", {}), ("Real", "2*3", {})])
+def test_a_protected_value_repeated_as_text(tmp_path, typ, value, kw):
+    d = doc()
+    param(d, "c", typ, value, S231_accessSpecifier="protected", **kw)
+    outer(d, {"c": value})
+    reads(tmp_path, d)
+
+
+def test_two_drivers_other_values_bring_together_through_a_used_class(tmp_path):
+    d = doc()
+    param(d, "f", "Boolean", True)
+    for n in ("y", "hold"):
+        change(n, S231_isConditionalComponent=True, S231_conditionalExpression="f")(d)
+    outer(d, {"f": "p"})
+    par(d, "top", "p", "Boolean", False)
+    add(d, "top", "Output", "z", **{"@type": "S231:BooleanOutput"})
+    sub(d, "top", "c", "Logical.Sources.Constant", k=True)
+    wired(d, "top.one.y", "top.z")
+    wired(d, "top.c.y", "top.z")
+    out, r = run(tmp_path, d)
+    assert out is None or any("both drive z" in x["what"] for x in r["assumed"])
+
+
+def test_a_bang_before_brackets(tmp_path):
+    d = doc()
+    param(d, "f", "Boolean", True)
+    param(d, "g", "Boolean", "!(f and f)")
+    reads(tmp_path, d)
+
+
+def test_a_wire_between_two_blocks_of_one_condition_is_not_in_doubt(tmp_path):
+    d = doc()
+    param(d, "f", "Boolean")
+    for n in ("a", "b"):
+        block(d, n, "Reals.Abs", S231_isConditionalComponent=True, S231_conditionalExpression="f")
+    wired(d, "seq.u1", "seq.a.u")
+    wired(d, "seq.a.y", "seq.b.u")
+    out, r = run(tmp_path, d)
+    assert out is not None and not [x for x in r["assumed"] if "cannot be told" in x["what"]], r["assumed"]
+
+
+def test_a_unit_or_a_bound_no_form_carries_for_an_array_is_told(tmp_path):
+    """Wrong behaviour caught: an array parameter with a unit refused, or its bounds left out of the lib with no word."""
+    d = doc()
+    param(d, "k", "Real", "{1,2}", **arr("(2)"), S231_unit="Pa", S231_min=0)
+    _, r = taken(tmp_path, d)
+    assert {x["what"].split(" of an array")[0] for x in r["assumed"] if x["at"] == "Seq.k"} == {"the lib does not carry the unit Pa", "the lib does not carry the min 0"}
+    node(d, "k")["S231:min"] = 1.5
+    assert "under its min" in refused(tmp_path, d)

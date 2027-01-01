@@ -152,6 +152,26 @@ def plain_literal(v):
     return v.value if isinstance(v, Typed) and v.type == XSD + "string" and isinstance(v.value, str) else v
 
 
+def bang(text):
+    """An expression with `!x` and `!(...)`, as some converters write Modelica's not, as `(not x)`. It takes in one name or
+    one pair of brackets and no more, since Modelica's own not takes in a whole comparison."""
+    while True:
+        m = re.search(r"!\s*(?:[A-Za-z_][\w.]*|(?=\())", text)
+        if m is None:
+            return text
+        end, deep = m.end(), 0
+        if text[end:end + 1] == "(":
+            while end < len(text):
+                deep += {"(": 1, ")": -1}.get(text[end], 0)
+                end += 1
+                if not deep:
+                    break
+            if deep:
+                return text
+        inner = "not " + text[m.start() + 1:end].strip()
+        text = inner if not (text[:m.start()] + text[end:]).strip() else "%s(%s)%s" % (text[:m.start()], inner, text[end:])
+
+
 class Source:
     """The files' graph with every property under its short name, and a tick on each one that was read."""
 
@@ -652,6 +672,7 @@ class Importer:
             for k in seq.kids.values():
                 self.match(seq, k)
         gone = {n for h in self.given_up + [s.id for s in self.seqs.values() if s.bad] for n in self.reach(h)}
+        later = []
         for nid in self.src.nodes:
             for prop in WIRES:
                 for to in self.src.get(nid, prop):
@@ -671,18 +692,28 @@ class Importer:
                         self.refuse(nid, "the wire to %s leaves its class" % to, a[0])
                         continue
                     if len(both) > 1:                   # two ports of one block written in place
-                        back = self.class_members(a[0].home.kids[a[0].slot]).get(g.base_name(a[1])) == "out"
-                        self.assume(nid, "the wire to %s is read as one %s the block, by its direction" % (
-                            to, "outside" if back else "inside"))
-                        both = both[1:] if back else both
-                    a, b = both[0]
-                    if a[1] == b[1]:
-                        self.refuse(nid, "a wire joins it to itself", a[0])
-                        continue
-                    if (b[1], a[1]) in a[0].wires or (a[1], b[1]) in a[0].wires:
-                        self.assume(nid, "the wire to %s is given from both its ends, and is one wire" % to)
-                        continue
-                    a[0].wires.append((a[1], b[1]))
+                        later.append((nid, to, both))
+                    else:
+                        self.wire(nid, to, *both[0])
+        for nid, to, ((a, b), out) in later:
+            # By its direction: from an input it runs inside to an output, and from an output outside to an input. A file may
+            # state a wire from its far end, which shows when what it would drive has a driver already.
+            back = self.class_members(a[0].home.kids[a[0].slot]).get(g.base_name(a[1])) == "out"
+            seq, far = (out[0][0], out[1][1]) if back else (a[0], b[1])
+            if any(far in w for w in seq.wires if not (back and w[0] == far)) and a[1] != b[1]:
+                back = not back
+            self.assume(nid, "the wire to %s is read as one %s the block" % (to, "outside" if back else "inside"))
+            self.wire(nid, to, *(out if back else (a, b)))
+
+    def wire(self, nid, to, a, b):
+        """Add the wire between two ends of one class."""
+        seq = a[0]
+        if a[1] == b[1]:
+            self.refuse(nid, "a wire joins it to itself", seq)
+        elif (b[1], a[1]) in seq.wires or (a[1], b[1]) in seq.wires:
+            self.assume(nid, "the wire to %s is given from both its ends, and is one wire" % to)
+        else:
+            seq.wires.append((a[1], b[1]))
 
     def end(self, nid):
         """(class, endpoint in CDL names) of a wire's end, by the lists of members, else by its id: modelica-json lists
@@ -848,13 +879,21 @@ class Importer:
 
         def texts(vals):
             return [t for v in vals for t in (texts(v) if isinstance(v, jsonld.List) else [v] if isinstance(v, str) else [])]
-        if seq.home is None:
+        vals = self.src.nodes[nid].get("S231:value", [])
+        if seq.home is None or not vals:
             return False
+        answer = self.answers.get("expressions", {}).get("%s.%s" % (seq.spec, name))
+        said = texts(vals) if answer is None else [str(answer)]
+        if self.src.nodes[seq.id].get("S231:isArray") == [True] and not seq.dims.get(name) and (
+                isinstance(vals[0], jsonld.List) or re.match(r"\s*(\{|fill\b)", "".join(said[:1]))):
+            return True                                 # one value for each of the blocks it stands for
         try:
-            used = {n for t in texts(self.src.nodes[nid].get("S231:value", [])) for n in cxf.names(t) if "." not in n}
+            used = {n for t in said for n in cxf.names(bang(t)) if "." not in n}
         except CxfError:
             return False                                # refused where it is read
         mine, theirs = [{n for n in used if s.renamed.get(n, n) in s.types} for s in (seq, seq.home)]
+        if said == [name] and theirs:
+            return True                                 # k = k: only the k around it can be meant
         if mine & theirs:
             self.refuse(nid, "its value names %s, which could mean a parameter of the block or of %s, which uses it" % (
                 ", ".join(sorted(mine & theirs)), seq.home.id), seq)
@@ -876,6 +915,7 @@ class Importer:
             node["S231:value"] = v
         if t in g.XETO_TYPE:
             self.unit(seq, nid, name, node, t)
+            self.in_unit(seq, nid, self.units_of(seq, nid)[0], v)
         self.bounds(seq, nid, node, t, where, array)
         self.common(seq, nid, node)
         final, hidden = self.flag(nid, "S231:isFinal", seq), self.access(seq, nid) == "protected"
@@ -1197,9 +1237,8 @@ class Importer:
                 return None
             self.assume(where, "its expression is %s, from the answers file, where the file has %s" % (a, text))
             text = str(a)
-        was, text = text, re.sub(r"!\s*([A-Za-z_]\w*)(?![\w.])", r"(not \1)", text)
-        if text != was:                                 # as some converters write Modelica's not
-            text = text[1:-1] if re.fullmatch(r"\(not \w+\)", text.strip()) else text
+        was, text = text, bang(text)
+        if text != was:
             self.assume(where, "the expression %s is read as %s" % (was, text))
         if not text.isascii():
             self.refuse(where, "the expression %r holds a character CDL does not" % text, seq)
@@ -1227,7 +1266,8 @@ class Importer:
             elif n in ("fill", "size"):
                 continue
             elif seq.renamed.get(n, n) not in seq.types:
-                self.refuse(where, "the expression %r names %s, which is no parameter of the class" % (text, n), seq)
+                self.refuse(where, "the expression %r names %s, which is no parameter of the class%s" % (
+                    text, n, ", though the block around it has one" if seq.home is not None and n in seq.home.types else ""), seq)
                 return None
             elif n in seq.renamed:
                 swap[n] = seq.renamed[n]
@@ -1292,7 +1332,8 @@ class Importer:
             m = {"@id": "%s.%s" % (node["@id"], n)}
             if k.here:
                 if what[0] in ("param", "const") and what[1] and self.outside(k.sub, n):
-                    m["S231:value"] = self.value(seq, nid, "S231:value", what[1], "%s.%s" % (where, n), "each" if vector else what[2])
+                    m["S231:value"] = self.value(seq, nid, "S231:value", what[1], "%s.%s" % (k.sub.spec, n), "each" if vector else what[2])
+                    self.in_unit(seq, nid, self.units_of(k.sub, nid)[0], m["S231:value"])
                     if self.flag(nid, "S231:isFinal", seq):
                         m["S231:isFinal"] = True
             elif what[0] in ("in", "out"):
@@ -1318,14 +1359,29 @@ class Importer:
         x = ci.conn(n) or ci.param(n)
         return kind, x.dtype, x.raw_size is not None, x.unit
 
+    def in_unit(self, seq, nid, unit, v):
+        """Hold a parameter's unit to that of the parameter it is given, when its value is one by name."""
+        mine = self.units_of(seq, seq.members[v][0])[0] if isinstance(v, str) and v in seq.types else None
+        if None in (unit, mine) or unit == mine:
+            return
+        if "1" in (unit, mine):                         # MBL itself gives a parameter in 1 to one in 1/K
+            self.assume(nid, "it is in %s, and is given %s, which is in %s" % (unit, v, mine))
+        else:
+            self.refuse(nid, "is in %s, and is given %s, which is in %s" % (unit, v, mine), seq)
+
     def same_as_class(self, k, n, v):
-        """Whether a value is the plain number, or true or false, that the block's class gives the parameter itself."""
+        """Whether a value is the one the block's class gives the parameter itself. One that names a parameter is not taken
+        for the same, since the two names may mean two things."""
         if k.sub is None:
-            own = self.facts[k.cls].param(n).val
+            p = self.facts[k.cls].param(n)
+            own = p.val if p.val is not None else p.expr
         else:
             vals = self.src.nodes[k.sub.members[n][0]].get("S231:value", [])
             own = self.scalar(vals[0], k.sub.members[n][0], "S231:value") if len(vals) == 1 else None
-        return isinstance(v, (bool, int, float)) and isinstance(own, (bool, int, float)) and isinstance(v, bool) == isinstance(own, bool) and v == own
+        if None in (own, v):
+            return False
+        a, b = [self.settle(x, {}) if isinstance(x, str) else float(x) if not isinstance(x, bool) else x for x in (own, v)]
+        return a is not None and type(a) is type(b) and a == b
 
     def fixed(self, k, n):
         """How a class keeps a parameter from the blocks that use it: final, protected or not at all."""
@@ -1393,11 +1449,7 @@ class Importer:
             if what[0] == "const" or fixed:
                 self.refuse(nid, "gives a value to %s, %s of its class" % (n, fixed or "a constant"), seq)
             m["S231:value"] = v
-            theirs, mine = sym or what[3], self.units_of(seq, seq.members[v][0])[0] if isinstance(v, str) and v in seq.types else None
-            if None not in (theirs, mine) and theirs != mine and "1" in (theirs, mine):     # MBL itself passes 1 as 1/K
-                self.assume(nid, "it is in %s, and is given %s, which is in %s" % (theirs, v, mine))
-            elif None not in (theirs, mine) and theirs != mine:
-                self.refuse(nid, "is in %s, and is given %s, which is in %s" % (theirs, v, mine), seq)
+            self.in_unit(seq, nid, sym or what[3], v)
         final = self.flag(nid, "S231:isFinal", seq)
         if final and v is not None:
             m["S231:isFinal"] = True
@@ -1669,7 +1721,7 @@ class Importer:
             v = val if val is not None else self.settle(expr, env)
             if v is None:
                 continue
-            if e is not None and isinstance(v, list) and len(shape_of(v)) > (len(p.size) if isinstance(p.size, tuple) else p.size is not None):
+            if e is not None and isinstance(v, list) and len(shape_of(v)) > p.dims:
                 v = v[e] if e < len(v) else None
             out[p.name] = v
         while todo:
@@ -1814,7 +1866,7 @@ class Importer:
                     if b != b2:
                         return no("%s is driven whole, by %s, and by element" % (ep, a if b == ep else a2))
                     return no("%s and %s drive %s at once at %s" % (a2, a, b, when))
-                if not nested and not (why[0] or why2[0]) and not self.apart(s, why[1], why2[1]) or nested and None in (live, live2) \
+                if not nested and (why[0] or why2[0] or not self.apart(s, why[1], why2[1])) or nested and None in (live, live2) \
                         and False not in (live, live2):
                     tell("%s and %s both drive %s, and nothing shows that they never do at once" % (a2, a, b))
         whole = [live for a, b, live, _ in held if b == ep]
@@ -1822,10 +1874,10 @@ class Importer:
             return
         sure = {b for _, b, live, _ in held if b != ep and live}
         maybe = {b for _, b, live, _ in held if b != ep and live is not False}
-        if None in whole or None in (here, there) and not (len(held) == 1 and held[0][3] == (None, " ".join((cond or "").split()), None)):
-            tell("whether anything drives it cannot be told at %s" % when)
-        elif None in (here, there):
+        if len(held) == 1 and here is True and held[0][1] == ep and held[0][3] == (None, " ".join((cond or "").split()), None):
             return                                      # it and its one driver exist together
+        if None in whole or None in (here, there):
+            tell("whether anything drives it cannot be told at %s" % when)
         elif not maybe:
             no("nothing drives %s at %s: %s" % (ep, when, ", ".join("%s is switched off" % a for a, *_ in held)))
         elif want is None or len(sure) < want <= len(maybe):
@@ -1922,7 +1974,11 @@ class Importer:
             lost.append("a block")
         for p in s.whole.params:
             got = back["params"].get(p.name)
-            if got is None or got["unit"] != p.unit or got["protected"] != p.protected or got["final"] != p.final:
+            if p.raw_size is not None:
+                for what, v in (("unit", p.unit), ("min", p.vmin if p.vmin is not None else p.min_expr), ("max", p.vmax if p.vmax is not None else p.max_expr)):
+                    if v is not None:
+                        self.assume("%s.%s" % (s.spec, p.name), "the lib does not carry the %s %s of an array" % (what, v if isinstance(v, str) else num_text(v)))
+            if got is None or got["unit"] != (p.unit if p.raw_size is None else None) or got["protected"] != p.protected or got["final"] != p.final:
                 lost.append("the parameter %s or its unit" % p.name)
             elif p.val is not None or p.expr is not None:
                 self.compare(s, p.name, p.val, p.expr, got["default"], lost)

@@ -1976,7 +1976,7 @@ def emit_param(p, slot, classes, cls):
     if p.raw_size is not None:
         # An array parameter (for example MultiSum's k): typed as a List and never compiled.
         meta = ["cdlParam", "cdlName:" + xs(p.name), "cdlType:" + xs(_cdl_type(p.dtype)),
-                "cdlArraySize:" + xs(p.raw_size)]
+                "cdlArraySize:" + xs(p.raw_size)] + ["cdlProtected"] * bool(p.protected) + ["cdlFinal"] * bool(p.final)
         if p.expr is not None:
             meta.append("cdlDefault:" + xs(p.expr))
         meta += dialog_meta(p)
