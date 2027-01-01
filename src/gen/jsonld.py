@@ -15,6 +15,7 @@ import decimal
 import hashlib
 import json
 import pathlib
+import re
 import urllib.parse
 
 MAX_BYTES = 64 * 1024 * 1024
@@ -150,6 +151,8 @@ def read_json(path):
 
 def _float(text):
     v = float(text)
+    if v == 0 and re.search("[1-9]", re.split("[eE]", text)[0]):
+        raise JsonLdError("the number %s is too small" % text)
     if abs(v) != float("inf") and decimal.Decimal(text) != decimal.Decimal(repr(v)):
         v = LongFloat(v)
         v.text = text
@@ -252,7 +255,10 @@ class Context:
                 return hit[0] + rest
             return s
         if document:
-            return urllib.parse.urljoin(self.base, s) if self.base else s
+            try:
+                return urllib.parse.urljoin(self.base, s) if self.base else s
+            except ValueError:
+                raise JsonLdError("%r and the base %r make no IRI" % (s, self.base))
         return self.vocab + s if self.vocab is not None else None
 
 
@@ -264,8 +270,8 @@ class _Walk:
         if not isinstance(raw, str) or not raw:
             raise JsonLdError("an @id that is %s" % json.dumps(raw))
         full = ctx.iri(raw, True)
-        if full.startswith("_:" + UNNAMED):
-            raise JsonLdError("the id %s is one the reader gives to a node with none" % full)
+        if re.match(r"_:(%s|file[0-9]+\.)" % UNNAMED, full):
+            raise JsonLdError("the id %s is of a form the reader gives: one the reader gives to a node of another file or with no id" % full)
         if full.startswith("_:"):               # a blank id names a node of its own file only
             return "_:" + ("" if self.nth == 0 else "file%d." % (self.nth + 1)) + full[2:]
         return full
@@ -391,6 +397,8 @@ class _Walk:
                 v, t = by["@value"], by.get("@type")
                 if odd or v is None or isinstance(v, (dict, list)) or t is not None and not isinstance(t, str):
                     raise JsonLdError("%s: %s holds a value that is not read: %s" % (nid, k, json.dumps(x)[:80]))
+                if "@language" in by:
+                    self.graph.notes.append((self.file, "@language of %s %s" % (nid, k), str(by["@language"])))
                 return v if t is None else Typed(v, ctx.iri(t, False) or t)
             if "@list" in names.values():
                 if len(x) != 1:

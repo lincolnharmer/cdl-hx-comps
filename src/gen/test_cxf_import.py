@@ -345,7 +345,7 @@ def inline(d):
     (change("sub.u1", S231_isArray=True), ["is an array, and u1 of"]),
     (change("delay", S231_value="delay*2"), ["worked out from itself"]),
     (change("delay", S231_isOfDataType={"@id": "x:Kelvins"}), ["of type urn:x:Kelvins, which is no CDL type"]),
-    (change("u2", S231_isConnectedTo=[ref("sub.u2"), ref("sub.u1")]), ["u1 and u2 drive sub.u1 at once"]),
+    (change("u2", S231_isConnectedTo=[ref("sub.u2"), ref("sub.u1")]), ["u1 and u2 both drive sub.u1"]),
     (change("sub.y", S231_isConnectedTo=[ref("hi.u"), ref("hi.y")]), ["connect(sub.y, hi.y) joins src to src"]),
     (stray_block, ["urn:x:lost", "belongs to no block of the files"]),
     (feed_back, ["the signal loop", "no Logical.Pre or Discrete.UnitDelay to cut it"]),
@@ -674,3 +674,295 @@ def test_no_statement_goes_without_a_trace(tmp_path):
                 if result(e) == base:
                     silent.add((n["@id"] if n["@id"].count(".") < 2 else "member", k))
     assert silent == {("member", "@type"), ("x:seq.delay", "@type")}, silent
+
+
+# ---- what a review found: each was taken without a word, or ended in a crash, before it was mended ----
+
+ENUM = "Buildings.Controls.OBC.ASHRAE.G36.Types."
+
+
+def param(d, name, typ, value=None, **kw):
+    node(d, "")["S231:hasParameter"].append(ref(name))
+    n = {"@id": "x:seq." + name, "@type": "S231:Parameter", "S231:isOfDataType": {"@id": typ if ":" in typ else "S231:" + typ}}
+    if value is not None:
+        n["S231:value"] = value
+    n.update({k.replace("_", ":", 1): v for k, v in kw.items()})
+    d["@graph"].append(n)
+    return n
+
+
+def block(d, name, cls, binds=None, **kw):
+    node(d, "")["S231:containsBlock"].append(ref(name))
+    d["@graph"].append(dict({"@id": "x:seq." + name, "@type": cls if cls[:2] == "x:" else "cdl:" + cls,
+                             "S231:hasInstance": [ref("%s.%s" % (name, k)) for k in binds or {}]},
+                            **{k.replace("_", ":", 1): v for k, v in kw.items()}))
+    for k, v in (binds or {}).items():
+        d["@graph"].append({"@id": "x:seq.%s.%s" % (name, k), "S231:value": v})
+
+
+def vector(d, name, size, **kw):
+    node(d, "")["S231:hasInput"].append(ref(name))
+    d["@graph"].append(dict({"@id": "x:seq." + name, "@type": "S231:RealInput", "S231:isArray": True, "S231:sizeOfDimensions": size},
+                            **{k.replace("_", ":", 1): v for k, v in kw.items()}))
+
+
+def outer(d, binds, wires=("u1", "u2"), **kw):
+    """A class that uses doc()'s class once, with values for its parameters."""
+    d["@graph"] += [{"@id": "x:top", "@type": "S231:Block", "S231:hasInput": [{"@id": "x:top.a"}], "S231:containsBlock": [{"@id": "x:top.one"}]},
+                    {"@id": "x:top.a", "@type": "S231:RealInput", "S231:isConnectedTo": [{"@id": "x:top.one." + w} for w in wires]},
+                    {"@id": "x:top.one", "@type": "x:seq", "S231:hasInstance": [{"@id": "x:top.one." + k} for k in binds]}]
+    d["@graph"] += [dict({"@id": "x:top.one." + k, "S231:value": v}, **kw) for k, v in binds.items()]
+
+
+@pytest.mark.parametrize("value,text", [(2e15, "2000000000000000"), (-1e15, "-1000000000000000"), (1e20, "1e20"), (1.5e-9, "1.5e-09")])
+def test_a_large_number_is_one_xeto_reads(tmp_path, value, text):
+    """Wrong behaviour caught: `1e+20`, which the xeto compiler does not read as a number."""
+    d = doc()
+    node(d, "hi.t")["S231:value"] = value
+    assert "val: %s }" % text in taken(tmp_path, d)[0]
+    d = doc()
+    param(d, "n", "Integer", 10 ** 15)
+    assert 'cdlType:"Integer"> "1000000000000000"' in taken(tmp_path, d)[0]
+    d = doc()
+    param(d, "n", "Integer", 10 ** 18)
+    assert "more digits" in refused(tmp_path, d)
+
+
+def chain(n):
+    """n classes, each using the next, the outermost listed first."""
+    out = []
+    for i in range(n):
+        out.append({"@id": "x:c%d" % i, "@type": "S231:Block", "S231:containsBlock": [{"@id": "x:c%d.i" % i}]})
+        out.append({"@id": "x:c%d.i" % i, "@type": "x:c%d" % (i + 1) if i < n - 1 else "cdl:Reals.Sources.Constant",
+                    "S231:hasInstance": [] if i < n - 1 else [{"@id": "x:c%d.i.k" % i}]})
+    return {"@context": CTX, "@graph": out + [{"@id": "x:c%d.i.k" % (n - 1), "S231:value": 1}]}
+
+
+def setv(name, v):
+    return lambda d: node(d, name).update({"S231:value": v})
+
+
+@pytest.mark.parametrize("edit,says", [
+    (setv("hi.t", "(" * 300 + "1" + ")" * 300), "nested too deep"), (setv("hi.t", "-" * 5000 + "1"), "nested too deep"),
+    (setv("hi.t", "fill(1, 1e999)"), "1e999"), (setv("hi.t", "1:1e999"), "1e999"),
+    (lambda d: param(d, "v", "Real", "fill(1, 1000000000000)", S231_isArray=True, S231_sizeOfDimensions="(3)"), "more than"),
+    (lambda d: param(d, "v", "Real", "1:1000000000000", S231_isArray=True, S231_sizeOfDimensions="(3)"), "more than"),
+    (lambda d: d["@context"].update({"@base": "http://["}) or d["@graph"].append({"@id": "rel"}), "no IRI"),
+    (lambda d: (block(d, "b", "Reals.Abs", S231_isArray=True, S231_sizeOfDimensions="(300000000)"),
+                node(d, "u1")["S231:isConnectedTo"].append(ref("b[1].u"))), "300000000"),
+])
+def test_a_small_file_cannot_crash_or_fill_the_memory(tmp_path, edit, says):
+    """Wrong behaviour caught: an exception of Python's own, or a process the system has to stop."""
+    d = doc()
+    edit(d)
+    assert says in refused(tmp_path, d)
+
+
+def test_more_small_files_that_ended_in_a_crash(tmp_path):
+    """Wrong behaviour caught: a tiny exponent, a deep annotation, a tab in a message or a long chain of classes that ends in
+    a traceback."""
+    assert "1e-9999999999999999999" in refused(tmp_path, json.dumps(doc()).replace(json.dumps(real("60.0")), "1e-9999999999999999999"))
+    d = doc()
+    node(d, "u1")["note:x"] = "[" * 3000 + "]" * 3000
+    ci.report_md(taken(tmp_path, d)[1])
+    d = doc()
+    block(d, "ass", "Utilities.Assert", {"message": "a\tb"})
+    node(d, "hi.y")["S231:isConnectedTo"].append(ref("ass.u"))
+    assert 'message: "a\\tb"' in taken(tmp_path, d)[0]
+    assert "deep" in refused(tmp_path, chain(1500))
+    assert len(taken(tmp_path, chain(20))[1]["sequences"]) == 20
+
+
+def test_work_does_not_explode_with_the_size_of_a_file(tmp_path):
+    """Wrong behaviour caught: a guard that triples at each level of nesting, and defaults that name each other in a row
+    tried again for each."""
+    import time
+    n, out = 14, []
+    for i in range(n):
+        c = "x:c%d" % i
+        out += [{"@id": c, "@type": "S231:Block", "S231:hasParameter": [{"@id": c + ".f"}, {"@id": c + ".h"}], "S231:hasInput": [{"@id": c + ".u"}],
+                 "S231:containsBlock": [{"@id": c + ".i"}]},
+                {"@id": c + ".f", "@type": "S231:Parameter", "S231:isOfDataType": {"@id": "S231:Boolean"}, "S231:value": True},
+                {"@id": c + ".h", "@type": "S231:Parameter", "S231:isOfDataType": {"@id": "S231:Real"}, "S231:value": 1},
+                {"@id": c + ".u", "@type": "S231:RealInput", "S231:isConnectedTo": [{"@id": c + ".i.u"}]}]
+        last = i == n - 1
+        out += [dict({"@id": c + ".i", "@type": "cdl:Reals.GreaterThreshold" if last else "x:c%d" % (i + 1)},
+                     **({"S231:isConditionalComponent": True, "S231:conditionalExpression": "f"} if last else {})),
+                {"@id": c + ".i.h", "S231:value": "h"}]
+        out[-2]["S231:hasInstance"] = [{"@id": c + ".i.h"}] + ([] if last else [{"@id": c + ".i.f"}])
+        out += [] if last else [{"@id": c + ".i.f", "S231:value": "f or f or f"}]
+    t = time.monotonic()
+    text, _ = taken(tmp_path, {"@context": CTX, "@graph": out})
+    assert len(text) < 1_000_000
+    d = doc()
+    for i in range(1500):
+        param(d, "p%d" % i, "Real", "p%d + 1" % (i + 1) if i < 1499 else 1)
+    taken(tmp_path, d)
+    assert time.monotonic() - t < 30
+
+
+def multimax(d, nin, wires, src="v"):
+    block(d, "big", "Reals.MultiMax", {"nin": nin})
+    node(d, src)["S231:isConnectedTo"] = [ref("big.u" + w) for w in wires] if src != "u1" else node(d, src)["S231:isConnectedTo"] + [
+        ref("big.u" + w) for w in wires]
+
+
+def _v3(d):
+    vector(d, "v", "(3)")
+    multimax(d, 2, [""])
+
+
+def _vn(d):
+    param(d, "n", "Integer", 3)
+    vector(d, "v", "(n)")
+    multimax(d, "n+1", [""])
+
+
+def _mixed(d):
+    vector(d, "v", "(2)")
+    multimax(d, 2, [""])
+    node(d, "u1")["S231:isConnectedTo"].append(ref("big.u[1]"))
+
+
+def _past(d):
+    vector(d, "v", "(2)")
+    multimax(d, 3, [""], src="u1") if False else block(d, "a", "Reals.Abs")
+    d["@graph"].append({"@id": "x:seq.v[9]", "S231:isConnectedTo": [ref("a.u")]})
+
+
+def _each(d):
+    block(d, "a", "Reals.GreaterThreshold", {"t": "{1,2,3}"}, S231_isArray=True, S231_sizeOfDimensions="(2)")
+    vector(d, "v", "(2)", S231_isConnectedTo=[ref("a.u")])
+
+
+def _sum(d):
+    vector(d, "v", "(3)", S231_isConnectedTo=[ref("s.u")])
+    block(d, "s", "Reals.MultiSum", {"nin": 3, "k": "{1,2}"})
+
+
+@pytest.mark.parametrize("edit,says", [
+    (_v3, "size"), (_vn, "size"), (_mixed, "whole"), (_past, "v[9]"), (_each, "size"), (_sum, "size"),
+    (lambda d: multimax(d, 3, ["[1]", "[2]", "[7]"], src="u1"), "elements of big.u"),
+    (lambda d: multimax(d, 2, ["[0]", "[1]"], src="u1"), "elements of big.u"),
+    (lambda d: param(d, "k", "Real", "{1,2}", S231_isArray=True, S231_sizeOfDimensions="(3)"), "size"),
+    (lambda d: param(d, "k", "Real", "{1,2}", S231_isArray=True, S231_sizeOfDimensions="(3,2)"), "size"),
+    (lambda d: vector(d, "v", "(-1)"), "size"), (lambda d: vector(d, "v", "(2.5)"), "size"),
+    (lambda d: vector(d, "v", "(3)", S231_numberDimensions="1"), "numberDimensions"),
+])
+def test_sizes_that_disagree_are_refused(tmp_path, edit, says):
+    """Wrong behaviour caught: arrays of two sizes joined, an element past the end or left out, or an array fed both whole and
+    by element."""
+    d = doc()
+    edit(d)
+    assert says in refused(tmp_path, d)
+
+
+def _two_guards(d):
+    del node(d, "delay")["S231:value"]
+    cond = {"S231_isConditionalComponent": True, "S231_conditionalExpression": "delay > 1"}
+    change("hi", **cond)(d)
+    block(d, "c", "Logical.Sources.Constant", {"k": True}, **cond)
+    d["@graph"].append({"@id": "x:seq.c.y", "S231:isConnectedTo": [ref("hold.u")]})
+
+
+def _switched_off_inside(d):
+    change("u2", S231_isConditionalComponent=True, S231_conditionalExpression="delay > 1")(d)
+    outer(d, {"delay": 0})
+
+
+@pytest.mark.parametrize("edit,says", [
+    (lambda d: param(d, "n", "Integer", "2.5"), "whole"), (lambda d: (param(d, "n", "Integer", 3), param(d, "m", "Integer", "n/2")), "whole"),
+    (lambda d: (param(d, "n", "Integer", 3), outer(d, {"delay": 5, "n": "5/2"})), "whole"),
+    (lambda d: param(d, "k", "Integer", "{1,2.5}", S231_isArray=True, S231_sizeOfDimensions="(2)"), "whole"),
+    (lambda d: (param(d, "f", "Boolean", True), setv("hi.t", "if f then 3 else true")(d)), "no value of a Real"),
+    (setv("hi.t", "if delay > 0 then 3 else false"), "no value of a Real"),
+    (lambda d: param(d, "k", "Real", "{1,true}", S231_isArray=True, S231_sizeOfDimensions="(2)"), "no value of"),
+    (lambda d: change("hi", S231_isConditionalComponent=True, S231_conditionalExpression="true == 1")(d), "compares"),
+    (lambda d: (param(d, "c", "cdl:Types.SimpleController", CDL.split("#")[1] + "Types.SimpleController.PI"),
+                change("hi", S231_isConditionalComponent=True, S231_conditionalExpression="c == 1")(d)), "compares"),
+    (lambda d: (param(d, "c", "http://example.org#" + ENUM + "CoolingCoil", ENUM + "CoolingCoil.WaterBased"),
+                change("hi", S231_isConditionalComponent=True, S231_conditionalExpression="c == " + ENUM + "HeatingCoil.WaterBased")(d)), "HeatingCoil"),
+    (lambda d: param(d, "c", "http://example.org#" + ENUM + "CoolingCoil", ENUM + "HeatingCoil.WaterBased"), "HeatingCoil"),
+    (setv("hi.t", {"@id": "http://t/otherclass/delay"}), "reference"), (setv("hi.t", {"@id": "urn:other:3"}), "reference"),
+    (setv("hi.t", []), "S231:value is empty"),
+    (lambda d: (node(d, "").update({"S231:hasConstant": [ref("cc")]}), setv("hi.t", "cc")(d), d["@graph"].append(
+        {"@id": "x:seq.cc", "@type": "S231:Constant", "S231:isOfDataType": {"@id": "S231:Real"}})), "constant with no value"),
+    (change("u1", S231_unit="m3/s", S231_isConnectedTo=[ref("sub.u1")]), None),
+    (change("u1", S231_unit="Pa", S231_quantity="ThermodynamicTemperature"), "ThermodynamicTemperature"),
+    (change("y", S231_unit="Pa"), "a Boolean"),
+    (lambda d: (change("u1", S231_unit="Pa")(d), change("sub.u1", S231_unit="m3/s")(d)), "joins Pa to"),
+    (lambda d: (change("u1", S231_unit="K", S231_quantity="ThermodynamicTemperature")(d), outer(d, {}, ["u1"]),
+                next(n for n in d["@graph"] if n["@id"] == "x:top.a").update({"S231:unit": "K", "S231:quantity": "TemperatureDifference"})),
+     "joins a temperature difference to a temperature"),
+    (change("delay", S231_min=100, S231_max=50), "min"), (change("delay", S231_min=100), "under its min"),
+    (lambda d: node(d, "").update({"S231:hasParameter": [ref("delay")]}) or block(d, "g", "Reals.GreaterThreshold", {"h": -1}) or
+     node(d, "u1")["S231:isConnectedTo"].append(ref("g.u")), "under its min"), (lambda d: (change("delay", S231_min=40)(d), outer(d, {"delay": 30})), "under"),
+    (change("u1", S231_min=5, S231_max=-5), "min"),
+    (_switched_off_inside, "nothing drives sub.u2"), (_two_guards, "both"),
+    (lambda d: (change("delay", S231_isFinal=True)(d), outer(d, {"delay": 30})), "final"),
+    (lambda d: (change("delay", S231_accessSpecifier="protected")(d), outer(d, {"delay": 30})), "protected"),
+    (change("sub.u1", S231_isConnectedTo=[ref("sub.u1")]), "itself"),
+    (setv("delay", {"@value": "-5", "@type": "http://www.w3.org/2001/XMLSchema#positiveInteger"}), "positiveInteger"),
+    (setv("delay", {"@value": "5000", "@type": "http://www.w3.org/2001/XMLSchema#byte"}), "byte"),
+    (change("u1", qudt_hasUnit={"@id": "http://evil.example/my/PA"}), "evil.example"),
+    (lambda d: d["@graph"].append({"@id": "x:lost", "@type": "cdl:Types.SimpleController", "S231:value": 5}), "no item"),
+    (lambda d: d["@graph"].append({"@id": CDL + "Types.SimpleController.PI", "@type": "cdl:Types.SimpleController", "S231:value": 5}), "S231:value is not read"),
+    (lambda d: d["@graph"].append({"@id": CDL + "Types.SimpleController.NOPE", "@type": "cdl:Types.SimpleController"}), "NOPE"),
+])
+def test_a_sequence_that_cannot_be_right_is_refused(tmp_path, edit, says):
+    """Wrong behaviour caught: each of these written as if it made sense."""
+    d = doc()
+    edit(d)
+    if says is None:
+        taken(tmp_path, d)
+    else:
+        assert says in refused(tmp_path, d)
+
+
+def test_what_cannot_be_judged_is_told(tmp_path):
+    """Wrong behaviour caught: two sources whose conditions no default settles, a class under a stranger's address read as
+    CDL's, a language tag, an annotation's type or a rounded element, with no word of any."""
+    d = doc()
+    _two_guards(d)
+    node(d, "c")["S231:conditionalExpression"] = "delay < 0"
+    assert any("cannot be told" in x["what"] for x in taken(tmp_path, d)[1]["assumed"])
+    d = doc()
+    node(d, "sub")["@type"] = "http://evil.example/mylib#CDL.Reals.Subtract"
+    assert any("evil.example" in x["what"] for x in taken(tmp_path, d)[1]["assumed"])
+    d = doc()
+    node(d, "u1").update({"S231:description": {"@value": "Zone", "@language": "en"}, "note:x": {"@value": "5", "@type": "urn:unit:degC"}})
+    r = taken(tmp_path, d)[1]
+    assert any(x["text"] == "en" for x in r["remarks"]) and "urn:unit:degC" in r["annotations"][0]["value"][0]
+    d = doc()
+    block(d, "a", "Reals.GreaterThreshold", {"t": "{0.1234567890123456,2}"}, S231_isArray=True, S231_sizeOfDimensions="(2)")
+    node(d, "u1")["S231:isConnectedTo"] += [ref("a[1].u"), ref("a[2].u")]
+    assert [x["file"] for x in taken(tmp_path, d)[1]["changed"]] == ["0.1234567890123456"]
+
+
+def test_a_blank_node_belongs_to_its_file(tmp_path):
+    """Wrong behaviour caught: a name one file chose meeting the name the reader gives another file's node."""
+    d = doc()
+    d["@graph"].append({"@id": "_:file2.a", "note:x": "1"})
+    assert "one the reader gives" in refused(tmp_path, d)
+
+
+def test_the_report_makes_no_live_link(tmp_path):
+    """Wrong behaviour caught: an address from a file that a reader of the report can click, or an empty code span."""
+    d = doc()
+    node(d, "sub")["@type"] = "https://evil.example/login"
+    node(d, "u1")["note:x"] = " "
+    md = ci.report_md(run(tmp_path, d)[1])
+    assert "`https://evil.example/login`" in md and not re.search(r"(?<!`)https://", md)
+    assert "``" not in ci.report_md(taken(tmp_path, {"@context": CTX, "@graph": doc()["@graph"] + [{"@id": "x:z", "note:x": " "}]})[1])
+
+
+def test_a_report_that_cannot_land_stops_the_run_before_it_writes(tmp_path):
+    """Wrong behaviour caught: one report of two written, saying a lib is there that is not."""
+    (tmp_path / "out/acme.rules-import.md").mkdir(parents=True)
+    assert main(tmp_path, doc()) == 2
+    assert [p.name for p in (tmp_path / "out").iterdir()] == ["acme.rules-import.md"]
+
+
+def test_a_spec_named_pragma_is_refused(tmp_path):
+    """Wrong behaviour caught: a name the xeto compiler keeps for itself."""
+    assert "Xeto's own" in refused(tmp_path, json.loads(json.dumps(doc()).replace("x:seq", "x:pragma")))

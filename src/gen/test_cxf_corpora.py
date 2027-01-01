@@ -153,7 +153,7 @@ def test_every_fixture_made_to_be_rejected_is_refused(engine):
 def test_no_fixture_makes_the_importer_crash(engine):
     """Wrong behaviour caught: an exception of Python's own on any of the project's files."""
     n = collections.Counter(load(f)[1]["outcome"] for f in sorted(engine.glob("crates/**/*.jsonld")))
-    assert sum(n.values()) == 228 and n["written"] == 50, n
+    assert sum(n.values()) == 228 and n["written"] == 49, n
 
 
 def exports():

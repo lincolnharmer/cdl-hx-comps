@@ -143,16 +143,24 @@ An answers file is JSON with up to four parts. Each key is a name as the report 
 
 - A class, unit, data type or property the tool does not know. An unknown property of another vocabulary is not refused, and goes to the report.
 - The five CDL blocks no comp runs, among them `CivilTime` and `CalendarTime`.
-- An input or output nothing drives, or one that two sources drive at once, at the parameters' default values.
-- A wire that leaves its class, ends at a node the file does not hold, or joins two types or sizes.
+- An input or output nothing drives, or one that two sources drive at once.
+- A wire that leaves its class, ends at a node the file does not hold, or joins two types, sizes or units. A wire from a temperature to a temperature difference is one.
+- An array fed both whole and by element, or with an element left out or past the end.
+- A value whose size is not its parameter's, one outside the min and max the parameter has, and a fraction given to an Integer.
+- A value given to a final or protected parameter.
 - A signal loop with no `Logical.Pre` or `Discrete.UnitDelay` in it.
 - An expression outside the grammar of [Resolver](Resolver.md), or one of the wrong type.
-- A unit that is not SI, such as a degree Celsius. CDL values are in SI units.
+- A unit that is not SI, such as a degree Celsius, or one that does not fit its quantity. CDL values are in SI units.
+- An array of more than 10,000 elements, and an expression nested more than 50 deep.
 - A composite written in place, where a block inside another holds blocks of its own. Write it as a class of its own.
 - An enumeration the file defines, and a String parameter of the class itself.
 - A name of a Xeto type for a spec. Name it under `names`.
 
 A name Xeto cannot take, such as `zone-1` or `links`, is changed, and the report says so. Two names that meet once changed are refused.
+
+Sizes, bounds and drivers are worked out at the parameters' default values. A composite block another one uses is checked again at the values it is given there. Where no default settles a size or a condition, the report says so under what was assumed. Set other values, and the same checks are not made again.
+
+Values that only make sense together are not judged. A limiter whose lower limit is above its upper one imports.
 
 # What was checked
 
