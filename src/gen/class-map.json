@@ -3,7 +3,7 @@
  "compsSource": "src/xeto/kw.cdl.comps of this repo, and src/xeto/hx.comps of haxall v4.0.7",
  "kwCdlSource": "the pinned CXF, MBL 14.0.0 (ad48324b) via modelica-json 5460add3",
  "commonNotes": {
-  "null": "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none (NullOut.fan).",
+  "null": "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one (NullOut.fan).",
   "unary": "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out` (UnaryMath.fan onExecute).",
   "binary": "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault (BinaryMath.fan onExecute).",
   "quad": "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says (QuadMath.fan:58-63, a bitwise OR in Status.fan:264; math.xeto:74-76). A unit error adds fault.",
@@ -80,7 +80,7 @@
    "departures": [
     "`inTrue` and `inFalse` are not transient, so a direct set would also be saved. The NumberConst feed follows the existing binding.",
     "ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -151,7 +151,7 @@
    "departures": [
     "`inTrue` and `inFalse` are not transient, so a direct set would also be saved. The NumberConst feed follows the existing binding.",
     "ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -250,7 +250,7 @@
     "`n` must be 0. That is its default, so nothing is written unless a default changes.",
     "`out` is a whole Number that keeps the unit of `in`. CDL Integer has no unit, and `Equal` downstream compares units.",
     "Round: a null `in` gives null `out` and an invalid `in` gives NaN with its status.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -314,7 +314,7 @@
     "In a loop through a `NumberPre`, it is off CDL by up to one cycle of slope.",
     "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.",
     "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -383,7 +383,7 @@
     "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.",
     "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).",
     "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -439,7 +439,7 @@
    "departures": [
     "The first execute sets `out` to `in`, not its absolute value, as MBL `y = u` at initialization.",
     "TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -510,7 +510,7 @@
     "A change of `n` starts the mean again.",
     "CDL `n` has no default. The comp defaults it to 1.",
     "TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -572,7 +572,7 @@
    "semanticNotes": [],
    "departures": [
     "TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -651,7 +651,7 @@
     "A null, invalid or NaN `in` keeps the last capture and `out` stays ok.",
     "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.",
     "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -724,7 +724,7 @@
     "`out` is null before the first sample. CDL holds `y = pre(ySample)` from the start.",
     "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.",
     "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -775,7 +775,7 @@
    "semanticNotes": [],
    "departures": [
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -824,7 +824,7 @@
    "semanticNotes": [],
    "departures": [
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -884,7 +884,7 @@
    "departures": [
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
     "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -950,7 +950,7 @@
     "The values compare as floats and the unit is ignored.",
     "A NaN `in` with a valid status, or a NaN `initPrev`, is a fault.",
     "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -997,7 +997,7 @@
    "departures": [
     "Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.",
     "Equal is false when the two inputs carry different non-null units. CDL Integers carry none, so an Integer that picked up a unit upstream compares unequal.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1044,7 +1044,7 @@
    "semanticNotes": [],
    "departures": [
     "Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1090,7 +1090,7 @@
    "semanticNotes": [],
    "departures": [
     "Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1149,7 +1149,7 @@
    "departures": [
     "Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.",
     "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1209,7 +1209,7 @@
    "departures": [
     "Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.",
     "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1256,7 +1256,7 @@
    "semanticNotes": [],
    "departures": [
     "Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1302,7 +1302,7 @@
    "semanticNotes": [],
    "departures": [
     "Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1361,7 +1361,7 @@
    "departures": [
     "Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.",
     "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1421,7 +1421,7 @@
    "departures": [
     "Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.",
     "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1471,7 +1471,7 @@
    "semanticNotes": [],
    "departures": [
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1520,7 +1520,7 @@
    "semanticNotes": [],
    "departures": [
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1601,7 +1601,7 @@
    "semanticNotes": [],
    "departures": [
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1663,7 +1663,7 @@
    ],
    "departures": [
     "A null input sets `out` null and an invalid one holds it, both keeping the count.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1910,7 +1910,7 @@
     "It fires on the level of its condition, not its rise. At a hold of 0 MBL can stick and this comp does not.",
     "CDL `holdDuration` and `n` have no default. The comp defaults them to 1min and 1.",
     "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -1956,7 +1956,7 @@
    "semanticNotes": [],
    "departures": [
     "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -2004,7 +2004,7 @@
    "semanticNotes": [],
    "departures": [
     "ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "E",
@@ -2053,7 +2053,7 @@
    "semanticNotes": [],
    "departures": [
     "QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -2115,7 +2115,7 @@
     "`edge` must be `change`, not the default `rising`.",
     "After a restart the first valid execute compares `in` with `initPrev` again.",
     "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -2177,7 +2177,7 @@
     "`edge` must be `rising`, its default.",
     "After a restart the first valid execute compares `in` with `initPrev` again.",
     "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -2239,7 +2239,7 @@
     "`edge` must be `falling`, not the default `rising`.",
     "After a restart the first valid execute compares `in` with `initPrev` again.",
     "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -2292,7 +2292,7 @@
     "The first valid execute sets `out` to `in` and not `inClear`, as MBL initializes `y`.",
     "A rise of a valid `inClear` clears even while `in` is null or invalid.",
     "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -2535,7 +2535,7 @@
    "departures": [
     "An invalid `in` gives false with its status, not the negation.",
     "A null `in` gives null `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -2583,7 +2583,7 @@
    "semanticNotes": [],
    "departures": [
     "QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -2708,7 +2708,7 @@
     "A change of `debounce` or `feedbackDelay` restarts the comp.",
     "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.",
     "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -2842,7 +2842,7 @@
     "Each execute sets `out` from where the clock falls, so a pulse or gap shorter than the cycle can be missed.",
     "CDL `period` has no default. The comp defaults it to 1min.",
     "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -2917,7 +2917,7 @@
     "A late cycle that passes several instants pulses once.",
     "CDL `period` has no default. The comp defaults it to 1min.",
     "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -2997,7 +2997,7 @@
    "semanticNotes": [],
    "departures": [
     "ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -3064,7 +3064,7 @@
     "With a threshold of 0, `passed` stays false until `in` turns true, and a negative threshold acts as 0.",
     "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.",
     "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -3136,7 +3136,7 @@
     "The total starts from 0 on the first valid execute and does not survive a restart.",
     "`out` carries the unit `s`.",
     "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -3192,7 +3192,7 @@
     "A rise of `inClear` sets `out` false and wins over a rise of `in`.",
     "The first valid execute sets `out` to `in` and not `inClear`, as MBL `y = if clr then false else u` at initial().",
     "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -3272,7 +3272,7 @@
     "A change to a delay applies to a pending timer.",
     "A null `in` sets `out` null and an invalid `in` holds it, keeping the timer state.",
     "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -3348,7 +3348,7 @@
     "A change of `in` passes at once unless a hold is running.",
     "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.",
     "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -3434,7 +3434,7 @@
     "The run period is the larger of `period` and 2.02 times `minHold`.",
     "CDL `period` has no default. The comp defaults it to 1min.",
     "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -3486,7 +3486,7 @@
    "departures": [
     "Xor needs 2 non-null inputs (`minInputs := 2`), so one null input gives null `out`, where And and Or compute from the other input.",
     "QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
@@ -3544,7 +3544,7 @@
     "`inDryBulb` is in kelvin when unitless, and K, °C and °F convert. `inRelHumidity` is a fraction when unitless, and % converts.",
     "An out of range or non-finite input gives NaN with no fault.",
     "It computes with the 2025 ASHRAE Handbook and IAPWS-IF97, not the 2009 equations named in ASHRAE 231 7.5.54 and 7.5.55.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -3615,7 +3615,7 @@
     "`inDryBulb` is in kelvin when unitless, and K, °C and °F convert. `inRelHumidity` is a fraction when unitless, and % converts.",
     "An out of range or non-finite input gives NaN with no fault.",
     "It computes with the 2025 ASHRAE Handbook and IAPWS-IF97, not the 2009 equations named in ASHRAE 231 7.5.54 and 7.5.55.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -3668,7 +3668,7 @@
     "`out` is in the unit of `inDryBulb`.",
     "`inDryBulb` is in kelvin when unitless, and K, °C and °F convert. `inRelHumidity` is a fraction when unitless, and % converts.",
     "An out of range or non-finite input gives NaN with no fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -3716,7 +3716,7 @@
    "semanticNotes": [],
    "departures": [
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -3768,7 +3768,7 @@
    "departures": [
     "CDL `y` is in rad. The comp writes a unitless Number.",
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -3817,7 +3817,7 @@
    "semanticNotes": [],
    "departures": [
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "C",
@@ -3879,7 +3879,7 @@
    "departures": [
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
     "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "C",
@@ -3930,7 +3930,7 @@
    "departures": [
     "CDL `y` is in rad. The comp writes a unitless Number.",
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -3977,7 +3977,7 @@
    "departures": [
     "CDL `y` is in rad. The comp writes a unitless Number.",
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -4028,7 +4028,7 @@
     "`out` is unitless where CDL `y` is in rad, and 0 at the origin.",
     "`inB` converts to the unit of `inA` by scale only. A temperature difference against a temperature faults.",
     "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -4087,7 +4087,7 @@
    "departures": [
     "CDL Average is (u1+u2)/2. With one input skipped, `out` is the other input, not half of it.",
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -4140,7 +4140,7 @@
    "departures": [
     "CDL `u` is in rad. UnaryMath ignores the input unit, so an input in degrees is not converted.",
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -4218,7 +4218,7 @@
     "`timeConst` is in seconds unless it carries a time unit. A `timeConst` below 0 faults. CDL requires `T` at least 1E-13.",
     "`out` has no unit.",
     "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -4273,7 +4273,7 @@
    "departures": [
     "A zero `inB` gives the Fantom float result (INF or NaN) with no fault. MBL Divide has no guard either.",
     "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "C",
@@ -4320,7 +4320,7 @@
    "semanticNotes": [],
    "departures": [
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -4395,7 +4395,7 @@
     "An invalid input holds the state and `out` with the merged status, where `Comparison` writes false.",
     "Mismatched `inA` and `inB` units fault and hold `out`.",
     "`deadband` is read in the unit of `inB` or its delta unit.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "B",
@@ -4488,7 +4488,7 @@
     "Mismatched `inA` and `inB` units fault and hold `out`.",
     "`deadband` is read in the unit of `inB` or its delta unit.",
     "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "B",
@@ -4574,7 +4574,7 @@
    "departures": [
     "`high` not above `low` is a fault. MBL asserts uHigh > uLow at translation.",
     "Limits whose units differ from each other or from `in` fault, where a unitless value fits any unit.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -4657,7 +4657,7 @@
     "`out` has no unit.",
     "After a restart `out` starts again from `yStart`.",
     "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -4738,7 +4738,7 @@
     "An invalid input holds the state and `out` with the merged status, where `Comparison` writes false.",
     "Mismatched `inA` and `inB` units fault and hold `out`.",
     "`deadband` is read in the unit of `inB` or its delta unit.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "B",
@@ -4831,7 +4831,7 @@
     "Mismatched `inA` and `inB` units fault and hold `out`.",
     "`deadband` is read in the unit of `inB` or its delta unit.",
     "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "B",
@@ -4931,7 +4931,7 @@
     "Rates are in units of `in` per second unless they carry a time unit, matching CDL `1/s` on a unitless `u`.",
     "Each step is backward Euler to the current `in`, so `out` has direct feedthrough.",
     "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -5008,7 +5008,7 @@
     "Equal limits give that value. MBL rejects them.",
     "Limits convert to the unit of `in`, an offset included, so a °C limit fits a °F `in`.",
     "`uMax` and `uMin` have no default and `out` is NaN with fault until both are set.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -5091,7 +5091,7 @@
    "departures": [
     "An `inX2` not above `inX1` while a limit is on gives NaN with fault, where MBL warns.",
     "Each axis converts to the unit of its first input with a unit.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -5145,7 +5145,7 @@
    "semanticNotes": [],
    "departures": [
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -5189,7 +5189,7 @@
    "semanticNotes": [],
    "departures": [
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -5334,7 +5334,7 @@
    "semanticNotes": [],
    "departures": [
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -5389,7 +5389,7 @@
    "semanticNotes": [],
    "departures": [
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -5445,7 +5445,7 @@
    "departures": [
     "A zero `inB` or an infinite input gives NaN.",
     "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -5514,7 +5514,7 @@
     "The comp keeps one entry per execute in the window. A long window at a short cycle holds many entries.",
     "CDL `delta` has no default. `window` defaults to 1min.",
     "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -5676,7 +5676,7 @@
    "semanticNotes": [],
    "departures": [
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "C",
@@ -5739,7 +5739,7 @@
     "A gain bound to a unit the unit database lacks (s/K, the change rate chaRat of Generic.TimeSuppression) runs on `Line` instead, through (0, 0) and (1 K, chaRat s). Multiply would give the product the unit of `u`, K, and a K value then meets seconds in a comparison and faults. Line gives `out` the unit of its second axis, seconds. Its first axis takes the unit of `u`, and Line does not convert a difference against an absolute value, so the resolver converts the point 1 K with the unit group of `u`, as a difference (1.8 Fahrenheit degrees on a Fahrenheit building), and writes chaRat in seconds unconverted. 540 s per kelvin then acts as 300 s per Fahrenheit degree.",
     "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.",
     "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "C",
@@ -5955,7 +5955,7 @@
     "The comp executes every cycle with backward Euler steps and an implicit anti-windup, so its response depends on the cycle length.",
     "An invalid input holds the state and `out` and propagates the status. A non-finite input faults.",
     "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "B",
@@ -6180,7 +6180,7 @@
     "The comp executes every cycle with backward Euler steps and an implicit anti-windup, so its response depends on the cycle length.",
     "An invalid input holds the state and `out` and propagates the status. A non-finite input faults.",
     "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "B",
@@ -6292,7 +6292,7 @@
     "CDL `active` is an input. The comp `enable` is a plain Bool slot, reached through a StatusBoolToBool feed. A null `active` then reads `whenNull`, false by default, so `out` follows `in`.",
     "MBL Ramp reinitializes the ramp to `u` on a rise of `active` and outputs `u` while inactive. The comp gives `out = in` while disabled, so it starts from `in` on enable too.",
     "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -6361,7 +6361,7 @@
     "CDL `n` has no default. The comp defaults it to 0.",
     "A zero result is positive zero.",
     "Round: a null `in` gives null `out` and an invalid `in` gives NaN with its status.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -6414,7 +6414,7 @@
    "departures": [
     "CDL `u` is in rad. UnaryMath ignores the input unit, so an input in degrees is not converted.",
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -6747,7 +6747,7 @@
    "semanticNotes": [],
    "departures": [
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -6793,7 +6793,7 @@
    "semanticNotes": [],
    "departures": [
     "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "C",
@@ -6844,7 +6844,7 @@
    "semanticNotes": [],
    "departures": [
     "ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "A",
@@ -6897,7 +6897,7 @@
    "departures": [
     "CDL `u` is in rad. UnaryMath ignores the input unit, so an input in degrees is not converted.",
     "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "D",
@@ -7463,7 +7463,7 @@
    "departures": [
     "When `in` turns false the comp logs a warning to the `hxComps` log, at most hourly. It never throws or faults.",
     "An invalid `in` is not checked.",
-    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."
+    "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, and stays null only while it has never had one."
    ],
    "unitRule": {
     "family": "F",
