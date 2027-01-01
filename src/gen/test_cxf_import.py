@@ -349,9 +349,9 @@ def inline(d):
     (change("sub.y", S231_isConnectedTo=[ref("hi.u"), ref("hi.y")]), ["connect(sub.y, hi.y) joins src to src"]),
     (stray_block, ["urn:x:lost", "belongs to no block of the files"]),
     (feed_back, ["the signal loop", "no Logical.Pre or Discrete.UnitDelay to cut it"]),
-    (inline, ["holds blocks of its own where urn:x:seq uses it"]),
+    (inline, ["holds blocks of its own", "an elementary block"]),
     (change("", S231_extends={"@id": "x:other"}), ["S231:extends is not read"]),
-    (change("", S231_containsBlock=[ref("sub"), ref("hi"), ref("hold"), {"@id": "x:seq"}]), ["holds blocks of its own"]),
+    (change("", S231_containsBlock=[ref("sub"), ref("hi"), ref("hold"), {"@id": "x:seq"}]), ["holds itself"]),
 ])
 def test_refused_by_name(tmp_path, edit, says):
     """Wrong behaviour caught: any of these taken, dropped without a word, or answered with a crash."""
@@ -996,3 +996,183 @@ def test_a_report_that_cannot_land_stops_the_run_before_it_writes(tmp_path):
 def test_a_spec_named_pragma_is_refused(tmp_path):
     """Wrong behaviour caught: a name the xeto compiler keeps for itself."""
     assert "Xeto's own" in refused(tmp_path, json.loads(json.dumps(doc()).replace("x:seq", "x:pragma")))
+
+
+# ---- a composite written in place, inside the block that uses it ----
+
+def nested(typ="S231:Block", delay="wait", wait=30):
+    """doc()'s class written in place as the block `one` of a class Top, which sets its delay from a parameter of its own."""
+    d = json.loads(json.dumps(doc()).replace("x:seq", "x:top.one"))
+    one = next(n for n in d["@graph"] if n["@id"] == "x:top.one")
+    one["@type"] = typ
+    at(d, "top.one.delay")["S231:value"] = delay
+    at(d, "top.one.y")["S231:isConnectedTo"] = [{"@id": "x:top.b"}]
+    d["@graph"] += [
+        {"@id": "x:top", "@type": "S231:Block", "S231:hasInput": [{"@id": "x:top.a"}], "S231:hasOutput": [{"@id": "x:top.b"}],
+         "S231:hasParameter": [{"@id": "x:top.wait"}], "S231:containsBlock": [{"@id": "x:top.one"}]},
+        {"@id": "x:top.a", "@type": "S231:RealInput", "S231:isConnectedTo": [{"@id": "x:top.one.u1"}, {"@id": "x:top.one.u2"}]},
+        {"@id": "x:top.b", "@type": "S231:BooleanOutput"},
+        {"@id": "x:top.wait", "@type": "S231:Parameter", "S231:isOfDataType": {"@id": "S231:Real"}, "S231:value": wait}]
+    return d
+
+
+def at(d, name):
+    return next(n for n in d["@graph"] if n["@id"] == "x:" + name)
+
+
+def apart(has_default=False):
+    """The same two classes, each a class of its own."""
+    d = nested()
+    top = d["@graph"][-4:]
+    one = json.loads(json.dumps(doc()).replace("x:seq", "x:Top_one"))
+    if not has_default:
+        del at(one, "Top_one.delay")["S231:value"]
+    top += [{"@id": "x:top.one", "@type": "x:Top_one", "S231:hasInstance": [] if has_default else [{"@id": "x:top.one.delay"}]},
+            {"@id": "x:top.one.y", "S231:isConnectedTo": [{"@id": "x:top.b"}]}]
+    if not has_default:
+        top += [{"@id": "x:top.one.delay", "S231:value": "wait"}]
+    return {"@context": CTX, "@graph": top + one["@graph"]}
+
+
+@pytest.mark.parametrize("typ", ["S231:Block", "x:Vendor.Thing", "http://example.org#Buildings.Controls.OBC.ASHRAE.G36.Generic.TimeSuppression"],
+                         ids=["block", "vendor", "mbl"])
+def test_a_block_written_in_place_is_a_class_of_its_own(tmp_path, typ):
+    """Wrong behaviour caught: a block, wire or value of a nested composite lost, put in the wrong class, or its value read among
+    the wrong class's parameters; and a class it says it is taken for it."""
+    text, r = taken(tmp_path, nested(typ))
+    assert body(text) == body(taken(tmp_path, apart())[0]) and sorted(specs(text)) == ["Top", "Top_one"]
+    assert 'cdlBind:{delay:"wait"}' in text
+    assert {s["spec"]: (len(s["blocks"]), s["wires"]) for s in r["sequences"]} == {"Top": (1, 3), "Top_one": (3, 5)}
+    said = " ".join(x["what"] for x in r["assumed"] if x["at"] == "urn:x:top.one")
+    assert "written in place" in said and ("not compared" in said) == (typ != "S231:Block")
+
+
+def test_a_value_of_a_nested_block_that_names_nothing_outside_is_its_own_default(tmp_path):
+    """Wrong behaviour caught: a number, or a value worked out from the nested block's own parameters, looked for outside."""
+    assert body(taken(tmp_path, nested(delay=real("60.0")))[0]) == body(taken(tmp_path, apart(True))[0])
+    d = nested(delay="2*n")
+    at(d, "top.one")["S231:hasParameter"].append({"@id": "x:top.one.n"})
+    d["@graph"].append({"@id": "x:top.one.n", "@type": "S231:Parameter", "S231:isOfDataType": {"@id": "S231:Real"}, "S231:value": 4})
+    text, _ = taken(tmp_path, d)
+    assert 'delay: Number? <cdlParam, cdlName:"delay", cdlType:"Real"' in text and "2*n" in text.replace(" ", "") and "cdlBind:{delay:\"wait" not in text
+
+
+def test_what_is_said_of_a_nested_block_itself_stays_with_the_block(tmp_path):
+    """Wrong behaviour caught: a condition or a size of the block read as its class's, and a final value of one forgotten."""
+    d = nested()
+    at(d, "top.one").update({"S231:isConditionalComponent": True, "S231:conditionalExpression": "wait > 1"})
+    at(d, "top.one.delay")["S231:isFinal"] = True
+    text, _ = taken(tmp_path, d)
+    assert 'cdlCondition:"wait > 1"' in next(x for x in text.split("\n") if x.startswith("  one: "))
+    assert "cdlFinal" in text or "final" in text
+    d = nested()
+    at(d, "top.one").update({"S231:isArray": True, "S231:sizeOfDimensions": "(2)"})
+    assert "joins 0 dimensions to 1" in refused(tmp_path, d)
+
+
+def test_blocks_nest_two_deep_and_twice(tmp_path):
+    """Wrong behaviour caught: a nested block inside a nested one lost, or two of one name taken for each other."""
+    d = nested()
+    at(d, "top.one")["S231:containsBlock"].append({"@id": "x:top.one.two"})
+    at(d, "top.one.u1")["S231:isConnectedTo"].append({"@id": "x:top.one.two.u"})
+    d["@graph"] += [{"@id": "x:top.one.two", "@type": "x:V.Two", "S231:hasInput": [{"@id": "x:top.one.two.u"}], "S231:hasParameter": [
+                        {"@id": "x:top.one.two.g"}], "S231:containsBlock": [{"@id": "x:top.one.two.m"}]},
+                    {"@id": "x:top.one.two.g", "@type": "S231:Constant", "S231:isOfDataType": {"@id": "S231:Real"}, "S231:value": "delay + 1"},
+                    {"@id": "x:top.one.two.u", "@type": "S231:RealInput", "S231:isConnectedTo": [{"@id": "x:top.one.two.m.u"}]},
+                    {"@id": "x:top.one.two.m", "@type": "cdl:Reals.MultiplyByParameter", "S231:hasParameter": [{"@id": "x:top.one.two.m.k"}]},
+                    {"@id": "x:top.one.two.m.k", "S231:value": "g"}]
+    text, r = taken(tmp_path, d)
+    assert sorted(specs(text)) == ["Top", "Top_one", "Top_one_two"] and 'cdlBind:{g:"delay + 1"}' in text
+    assert sum(s["wires"] for s in r["sequences"]) == 3 + 6 + 1
+
+
+def test_a_wire_between_two_ports_of_a_nested_block_is_read_by_its_direction(tmp_path):
+    """Wrong behaviour caught: an input passed straight to an output inside a block read as its output fed back outside, or the
+    other way round."""
+    d = nested()
+    at(d, "top.one")["S231:hasOutput"].append({"@id": "x:top.one.z"})
+    d["@graph"].append({"@id": "x:top.one.z", "@type": "S231:RealOutput"})
+    at(d, "top.one.u1")["S231:isConnectedTo"].append({"@id": "x:top.one.z"})
+    text, r = taken(tmp_path, d)
+    assert re.search(r'(?m)^  z: .*link:"u1"', text) and any("inside the block" in x["what"] for x in r["assumed"])
+    at(d, "top.one.u1")["S231:isConnectedTo"].pop()
+    at(d, "top.one.z")["S231:isConnectedTo"] = [{"@id": "x:top.one.u1"}]
+    assert "nothing drives z" in refused(tmp_path, d)
+
+
+def _both(d):
+    at(d, "top.one")["S231:hasParameter"].append({"@id": "x:top.one.wait"})
+    d["@graph"].append({"@id": "x:top.one.wait", "@type": "S231:Parameter", "S231:isOfDataType": {"@id": "S231:Real"}, "S231:value": 1})
+
+
+@pytest.mark.parametrize("edit,says", [
+    (_both, "could mean"), (lambda d: at(d, "top.one.delay").update({"S231:value": "nix"}), "names nix, which is no parameter"),
+    (lambda d: at(d, "top.one.hi.t").update({"S231:value": "wait"}), "names wait, which is no parameter"),
+    (lambda d: at(d, "top.a")["S231:isConnectedTo"].append({"@id": "x:top.one.sub.u1"}), "leaves its class"),
+    (lambda d: at(d, "top.one").update({"@type": "cdl:Reals.Abs"}), "an elementary block"),
+    (lambda d: at(d, "top.one").update({"@type": "S231:RealInput"}), "S231:RealInput"),
+    (lambda d: at(d, "top.one").pop("@type"), "missing"),
+    (lambda d: d["@graph"].extend(json.loads(json.dumps(doc()))["@graph"]) or at(d, "top.one").update({"@type": "x:seq"}), "which the files define"),
+    (lambda d: at(d, "top")["S231:containsBlock"].append({"@id": "x:top.one.sub"}), "listed by two blocks"),
+    (lambda d: at(d, "top.one")["S231:containsBlock"].append({"@id": "x:top"}), "holds itself"),
+    (lambda d: at(d, "top.one")["S231:containsBlock"].append({"@id": "x:top.one"}), "listed by two blocks"),
+    (lambda d: at(d, "top.a")["S231:isConnectedTo"].pop(), "nothing drives one.u2"),
+    (lambda d: at(d, "top.one.sub.y").pop("S231:isConnectedTo"), "nothing drives hi.u"),
+    (lambda d: at(d, "top.one.u1").update({"S231:isArray": True, "S231:sizeOfDimensions": "(3)"}), "dimensions"),
+    (lambda d: at(d, "top.one.delay").update({"S231:min": 40}), "under its min"),
+    (lambda d: at(d, "top.one").update({"S231:isReplaceable": True}), "S231:isReplaceable is not read"),
+], ids=["both", "neither", "inner_reads_outer", "through_the_wall", "elementary", "port", "untyped", "defined_twice", "shared", "ring", "itself",
+        "undriven_outside", "undriven_inside", "dims", "min", "property"])
+def test_a_nested_block_is_held_to_every_check(tmp_path, edit, says):
+    """Wrong behaviour caught: each of these taken because the block that holds it is written in place."""
+    d = nested()
+    edit(d)
+    assert says in refused(tmp_path, d)
+
+
+# ---- what real converters write that is right ----
+
+MODES = {"@id": "http://example.org#" + ENUM + "OperationModes"}
+
+
+def _mode(d, **kw):
+    block(d, "mode", "Integers.Sources.Constant", {"k": ENUM + "OperationModes.warmUp"})
+    at(d, "seq.mode.k").update(kw)
+    block(d, "conv", "Conversions.IntegerToReal")
+    d["@graph"] += [{"@id": "x:seq.mode.y", "S231:isConnectedTo": [ref("conv.u")]}, {"@id": "x:seq.conv.y", "S231:isConnectedTo": [ref("sub.u1")]}]
+    node(d, "")["S231:hasInput"].remove(ref("u1"))
+    d["@graph"].remove(node(d, "u1"))
+
+
+def test_a_package_of_whole_number_constants_is_an_integer_type(tmp_path):
+    """Wrong behaviour caught: Guideline 36's operation modes, which are named whole numbers, refused as the type of an Integer
+    parameter or connector; and the same type taken for a Real."""
+    plain_mode, typed = doc(), doc()
+    _mode(plain_mode)
+    _mode(typed, **{"S231:isOfDataType": MODES})
+    assert body(taken(tmp_path, typed)[0]) == body(taken(tmp_path, plain_mode)[0])
+    d = doc()
+    n = param(d, "m", "Integer", ENUM + "OperationModes.warmUp")
+    n["S231:isOfDataType"] = MODES
+    assert 'cdlType:"Integer"' in re.search(r"(?m)^  m: .*$", taken(tmp_path, d)[0]).group(0)
+    for typ, ok in (("Integer", True), ("Real", False)):
+        d = doc()
+        node(d, "")["S231:hasInput"].append(ref("uMod"))
+        d["@graph"].append({"@id": "x:seq.uMod", "@type": "S231:%sInput" % typ, "S231:isOfDataType": MODES})
+        assert (run(tmp_path, d)[0] is not None) == ok
+    d = doc()
+    node(d, "hi.t")["S231:isOfDataType"] = MODES
+    assert "OperationModes, and t of" in refused(tmp_path, d)
+
+
+@pytest.mark.parametrize("given,read", [("!f", "not f"), ("! f and delay > 1", "(not f) and delay > 1"), ("f or !f", "f or (not f)")],
+                         ids=["alone", "first", "last"])
+def test_an_exclamation_mark_is_not(tmp_path, given, read):
+    """Wrong behaviour caught: a converter's `!have_x` refused, or read so wide that it denies what comes after it."""
+    d = doc()
+    param(d, "f", "Boolean", False)
+    change("hi", S231_isConditionalComponent=True, S231_conditionalExpression=given)(d)
+    text, r = taken(tmp_path, d)
+    assert 'cdlCondition:"%s"' % read in text and any("is read as" in x["what"] for x in r["assumed"])
+    change("hi", S231_conditionalExpression="delay != 1")(d)
+    assert "outside the grammar" in refused(tmp_path, d)

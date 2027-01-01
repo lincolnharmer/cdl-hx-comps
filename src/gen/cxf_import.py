@@ -174,14 +174,14 @@ class Kid:
     """One contained block: its node, class and the nodes of its members by CDL name."""
 
     def __init__(self, nid, name, cls):
-        self.id, self.name, self.cls, self.sub, self.members = nid, name, cls, None, {}
+        self.id, self.name, self.cls, self.sub, self.here, self.members = nid, name, cls, None, False, {}
 
 
 class Seq:
-    """One composite block of the files."""
+    """One composite block of the files: a class on its own, or one written in place as a block of `home`."""
 
-    def __init__(self, nid, spec, path, file):
-        self.id, self.spec, self.path, self.file = nid, spec, path, file
+    def __init__(self, nid, spec, path, file, home=None):
+        self.id, self.spec, self.path, self.file, self.home = nid, spec, path, file, home
         self.members = OrderedDict()    # name -> (node id, property that lists it)
         self.kids = OrderedDict()       # name -> Kid
         self.types = {}                 # parameter name -> CDL type
@@ -191,7 +191,7 @@ class Seq:
         self.samples = {}               # a number -> values to try expressions on
         self.quantity = {}              # member name -> quantity of a K slot, and quantity_mbl
         self.bad = self.open = False    # refused; waiting for an answer
-        self.ci = self.lines = None
+        self.ci = self.lines = self.slot = None     # slot: its name in `home`
 
 
 _MAP = {}
@@ -225,6 +225,9 @@ class Importer:
         del hxemit.SKIPPED[:]
         self.enums = {c for c, x in self.facts.items() if x.kind == "enum"}
         self.known = set(self.facts) - self.enums
+        # the packages of named whole numbers, such as G36's OperationModes, which a file may give as an Integer's type
+        packages = {c.rpartition(".")[0] for c in consts}
+        self.whole = {p for p in packages if all(float(v).is_integer() for c, v in consts.items() if c.rpartition(".")[0] == p)}
         self.mapped = class_map(self.facts)
 
     # ---- what the report says ----
@@ -459,59 +462,76 @@ class Importer:
         return text.replace(seq.path + ": ", "").replace(seq.path + ".", "")
 
     def find(self):
-        inside = {v for n in self.src.nodes for v in self.src.nodes[n].get(CONTAINS, []) if isinstance(v, Ref)}
-        for nid, props in self.src.nodes.items():
-            if CONTAINS not in props:
+        """Every composite block of the files: those on their own, then those written in place, each after its home. One
+        written in place is a class and its only use in one, so its node stands for both."""
+        holds = {n: [v for v in p[CONTAINS] if isinstance(v, Ref)] for n, p in self.src.nodes.items() if CONTAINS in p}
+        user = {v: n for n, vs in reversed(holds.items()) for v in vs}
+        for nid in holds:
+            if nid not in user:
+                self.found(nid, None, holds)
+        todo = list(self.seqs.values())
+        for home in todo:                               # which grows as it goes
+            for nid in holds[home.id]:
+                if nid in holds and nid not in self.seqs and nid not in self.given_up:
+                    self.found(nid, home, holds)
+                    todo += [self.seqs[nid]] if nid in self.seqs else []
+        gone = {n for h in self.given_up for n in self.reach(h)}
+        for nid in holds:
+            if nid in self.seqs or nid in gone:
                 continue
-            types = [t for t in props.get("@type", [])]
-            if nid in inside:
-                who = next(n for n in self.src.nodes if nid in self.src.nodes[n].get(CONTAINS, []))
-                self.refuse(nid, "holds blocks of its own where %s uses it; only a class of its own, used by its @type, is "
-                                 "read" % who)
-                self.given_up.append(nid)
-                continue
-            if not BLOCK_TYPES & set(types):
-                self.refuse(nid, "holds blocks, and its type is %s, not S231:Block" % (", ".join(types) or "missing"))
-                self.given_up.append(nid)
-                continue
-            odd = [t for t in self.src.types(nid) if t not in BLOCK_TYPES]
-            if odd:
-                self.refuse(nid, "is an S231:Block and also of type %s, which is not read" % ", ".join(odd))
-            if tail(nid) in g.CLAUSE7:
-                self.refuse(nid, "defines again a CDL elementary block")
-                self.given_up.append(nid)
-                continue
-            spec = self.answers.get("names", {}).get(nid)
-            if spec is not None:
-                self.replied.add(("names", nid))
-            else:
-                last = re.split(r"[./]", tail(nid))[-1]
-                cands = [n for n in [last] + self.names("", nid) if IDENT.fullmatch(n)]
-                last = cands[0] if cands else last if not nid.startswith("_:") else ""
-                spec = re.sub(r"[^A-Za-z0-9_]", "_", last).lstrip("_")
-                spec = ("X" if spec[:1].isdigit() else "") + spec[:1].upper() + spec[1:]
-                self.label(nid, last)
-            if not isinstance(spec, str) or not re.fullmatch(r"[A-Z][A-Za-z0-9_]*", spec):
-                self.refuse(nid, "gives no spec name; name it under \"names\" in the answers file")
-                self.given_up.append(nid)
-                continue
-            if spec in TAKEN_SPECS:
-                self.refuse(nid, "would be the spec %s, a name Xeto's own types use; name it under \"names\" in the answers "
-                                 "file" % spec)
-                self.given_up.append(nid)
-                continue
-            twin = next((s for s in self.seqs.values() if s.spec.lower() == spec.lower()), None)
-            if twin is not None:
-                self.refuse(nid, "would be the spec %s, as %s would; name one under \"names\" in the answers file"
-                            % (spec, twin.id))
-                self.given_up.append(nid)
-                continue
-            seq = self.seqs[nid] = Seq(nid, spec, "%s.%s" % (self.lib, spec), ", ".join(self.src.graph.files[nid]))
-            g.OTHER_SPECS[seq.path] = "%s::%s" % (self.lib, spec)
-            self.seen.add(nid)
-            if tail(nid) in self.known:
-                self.assume(nid, "it carries the name of MBL's class, which this tool cannot check; the spec is named "
-                                 "%s, and is not taken for MBL's" % seq.path)
+            ring = [nid]
+            while user[ring[-1]] not in ring:
+                ring.append(user[ring[-1]])
+            ring = ring[ring.index(user[ring[-1]]):][::-1]
+            self.refuse(ring[0], "holds itself: %s" % " holds ".join(ring + ring[:1]))
+            self.given_up.append(ring[0])
+            gone |= self.reach(ring[0])
+
+    def found(self, nid, home, holds):
+        """Make a composite block a class to write, or refuse it."""
+        def no(why):
+            self.refuse(nid, why)
+            self.given_up.append(nid)
+        types = self.src.types(nid)
+        own = [t for t in types if t not in BLOCK_TYPES]
+        if not types or len(own) > 1 or own and own[0].startswith("S231:"):
+            return no("holds blocks, and its type is %s, not S231:Block or the one class it is" % (", ".join(types) or "missing"))
+        if own and own[0] in holds:
+            return no("holds blocks of its own, and is an instance of %s, which the files define" % own[0])
+        if own and {tail(own[0]), g.OBC + tail(own[0])} & set(g.CLAUSE7):
+            return no("holds blocks of its own, and is an instance of %s, an elementary block" % own[0])
+        if tail(nid) in g.CLAUSE7:
+            return no("defines again a CDL elementary block")
+        spec = self.answers.get("names", {}).get(nid)
+        if spec is not None:
+            self.replied.add(("names", nid))
+        elif home is not None:
+            name = next((n for n in self.names(home.id, nid) if not re.search(r"[./#:]", n)), "block")
+            spec = "%s_%s" % (home.spec, re.sub(r"[^A-Za-z0-9_]", "_", name))
+        else:
+            last = re.split(r"[./]", tail(nid))[-1]
+            cands = [n for n in [last] + self.names("", nid) if IDENT.fullmatch(n)]
+            last = cands[0] if cands else last if not nid.startswith("_:") else ""
+            spec = re.sub(r"[^A-Za-z0-9_]", "_", last).lstrip("_")
+            spec = ("X" if spec[:1].isdigit() else "") + spec[:1].upper() + spec[1:]
+            self.label(nid, last)
+        if not isinstance(spec, str) or not re.fullmatch(r"[A-Z][A-Za-z0-9_]*", spec):
+            return no("gives no spec name; name it under \"names\" in the answers file")
+        if spec in TAKEN_SPECS:
+            return no("would be the spec %s, a name Xeto's own types use; name it under \"names\" in the answers file" % spec)
+        twin = next((s for s in self.seqs.values() if s.spec.lower() == spec.lower()), None)
+        if twin is not None:
+            return no("would be the spec %s, as %s would; name one under \"names\" in the answers file" % (spec, twin.id))
+        seq = self.seqs[nid] = Seq(nid, spec, "%s.%s" % (self.lib, spec), ", ".join(self.src.graph.files[nid]), home)
+        g.OTHER_SPECS[seq.path] = "%s::%s" % (self.lib, spec)
+        self.seen.add(nid)
+        if home is not None:
+            self.assume(nid, "it is written in place, and becomes the spec %s" % spec)
+        if own:
+            self.assume(nid, "it says it is %s; what the file holds is read, and is not compared with that class" % own[0])
+        if tail(nid) in self.known:
+            self.assume(nid, "it carries the name of MBL's class, which this tool cannot check; the spec is named %s, and is "
+                             "not taken for MBL's" % seq.path)
 
     def structure(self, seq):
         """The members and contained blocks of one class, by name."""
@@ -539,6 +559,11 @@ class Importer:
                     pass
 
     def kid(self, seq, nid, name):
+        here = self.seqs.get(nid)
+        if here is not None:                    # written in place: its members are its class's
+            k = seq.kids[name] = Kid(nid, name, here.path)
+            k.sub, k.here, here.slot = here, True, name
+            return
         members = []
         for prop in MEMBERS:
             for m in self.refs(nid, prop, seq):
@@ -572,6 +597,9 @@ class Importer:
 
     def match(self, seq, k):
         """Give each listed member of a contained block the name its class has for it."""
+        if k.here:
+            k.members = {n: nid for n, (nid, _) in k.sub.members.items()}
+            return
         has = self.class_members(k)
         got = OrderedDict()
         for (nid, prop) in k.members:
@@ -626,9 +654,16 @@ class Importer:
                                 "a node the files do not hold"), (a or b or (None,))[0])
                     if a is None or b is None:
                         continue
-                    if a[0] is not b[0]:
+                    both = [(x, y) for x in self.sides(a) for y in self.sides(b) if x[0] is y[0]]
+                    if not both:
                         self.refuse(nid, "the wire to %s leaves its class" % to, a[0])
                         continue
+                    if len(both) > 1:                   # two ports of one block written in place
+                        back = self.class_members(a[0].home.kids[a[0].slot]).get(g.base_name(a[1])) == "out"
+                        self.assume(nid, "the wire to %s is read as one %s the block, by its direction" % (
+                            to, "outside" if back else "inside"))
+                        both = both[1:] if back else both
+                    a, b = both[0]
                     if a[1] == b[1]:
                         self.refuse(nid, "a wire joins it to itself", a[0])
                         continue
@@ -663,6 +698,12 @@ class Importer:
             self.ends[nid] = (seq, ep)
             return self.ends[nid]
         return None
+
+    @staticmethod
+    def sides(end):
+        """An end as its class has it, and for a port of a block written in place also as the block's user has it."""
+        seq, ep = end
+        return [end] + ([(seq.home, "%s.%s" % (seq.slot, ep))] if seq.home is not None and seq.slot and "." not in ep else [])
 
     # ---- declarations ----
 
@@ -735,21 +776,25 @@ class Importer:
             self.change(nid + " S231:description", text, out, "characters that do not print are left out")
         return out
 
+    def data_type(self, t):
+        """The CDL type or enumeration an IRI names as a data type, or None."""
+        short = self.src.short(t)
+        if short.startswith("S231:"):
+            return short[5:] if short[5:] in g.XETO_TYPE else None
+        names = (tail(t), g.OBC + tail(t))
+        return next((e for e in names if e in self.enums), None) or ("Integer" if self.whole & set(names) else None)
+
     def param_type(self, seq, name, nid):
         """The CDL type of a parameter of the class: as declared, else the enumeration its default names, else asked."""
         types = [t for t in self.src.types(nid) if t not in ("S231:Parameter", "S231:Constant")]
         refs = self.refs(nid, "S231:isOfDataType", seq)
         got = []
         for t in types + refs:
-            short = self.src.short(t)
-            if short.startswith("S231:") and short[5:] in g.XETO_TYPE:
-                got.append(short[5:])
-            else:
-                hit = next((e for e in (tail(t), g.OBC + tail(t)) if e in self.enums), None)
-                if hit is None:
-                    self.refuse(nid, "is of type %s, which is no CDL type and no enumeration this repo knows" % t, seq)
-                    return
-                got.append(hit)
+            hit = self.data_type(t)
+            if hit is None:
+                self.refuse(nid, "is of type %s, which is no CDL type and no enumeration this repo knows" % t, seq)
+                return
+            got.append(hit)
         if not got:
             v = self.src.nodes[nid].get("S231:value", [])
             lit = tail(v[0]) if len(v) == 1 and isinstance(v[0], str) else ""
@@ -782,6 +827,25 @@ class Importer:
             n = self.src.nodes[nid].get("S231:numberDimensions", [None])[0]
             seq.dims[name] = n if isinstance(n, int) else str(size).count(",") + 1
 
+    def outside(self, seq, name):
+        """Whether the value of a parameter of a block written in place is its user's to work out: it names the user's
+        parameters. One that names none is the class's own default. A name both have is refused."""
+        nid = seq.members[name][0]
+
+        def texts(vals):
+            return [t for v in vals for t in (texts(v) if isinstance(v, jsonld.List) else [v] if isinstance(v, str) else [])]
+        if seq.home is None:
+            return False
+        try:
+            used = {n for t in texts(self.src.nodes[nid].get("S231:value", [])) for n in cxf.names(t) if "." not in n}
+        except CxfError:
+            return False                                # refused where it is read
+        mine, theirs = [{n for n in used if s.renamed.get(n, n) in s.types} for s in (seq, seq.home)]
+        if mine & theirs:
+            self.refuse(nid, "its value names %s, which could mean a parameter of the block or of %s, which uses it" % (
+                ", ".join(sorted(mine & theirs)), seq.home.id), seq)
+        return bool(theirs) and not mine
+
     def param(self, seq, name, nid, node):
         t = seq.types[name]
         if t is None:
@@ -790,8 +854,9 @@ class Importer:
         node["S231:isOfDataType"] = {"@id": "S231:" + t if t in g.XETO_TYPE else BASE + t}
         where = "%s.%s" % (seq.spec, name)
         array = self.array(seq, nid, node, where)
-        v = self.value(seq, nid, "S231:value", t, where, array)
-        if v is None and seq.members[name][1] == "S231:hasConstant":
+        outside = self.outside(seq, name)
+        v = None if outside else self.value(seq, nid, "S231:value", t, where, array)
+        if v is None and not outside and seq.members[name][1] == "S231:hasConstant":
             self.refuse(nid, "is a constant with no value", seq)
         if v is not None:
             node["S231:value"] = v
@@ -799,9 +864,13 @@ class Importer:
             self.unit(seq, nid, name, node, t)
         self.bounds(seq, nid, node, t, where)
         self.common(seq, nid, node)
-        if self.flag(nid, "S231:isFinal", seq):
+        final, hidden = self.flag(nid, "S231:isFinal", seq), self.access(seq, nid) == "protected"
+        if outside:                                     # the user of the class gives the value, so it must be free to
+            self.assume(nid, "its value is worked out where the block is used, so it is a plain parameter of the spec %s" % seq.spec)
+            return
+        if final:
             node["S231:isFinal"] = True
-        if self.access(seq, nid) == "protected":
+        if hidden:
             node["S231:accessSpecifier"] = "protected"
 
     def port(self, seq, name, nid, prop, node):
@@ -812,16 +881,17 @@ class Importer:
             self.refuse(nid, "is a connector of type %s, which is not read" % ", ".join(types), seq)
             return
         want = "in" if prop == "S231:hasInput" else "out"
-        declared = [self.src.short(t) for t in self.refs(nid, "S231:isOfDataType", seq)]
-        if any(d not in ("S231:Real", "S231:Integer", "S231:Boolean") for d in declared):
-            self.refuse(nid, "is a connector of the data type %s, which is not read" % ", ".join(declared), seq)
+        refs = self.refs(nid, "S231:isOfDataType", seq)
+        declared = [self.data_type(t) for t in refs]
+        if any(d not in ("Real", "Integer", "Boolean") for d in declared):
+            self.refuse(nid, "is a connector of the data type %s, which is not read" % ", ".join(map(self.src.short, refs)), seq)
             return
-        dtype = dtype or (declared[0][5:] if declared else None)
+        dtype = dtype or (declared[0] if declared else None)
         if dtype is None:
             self.refuse(nid, "is a connector with no type", seq)
             return
-        if direction not in (None, want) or declared not in ([], ["S231:" + dtype]):
-            self.refuse(nid, "is listed under %s, and its type is %s" % (prop, ", ".join(types + declared)), seq)
+        if direction not in (None, want) or declared not in ([], [dtype]):
+            self.refuse(nid, "is listed under %s, and its type is %s" % (prop, ", ".join(types + refs)), seq)
             return
         node["@type"] = "S231:%s%s" % (dtype, "Input" if want == "in" else "Output")
         where = "%s.%s" % (seq.spec, name)
@@ -1107,6 +1177,10 @@ class Importer:
                 return None
             self.assume(where, "its expression is %s, from the answers file, where the file has %s" % (a, text))
             text = str(a)
+        was, text = text, re.sub(r"!\s*([A-Za-z_]\w*)(?![\w.])", r"(not \1)", text)
+        if text != was:                                 # as some converters write Modelica's not
+            text = text[1:-1] if re.fullmatch(r"\(not \w+\)", text.strip()) else text
+            self.assume(where, "the expression %s is read as %s" % (was, text))
         if not text.isascii():
             self.refuse(where, "the expression %r holds a character CDL does not" % text, seq)
             return None
@@ -1228,7 +1302,12 @@ class Importer:
                 continue                                # only listed: the class says what it is
             what = self.class_member(k, n)
             m = {"@id": "%s.%s" % (node["@id"], n)}
-            if what[0] in ("in", "out"):
+            if k.here:
+                if what[0] in ("param", "const") and what[1] and self.outside(k.sub, n):
+                    m["S231:value"] = self.value(seq, nid, "S231:value", what[1], "%s.%s" % (where, n), "each" if vector else what[2])
+                    if self.flag(nid, "S231:isFinal", seq):
+                        m["S231:isFinal"] = True
+            elif what[0] in ("in", "out"):
                 self.kid_port(seq, k, n, nid, what, m)
             else:
                 self.kid_param(seq, k, n, nid, what, m, where, vector)
@@ -1243,7 +1322,7 @@ class Importer:
             nid = k.sub.members[n][0]
             array = self.src.nodes[nid].get("S231:isArray") == [True]
             if kind in ("in", "out"):
-                declared = [self.src.short(t)[5:] for t in self.src.nodes[nid].get("S231:isOfDataType", [])]
+                declared = [self.data_type(t) for t in self.src.nodes[nid].get("S231:isOfDataType", [])]
                 return kind, self.port_type(nid)[1] or (declared or [None])[0], array, None
             return kind, k.sub.types.get(n), array, None
         ci = self.facts[k.cls]
@@ -1265,10 +1344,8 @@ class Importer:
         kind, dtype, array, _unit = what
         types = self.src.types(nid)
         want = {"in": ["S231:%sInput" % dtype], "out": ["S231:%sOutput" % dtype]}.get(kind, ["S231:Parameter", "S231:Constant"])
-        enum = [t for t in types if tail(t) == dtype or g.OBC + tail(t) == dtype]
-        odd = [t for t in types if t not in want + enum]
-        declared = self.refs(nid, "S231:isOfDataType", seq)
-        odd += [d for d in declared if self.src.short(d) != "S231:%s" % dtype and dtype not in (tail(d), g.OBC + tail(d))]
+        odd = [t for t in types if t not in want and (t.startswith("S231:") or self.data_type(t) != dtype)]
+        odd += [d for d in self.refs(nid, "S231:isOfDataType", seq) if self.data_type(d) != dtype]
         if odd and dtype is not None:
             self.refuse(nid, "is of type %s, and %s of %s is a %s %s" % (
                 ", ".join(odd), n, k.cls if k.sub is None else k.sub.id, dtype,
