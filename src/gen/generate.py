@@ -2066,7 +2066,13 @@ def emit_conn(c, slot, link, cls, alt=None):
     return lines
 
 
+# Class path -> qualified spec name, for a class that is in none of the generated libs (cxf_import.py fills it)
+OTHER_SPECS = {}
+
+
 def spec_ref(cls):
+    if cls in OTHER_SPECS:
+        return OTHER_SPECS[cls]
     if cls.startswith(CDL_PREFIX):
         return "kw.cdl::" + spec_name(cls, CDL_PREFIX)
     return g36_lib(cls) + "::" + held_name(cls)
