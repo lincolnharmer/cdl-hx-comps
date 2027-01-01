@@ -284,7 +284,7 @@ def _kw_cdl_specs():
 def _generated_classes():
     # The round trip covers every generated class: each CDL elementary class kw.cdl carries a spec for
     # (the 28 array classes and the 4 composed ones) and every G36 composite the three G36 libs carry (116 on MBL
-    # 14.0.0), read from the checked-in files. The other elementary classes have no spec since they run as hx.comps
+    # 14.0.0), read from the checked-in files. The other elementary classes have no spec since they run as
     # comps; test_classmap.py covers them.
     return _kw_cdl_specs() + _g36_generated("composite")
 

@@ -508,6 +508,7 @@ internal class Resolution
         sig := resolveIn(kid, drv, "${kid.path}.$b")
         if (sig == null) return null
         if (os.metaOwn.has("cdlLoopCut")) sig.cut = true
+        notePre(kid, os.metaOwn, sig)
         addFacts(sig, os)
         return sig
       case InstKind.array:
@@ -664,6 +665,8 @@ internal class Resolution
       what := "output connector ${s.name}"
       drv := chooseDriver(root, s.meta, what) ?: throw CdlResolveErr("$what: nothing drives it")
       sig := resolveIn(root, drv, what) ?: throw CdlResolveErr("$what: its driver $drv is absent in this configuration")
+      if (s.metaOwn.has("cdlLoopCut")) sig.cut = true
+      notePre(root, s.metaOwn, sig)
       sh := connShape(root, s)
       if (!Sig.same(sig.shape, sh)) throw CdlResolveErr("$what: has shape $sh and is driven by $drv with shape ${sig.shape}")
       names := FlatGraph.elemNames(s.name, sh)
@@ -730,17 +733,57 @@ internal class Resolution
         fc.links[slot] = FlatLink(pres[key])
       }
     }
+    refuseLoops
+  }
+
+  ** Refuse a loop of links that no Logical.Pre or UnitDelay breaks: the
+  ** engine would run it in the order of the comp ids
+  private Void refuseLoops()
+  {
+    left := flat.comps.dup
+    while (true)
+    {
+      free := left.vals.findAll |fc| { !fc.links.any |l| { left.containsKey(l.from.comp) } }
+      if (free.isEmpty) break
+      free.each |fc| { left.remove(fc.name) }
+    }
+    if (left.isEmpty) return
+    // walk back along the links until a comp comes again
+    path := FlatComp[left.vals.first]
+    while (true)
+    {
+      next := left[path.last.links.find |l| { left.containsKey(l.from.comp) }.from.comp]
+      i := path.index(next)
+      path.add(next)
+      if (i != null) throw CdlResolveErr("loop " + path[i..-1].reverse.join(" -> ") { it.cdlPath } + ": no Logical.Pre or UnitDelay breaks it, so it has no order to run in")
+    }
   }
 
   private Ep makePre(FlatLink l, Bool isBool)
   {
     src := flat.get(l.from.comp)
+    from := src.kind == "input" ? passInput(src, isBool) : l.from
     name := l.pre?.flatName ?: "${src.name}_pre"
     if (flat.get(name) != null) name = "${name}_${l.from.comp}_${l.from.slot}"
     fc := flat.add(name, l.pre?.path ?: src.path, l.pre?.cdlPath ?: src.cdlPath, ns.spec(isBool ? "kw.cdl.comps::BoolPre" : "kw.cdl.comps::NumberPre"), null, "pre")
-    fc.vals["from"] = PVal.fixed("${l.from.comp}.${l.from.slot}")
+    fc.vals["from"] = PVal.fixed(from.toStr)
     if (l.pre == null) fc.extra["cdlPart"] = "pre"
     else fc.vals["initOut"] = PVal.fixed(l.pre.env["pre_u_start"] ?: false)
+    return Ep(name, "out")
+  }
+
+  ** A host sets a point input between cycles, so a Pre would read the new
+  ** value at once. It reads this comp, which copies the input as it runs.
+  private Ep passInput(FlatComp src, Bool isBool)
+  {
+    name := "${src.name}_pass"
+    if (flat.get(name) == null)
+    {
+      fc := flat.add(name, src.path, src.cdlPath, ns.spec(isBool ? "kw.cdl.comps::BoolSelect" : "kw.cdl.comps::NumberSelect"), null, "pre")
+      fc.vals["select"] = PVal.fixed(StatusNumber(Number.one, Status.ok))
+      fc.links["inA"] = FlatLink(Ep(src.name, "curVal"))
+      fc.extra["cdlPart"] = "pass"
+    }
     return Ep(name, "out")
   }
 
@@ -922,6 +965,8 @@ internal class Resolution
           if (fc.path != a.path) return
           fc.links.keys.each |slot| { if (sig.eps.contains(fc.links[slot].from)) fc.links[slot] = sig.link(fc.links[slot].from) }
         }
+        // an output the array passes straight through is cut for its readers
+        outs.each |out| { if (out.eps.any { sig.eps.contains(it) }) { out.cut = true; out.pre = sig.pre } }
       }
     }
     if (conn == null) return null

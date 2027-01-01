@@ -74,6 +74,14 @@ class ArraysTest : ResolveTestBase
            mo: kw.cdl::LogicalMultiOr? <cdlInstance, cdlName:"mo", cdlOf:@kw.cdl::cdl-LogicalMultiOr, cdlBind:{nin:"3"}> { u: <link:"u", cdlLoopCut, cdlLinkVia:"pre1"> }
            pre1: kw.cdl::CdlWire? <cdlInstance, cdlName:"pre1", cdlOf:@kw.cdl::cdl-LogicalPre>
          }
+         A12: kw.cdl::CdlBlock <cdlExpand> {
+           n: Int? <cdlParam, cdlName:"n", cdlType:"Integer"> "1"
+           y: List? <cdlOutput, cdlName:"y", cdlType:"Boolean", cdlArraySize:"(n)", transient, readonly, link:"not1.out">
+           not1: kw.cdl.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot, cdlArraySize:"(n)"> { in: <link:"rep.y"> }
+           mo: kw.cdl::LogicalMultiOr? <cdlInstance, cdlName:"mo", cdlOf:@kw.cdl::cdl-LogicalMultiOr, cdlBind:{nin:"n"}> { u: <link:"not1.out", cdlLoopCut, cdlLinkVia:"pre1"> }
+           rep: kw.cdl::RoutingBooleanScalarReplicator? <cdlInstance, cdlName:"rep", cdlOf:@kw.cdl::cdl-RoutingBooleanScalarReplicator, cdlBind:{nout:"n"}> { u: <link:"mo.y"> }
+           pre1: kw.cdl::CdlWire? <cdlInstance, cdlName:"pre1", cdlOf:@kw.cdl::cdl-LogicalPre, cdlBind:{pre_u_start:"true"}>
+         }
          A10: kw.cdl::CdlBlock <cdlExpand> {
            n: Int? <cdlParam, cdlName:"n", cdlType:"Integer"> "3"
            k: List? <cdlParam, cdlName:"k", cdlType:"Real", cdlArraySize:"(n)", cdlDefault:"fill(1, n)">
@@ -192,7 +200,19 @@ class ArraysTest : ResolveTestBase
       verifyEq(pre["spec"], Ref("kw.cdl.comps::BoolPre"))
       return pre["from"]
     }
-    verifyEq(froms, Str["u_1.curVal", "u_2.curVal", "u_3.curVal"])
+    verifyEq(froms, Str["u_1_pass.out", "u_2_pass.out", "u_3_pass.out"])
+  }
+
+  ** Wrong behaviour caught: the cut lost when one element makes the array a
+  ** plain wire, so the loop is closed again.
+  Void testCutThroughArrayOfOne()
+  {
+    [1, 2].each |n|
+    {
+      g := resolve(lib, "A12", Etc.dict1("n", Number(n)))
+      verifyEq(comp(g, "pre1")["from"], "not1_1.out")
+      verifyEq(comp(g, "pre1")["initOut"], true)
+    }
   }
 
   ** Wrong behaviour caught: MatrixMax reducing columns where rowMax asks

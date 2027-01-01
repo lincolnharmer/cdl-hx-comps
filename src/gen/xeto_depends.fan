@@ -1,7 +1,8 @@
 //
 // Copyright (c) 2026, kW Engineering
+// Licensed under the Academic Free License version 3.0
 //
-// The xeto compiler's own reading of each lib.xeto's depends: the Haxall 4.0.6 parser
+// The xeto compiler's own reading of each lib.xeto's depends: the Haxall 4.0.7 parser
 // (XetoEnv.readAst) reads the pragma, so every string form, comment and heredoc is lexed by the compiler itself.
 // It resolves nothing, so a plant naming a lib that is not installed still reads.
 //

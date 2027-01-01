@@ -50,7 +50,9 @@ The links that are left have no loop, so the engine orders them. Every comp of t
 
 The [resolver](Resolver.md) adds these comps. You need one yourself only when you wire a loop by hand. A block editor draws no wire into it, because it has no link.
 
-One limit: a `Pre` reads its source at the start of a cycle. If the source is a slot your own code sets between cycles, such as `curVal` of a point input, the value arrives with no delay.
+Two limits when you wire a loop by hand:
+- A `Pre` reads its source at the start of a cycle. If the source is a slot set between cycles, such as `curVal` of a point input, the value arrives with no delay. The resolver puts a select comp after the input for this reason.
+- Break the loop at a `UnitDelay`, not at a `ZeroOrderHold` or `FirstOrderHold`. In the fork a hold on a marked link skips a null, invalid or NaN input, gives 0 before its first sample and keeps its status ok. Here the two holds have no such rule. They pass a bad status on, so a loop through one can stay bad after its cause is gone. `UnitDelay` skips a bad input in both.
 
 # Nulls
 

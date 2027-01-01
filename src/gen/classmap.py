@@ -44,7 +44,7 @@ COMMON = OrderedDict([
  ('nullHold', 'A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).'),
  ('ownClock', 'Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.'),
  ('sampleGrid', 'Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight (sampling.xeto:11-14). A period shorter than the cycle cannot be met.'),
- ('noDefaultPeriod', 'CDL `samplePeriod` has no default. The comp defaults `period` to 1min (sampling.xeto:56, 111).'),
+ ('noDefaultPeriod', 'CDL `samplePeriod` has no default. The comp defaults `period` to 1min (sampling.xeto:56, 113).'),
  ('triggered', 'TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample (triggered.xeto:10-22).'),
  ('pulseOneExecute', 'CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle (logic.xeto:130-133).'),
  ('stall', 'The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.'),

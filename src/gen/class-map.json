@@ -15,7 +15,7 @@
   "nullHold": "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).",
   "ownClock": "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.",
   "sampleGrid": "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight (sampling.xeto:11-14). A period shorter than the cycle cannot be met.",
-  "noDefaultPeriod": "CDL `samplePeriod` has no default. The comp defaults `period` to 1min (sampling.xeto:56, 111).",
+  "noDefaultPeriod": "CDL `samplePeriod` has no default. The comp defaults `period` to 1min (sampling.xeto:56, 113).",
   "triggered": "TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample (triggered.xeto:10-22).",
   "pulseOneExecute": "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle (logic.xeto:130-133).",
   "stall": "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.",
@@ -304,9 +304,9 @@
     "param samplePeriod (CDL Real, s) -> period Duration via set"
    ],
    "semanticNotes": [
-    "Until the first instant `out` is the first `in` (sampling.xeto:81).",
-    "Between instants `out` updates every cycle, not continuously (sampling.xeto:82).",
-    "In a loop through a `NumberPre`, it is off CDL by up to one cycle of slope (sampling.xeto:88-90)."
+    "Until the first instant `out` is the first `in` (sampling.xeto:83).",
+    "Between instants `out` updates every cycle, not continuously (sampling.xeto:84).",
+    "In a loop through a `NumberPre`, it is off CDL by up to one cycle of slope (sampling.xeto:90-92)."
    ],
    "departures": [
     "Until the first instant `out` is the first `in`.",
@@ -338,8 +338,8 @@
    ],
    "g36TextRefs": 1,
    "evidence": [
-    "kw.cdl.comps sampling.xeto:91",
-    "sampling.xeto:51-60, 78-87",
+    "kw.cdl.comps sampling.xeto:93",
+    "sampling.xeto:51-60, 80-89",
     "haxall pull request #146"
    ]
   },
@@ -617,7 +617,7 @@
      "convert": "Real seconds to Duration (n sec)",
      "cdlDefault": null,
      "compDefault": "1min",
-     "at": "sampling.xeto:111",
+     "at": "sampling.xeto:113",
      "defaultStatus": "cdlRequired"
     },
     "y_start": {
@@ -626,7 +626,7 @@
      "slotType": "Number",
      "cdlDefault": "0",
      "compDefault": "0",
-     "at": "sampling.xeto:114",
+     "at": "sampling.xeto:116",
      "defaultStatus": "same"
     }
    },
@@ -642,9 +642,9 @@
     "param y_start (CDL Real) -> yStart Number via set"
    ],
    "semanticNotes": [
-    "The link into `in` carries `cdlLoopCut`, in a loop or not, set by `requires.loopCut`. The resolver reads that link through a `NumberPre` (sampling.xeto:98-102).",
-    "It captures `in` on the cycle after an instant and emits it at the next (sampling.xeto:95-96).",
-    "A null, invalid or NaN `in` keeps the last capture and `out` stays ok (sampling.xeto:102-105)."
+    "The link into `in` carries `cdlLoopCut`, in a loop or not, set by `requires.loopCut`. The resolver reads that link through a `NumberPre` (sampling.xeto:100-104).",
+    "It captures `in` on the cycle after an instant and emits it at the next (sampling.xeto:97-98).",
+    "A null, invalid or NaN `in` keeps the last capture and `out` stays ok (sampling.xeto:104-107)."
    ],
    "departures": [
     "It captures `in` on the cycle after an instant and emits it at the next.",
@@ -680,8 +680,8 @@
    ],
    "g36TextRefs": 2,
    "evidence": [
-    "kw.cdl.comps sampling.xeto:106",
-    "sampling.xeto:93-118",
+    "kw.cdl.comps sampling.xeto:108",
+    "sampling.xeto:95-120",
     "haxall pull request #147"
    ]
   },
@@ -748,7 +748,7 @@
    ],
    "g36TextRefs": 0,
    "evidence": [
-    "kw.cdl.comps sampling.xeto:76",
+    "kw.cdl.comps sampling.xeto:78",
     "sampling.xeto:51-71",
     "haxall pull request #146",
     "haxall pull request #147"

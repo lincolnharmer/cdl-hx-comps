@@ -89,6 +89,28 @@ class StructureTest : ResolveTestBase
            abs2: kw.cdl.comps::AbsValue? <cdlInstance, cdlName:"abs2", cdlOf:@kw.cdl::cdl-RealsAbs> { inA: <link:"del.out"> }
            del: kw.cdl.comps::UnitDelay? <cdlInstance, cdlName:"del", cdlOf:@kw.cdl::cdl-DiscreteUnitDelay, cdlBind:{samplePeriod:"2", y_start:"0"}> { in: <link:"sum.out", cdlLoopCut> }
          }
+         S4: kw.cdl::CdlBlock {
+           u: hx.comps::StatusBool? <cdlInput, cdlName:"u", cdlType:"Boolean">
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"and1.out">
+           and1: kw.cdl.comps::And? <cdlInstance, cdlName:"and1", cdlOf:@kw.cdl::cdl-LogicalAnd> { inA: <link:"u">, inB: <link:"not1.out"> }
+           not1: kw.cdl.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> { in: <link:"u", cdlLoopCut, cdlLinkVia:"pre1"> }
+           pre1: kw.cdl::CdlWire? <cdlInstance, cdlName:"pre1", cdlOf:@kw.cdl::cdl-LogicalPre>
+         }
+         S5: kw.cdl::CdlBlock {
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"not1.out", cdlLoopCut, cdlLinkVia:"pre1">
+           not1: kw.cdl.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> { in: <link:"con.out"> }
+           con: hx.comps::BoolConst? <cdlInstance, cdlName:"con", cdlOf:@kw.cdl::cdl-LogicalSourcesConstant> { out: hx.comps::StatusBool { val: "true" } }
+           pre1: kw.cdl::CdlWire? <cdlInstance, cdlName:"pre1", cdlOf:@kw.cdl::cdl-LogicalPre, cdlBind:{pre_u_start:"true"}>
+         }
+         S6: kw.cdl::CdlBlock {
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"inn.y">
+           inn: S5? <cdlInstance, cdlName:"inn">
+         }
+         S7: kw.cdl::CdlBlock {
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"a.out">
+           a: kw.cdl.comps::Not? <cdlInstance, cdlName:"a", cdlOf:@kw.cdl::cdl-LogicalNot> { in: <link:"b.out"> }
+           b: kw.cdl.comps::Not? <cdlInstance, cdlName:"b", cdlOf:@kw.cdl::cdl-LogicalNot> { in: <link:"a.out"> }
+         }
          C3: kw.cdl::CdlBlock {
            mode: Bool? <cdlParam, cdlName:"mode", cdlType:"Boolean"> "true"
            u: hx.comps::StatusNumber? <cdlInput, cdlName:"u", cdlType:"Real">
@@ -156,6 +178,39 @@ class StructureTest : ResolveTestBase
     // the loop has a value on the first execute, from pre_u_start
     verifyEq((cs.root.get("lat") as Comp).get("inClear"), StatusBool(true))
     verifyEq((cs.root.get("lat") as Comp).get("out"), StatusBool(false))
+  }
+
+  ** Wrong behaviour caught: a Pre fed by an input connector, which the host
+  ** sets before the cycle, giving the new value with no delay.
+  Void testPreOfAnInput()
+  {
+    g := resolve(lib, "S4")
+    verifyEq(comp(g, "pre1")["from"], "u_pass.out")
+    cs := load(g)
+    acc := StrBuf()
+    "01110111".each |ch|
+    {
+      (cs.root.get("u") as Comp).set("curVal", StatusBool(ch == '1'))
+      execute(cs)
+      acc.add(((StatusBool)(cs.root.get("y") as Comp).get("in")).bool ? "1" : "0")
+    }
+    // y = u and not pre(u), the rises of u
+    verifyEq(acc.toStr, "01000100")
+  }
+
+  ** Wrong behaviour caught: the Pre behind an output connector dropped, or
+  ** its pre_u_start lost, at the root or in a nested composite.
+  Void testPreOnAnOutput()
+  {
+    verifyEq(comp(resolve(lib, "S5"), "pre1")["initOut"], true)
+    verifyEq(comp(resolve(lib, "S6"), "inn_pre1")["initOut"], true)
+  }
+
+  ** Wrong behaviour caught: a loop nothing breaks resolved without a word,
+  ** to run in the order of its comp ids.
+  Void testUnbrokenLoopRefuses()
+  {
+    verifyRefuses(["loop", "a", "b", "no Logical.Pre or UnitDelay"], |->Obj?| { return resolve(lib, "S7") })
   }
 
   ** Wrong behaviour caught: a loop through a UnitDelay that runs in the order

@@ -194,6 +194,8 @@ class Sampler : SampledComp
 ** broken at it: read `in` through a `NumberPre`, where no `UnitDelay`
 ** already breaks the loop.  At an instant it then samples what the loop
 ** computed on the cycle before.  `out` is null before the first sample.
+** A bad status in the loop holds `out` with that status, so the loop may not
+** recover from it by itself.  A `UnitDelay` does.
 **
 @Gen
 class ZeroOrderHold : SampledComp

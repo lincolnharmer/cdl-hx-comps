@@ -142,15 +142,15 @@ add('DiscreteZeroOrderHold', 'nativeParams', 'kw.cdl.comps::ZeroOrderHold', {'u'
          '`out` is null before the first sample (sampling.xeto:75). CDL holds `y = pre(ySample)` from the start.'],
     common=['sampleGrid', 'noDefaultPeriod'], ev=['sampling.xeto:51-71', 'haxall pull request #146', 'haxall pull request #147'])
 add('DiscreteFirstOrderHold', 'nativeParams', 'kw.cdl.comps::FirstOrderHold', {'u': 'in', 'y': 'out'}, params={'samplePeriod': SPC},
-    sem=['Until the first instant `out` is the first `in` (sampling.xeto:81).', 'Between instants `out` updates every cycle, not continuously (sampling.xeto:82).',
-         'In a loop through a `NumberPre`, it is off CDL by up to one cycle of slope (sampling.xeto:88-90).'],
-    common=['sampleGrid', 'noDefaultPeriod'], ev=['sampling.xeto:51-60, 78-87', 'haxall pull request #146'])
+    sem=['Until the first instant `out` is the first `in` (sampling.xeto:83).', 'Between instants `out` updates every cycle, not continuously (sampling.xeto:84).',
+         'In a loop through a `NumberPre`, it is off CDL by up to one cycle of slope (sampling.xeto:90-92).'],
+    common=['sampleGrid', 'noDefaultPeriod'], ev=['sampling.xeto:51-60, 80-89', 'haxall pull request #146'])
 add('DiscreteUnitDelay', 'nativeParams', 'kw.cdl.comps::UnitDelay', {'u': 'in', 'y': 'out'},
     params={'samplePeriod': SPC, 'y_start': {'slot': 'yStart', 'feed': 'set'}}, requires={'loopCut': ['u']},
-    sem=['The link into `in` carries `cdlLoopCut`, in a loop or not, set by `requires.loopCut`. The resolver reads that link through a `NumberPre` (sampling.xeto:98-102).',
-         'It captures `in` on the cycle after an instant and emits it at the next (sampling.xeto:95-96).',
-         'A null, invalid or NaN `in` keeps the last capture and `out` stays ok (sampling.xeto:102-105).'],
-    common=['sampleGrid', 'noDefaultPeriod'], ev=['sampling.xeto:93-118', 'haxall pull request #147'])
+    sem=['The link into `in` carries `cdlLoopCut`, in a loop or not, set by `requires.loopCut`. The resolver reads that link through a `NumberPre` (sampling.xeto:100-104).',
+         'It captures `in` on the cycle after an instant and emits it at the next (sampling.xeto:97-98).',
+         'A null, invalid or NaN `in` keeps the last capture and `out` stays ok (sampling.xeto:104-107).'],
+    common=['sampleGrid', 'noDefaultPeriod'], ev=['sampling.xeto:95-120', 'haxall pull request #147'])
 add('DiscreteTriggeredSampler', 'nativeParams', 'kw.cdl.comps::TriggeredSampler', {'u': 'in', 'trigger': 'trigger', 'y': 'out'},
     params={'y_start': {'slot': 'yStart', 'feed': 'set'}}, common=['triggered'], ev=['triggered.xeto:23-40', 'haxall pull request #146'])
 add('DiscreteTriggeredMax', 'native', 'kw.cdl.comps::TriggeredMax', {'u': 'in', 'trigger': 'trigger', 'y': 'out'},

@@ -101,6 +101,7 @@ Every refusal raises `CdlResolveErr`, naming the parameter, expression, child, c
 - a child runs an array class with no comp: `Sort` or one of the three `TimeTable` classes;
 - an array instance is out of reach of its expansion, such as an `Extractor` over more than 10 inputs or a `MultiMax` or `MultiMin` with no inputs;
 - a child is a vectorized composite (none occurs in the Guideline 36 libraries);
+- a loop passes through no `Logical.Pre` and no `UnitDelay`;
 - a point unit does not fit its connector;
 - a unit group reaches two point units, or holds a value it cannot convert.
 
@@ -220,7 +221,7 @@ A CDL sequence closes its loops through a `Logical.Pre` or a `Discrete.UnitDelay
 - For a `Logical.Pre`, a `BoolPre` named after the Pre's own instance path, such as `pre1`. Its `initOut` is the Pre's `pre_u_start`, `false` unless MBL binds it.
 - For a `UnitDelay`'s input, a `NumberPre` named after the source, such as `samSet_pre`, with `cdlPart` `pre`.
 
-Links that leave one source through one Pre share one comp. The new comp names its source in `from` and has no link in, so the graph has no loop of links. Each comp runs once a cycle, after the comps it reads, and the value that closes the loop is one cycle late. MBL settles a Pre within one instant, so a shorter cycle comes closer to it. [Comps](Comps.md#loops) says how the two comps work.
+Where the source is an input connector, a select comp with `cdlPart` `pass` copies the input first, so the value is one cycle late there too. Links that leave one source through one Pre share one comp. The new comp names its source in `from` and has no link in, so the graph has no loop of links. Each comp runs once a cycle, after the comps it reads, and the value that closes the loop is one cycle late. MBL settles a Pre within one instant, so a shorter cycle comes closer to it. [Comps](Comps.md#loops) says how the two comps work.
 
 # Validation
 
