@@ -24,6 +24,7 @@
 pragma: Lib <
   doc: "The comps the CDL libraries need beside hx.comps, bound to the cdlComps pod"
   version: "0.8.0"
+  maturity: "alpha"
   depends: {
     { lib: "sys" }
     { lib: "sys.comp" }

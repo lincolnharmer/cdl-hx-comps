@@ -21,6 +21,7 @@
 pragma: Lib <
   doc: "The AHUs and FanCoilUnits packages of LBNL's Guideline 36 sample library, generated from the Modelica Buildings Library and wired from hx.comps and kw.cdl.comps comps"
   version: "0.8.0"
+  maturity: "alpha"
   depends: {
     { lib: "sys" }
     { lib: "sys.comp" }

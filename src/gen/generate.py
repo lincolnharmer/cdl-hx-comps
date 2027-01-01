@@ -2253,6 +2253,8 @@ LIB_PRAGMAS = {
                             "Modelica Buildings Library and wired from hx.comps and kw.cdl.comps comps", "0.8.0"),
 }
 PRAGMA_LINE = "pragma: Lib <"
+# What a repo and libs() show of the lib. Haxall reads a lib that leaves it out as stable.
+MATURITY = "alpha"
 
 
 def render_pragma(doc, version, depends, publish=()):
@@ -2260,7 +2262,7 @@ def render_pragma(doc, version, depends, publish=()):
     `publish` lists lib file patterns the packer ships beside the .xeto sources (xetoc's Scanner packs a lib's
     .xeto files and chapters, and anything else only when a `publish` or `include` pattern names it)."""
     lines = [PRAGMA_LINE, "  doc: " + json.dumps(doc, ensure_ascii=False), '  version: "%s"' % version,
-             "  depends: {"] + ['    { lib: "%s" }' % d for d in depends] + ["  }"]
+             '  maturity: "%s"' % MATURITY, "  depends: {"] + ['    { lib: "%s" }' % d for d in depends] + ["  }"]
     if publish:
         lines.append("  publish: {%s}" % ", ".join(json.dumps(p) for p in publish))
     return "\n".join(lines + [">", ""])
