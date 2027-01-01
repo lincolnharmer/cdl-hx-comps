@@ -105,6 +105,7 @@ internal class Resolution
     root = Inst(InstKind.composite, "", "", spec, spec, null)
     root.env = env
     root.exempt = pe.exempt
+    root.idle = pe.idle
     initDeltaFacts(root)
     buildComposite(root)
 
@@ -204,7 +205,7 @@ internal class Resolution
       catch (CdlResolveErr e)
       {
         off := Expression.names(expr.toStr).find |n| { c.exempt[n] != null }
-        if (off != null) throw CdlResolveErr("$where: the binding ${s.name}.$key = $expr reads $off, which has no value because its enable condition (" + c.exempt[off] + ") is false")
+        if (off != null) throw CdlResolveErr("$where: the binding ${s.name}.$key = $expr reads $off, which has no value: " + c.exempt[off])
         throw CdlResolveErr("$where: the binding ${s.name}.$key = $expr: $e.msg")
       }
       binds[key] = v
@@ -222,24 +223,22 @@ internal class Resolution
       return
     }
     sizeExpr = ParamEnv.stripParens(sizeExpr)
-    n := ParamEnv(lib, c.type, where).count(sizeExpr, c.env, "$where: child ${s.name}[$sizeExpr]")
-    if (kind == InstKind.composite) throw CdlResolveErr("$where: child ${s.name} is a vectorized composite, which the resolver does not expand")
-    c.vec[s.name] = n
-    for (k := 1; k <= n; ++k)
+    sh := ParamEnv(lib, c.type, where).shape(sizeExpr, c.env, "$where: child ${s.name}[$sizeExpr]")
+    c.vec[s.name] = sh
+    Inst.elements(sh).each |at|
     {
-      bk := Str:Obj?[:]
-      binds.each |v, key|
+      bk := binds.map |v, key->Obj?|
       {
-        list := v as List
-        // a list one dimension deeper than the parameter distributes along the first
-        if (list != null && paramDims(s, cls, key) + 1 == Values.shapeOf(v).size)
-        {
-          if (list.size != n) throw CdlResolveErr("$where: the binding ${s.name}.$key has ${list.size} elements; ${s.name}[$sizeExpr] has $n")
-          bk[key] = list[k-1]
-        }
-        else bk[key] = v
+        // a value with more dimensions than the parameter distributes over
+        // the elements, which its first dimensions must match
+        extra := Values.shapeOf(v).size - paramDims(s, cls, key)
+        if (extra <= 0) return v
+        vsh := Values.shapeOf(v)
+        if (extra != sh.size || !Sig.same(vsh[0..<extra], sh)) throw CdlResolveErr("$where: the binding ${s.name}.$key has shape $vsh; ${s.name}[$sizeExpr] has $sh")
+        at.each |k| { v = ((List)v)[k-1] }
+        return v
       }
-      makeChild(c, s, kind, cls, "${s.name}[$k]", k, bk, deltas, units, unitsFrom)
+      makeChild(c, s, kind, cls, s.name + Inst.subscript(at), at, bk, deltas, units, unitsFrom)
     }
   }
 
@@ -269,13 +268,15 @@ internal class Resolution
     return InstKind.comp
   }
 
-  private Void makeChild(Inst c, Spec s, InstKind kind, Dict? cls, Str name, Int? index, Str:Obj? binds, Str:Bool deltas, Str:Str units, Str:Str unitsFrom)
+  private Void makeChild(Inst c, Spec s, InstKind kind, Dict? cls, Str name, Int[]? at, Str:Obj? binds, Str:Bool deltas, Str:Str units, Str:Str unitsFrom)
   {
     path := c.isRoot ? name : "${c.path}.$name"
-    cdl := (s.meta["cdlName"]?.toStr ?: s.name) + (index == null ? "" : "[$index]")
+    cdl := (s.meta["cdlName"]?.toStr ?: s.name) + Inst.subscript(at)
     cdlPath := c.isRoot ? cdl : "${c.cdlPath}.$cdl"
+    // parameters bound by name to one the configuration switches off
+    idle := (s.meta["cdlBind"] as Dict) == null ? Str[,] : Etc.dictNames(s.meta["cdlBind"]).findAll |key| { c.idle[((Dict)s.meta["cdlBind"])[key].toStr.trim] == true }
     x := Inst(kind, path, cdlPath, s, s.type, c)
-    x.index = index
+    x.at = at
     x.cls = cls
     c.kids[name] = x
     insts.add(x)
@@ -291,8 +292,10 @@ internal class Resolution
         }
         pe := ParamEnv(lib, s.type, path)
         x.env = pe.eval(given)
+        idle.each |key| { pe.idle[ParamEnv.cdlName(s.type.slot(key))] = true }
         pe.checkBounds(x.env)
         x.exempt = pe.exempt
+        x.idle = pe.idle
         initDeltaFacts(x)
         deltas.each |d, key| { p := s.type.slot(key); x.deltaFacts[ParamEnv.cdlName(p)] = d }
         units.each |u, key|
@@ -317,6 +320,7 @@ internal class Resolution
         pe.checkBounds(x.env)
       case InstKind.comp:
         x.env = binds
+        idle.each |key| { x.idle[key] = true }
         x.deltaFacts = deltas
         x.unitFacts = units
         x.unitFrom = unitsFrom
@@ -340,7 +344,7 @@ internal class Resolution
       if (!params.has(key) && !feeds.has(key))
         throw CdlResolveErr("${x.path}: the binding $key is not a parameter " + cls["cdlClass"] + " maps to ${x.type.qname}")
       b := bounds[key] as Dict
-      if (b == null) return
+      if (b == null || x.idle[key] == true) return
       f := v as Float
       if (f == null) return
       Obj? loRaw := b["minVal"] ?: b["cdlMin"]
@@ -400,7 +404,7 @@ internal class Resolution
     link := meta["link"] as Str
     alt := meta["cdlAltLink"] as Str
     if (alt == null) return link
-    cands := alt.split(',').findAll { !it.isEmpty }
+    cands := ParamEnv.splitTop(alt).findAll { !it.isEmpty }
     if (link != null && !cands.contains(link)) cands.insert(0, link)
     present := cands.findAll { isPresent(c, it) }
     if (present.size == 1) return present.first
@@ -413,12 +417,11 @@ internal class Resolution
     parts := path.split('.')
     if (parts.size == 1)
     {
-      s := c.type.slot(parts[0], false)
-      return s != null && c.gone[parts[0]] != true
+      s := c.type.slot(Inst.baseName(parts[0]), false)
+      return s != null && c.gone[s.name] != true
     }
     a := parts[0]
-    if (c.vec[a] != null) return true
-    kid := c.kids[a]
+    kid := c.kids[a] ?: (c.vec[a] == null ? null : c.kids.vals.find |k| { k.slot.name == a })
     if (kid == null) return false
     if (kid.kind == InstKind.composite) return kid.gone[parts[1]] != true
     return true
@@ -429,6 +432,13 @@ internal class Resolution
   private Sig? resolveIn(Inst c, Str path, Str what)
   {
     parts := path.split('.')
+    // one element of an array: v[1], sel.y[2]
+    sub := Inst.indices(parts.last)
+    if (sub != null)
+    {
+      whole := resolveIn(c, path[0..<path.indexr("[")], what)
+      return whole == null ? null : element(whole, sub, "$what: reads $path")
+    }
     if (parts.size == 1)
     {
       n := parts[0]
@@ -443,44 +453,34 @@ internal class Resolution
           if (s.meta.has("cdlOutput")) throw CdlResolveErr("$what: reads the output connector $n of the root")
           throw CdlResolveErr("$what: $n is not an input connector")
         }
-        return sig.copyFacts(Sig(sig.eps, sig.shape))
+        return sig.dup
       }
-      if (c.index != null) throw CdlResolveErr("$what: ${c.path} is a vectorized composite")
       conn := c.type.slot(n, false) ?: throw CdlResolveErr("$what: $n is not a connector of ${c.type.qname}")
       if (!conn.meta.has("cdlInput")) throw CdlResolveErr("$what: reads ${c.path}.$n, which is not an input connector")
-      p := c.parent
-      sub := c.slot.slotOwn(n, false)
       // CDL connects every input: a present input nothing drives refuses
-      if (sub == null) throw CdlResolveErr("$what: reads the input connector ${c.path}.$n, which nothing drives")
-      drv := chooseDriver(p, sub.metaOwn, "${c.path}.$n")
-      if (drv == null) throw CdlResolveErr("$what: reads the input connector ${c.path}.$n, which nothing drives")
-      sig := resolveIn(p, drv, "${c.path}.$n")
+      if (!isDriven(c, n)) throw CdlResolveErr("$what: reads the input connector ${c.path}.$n, which nothing drives")
+      sig := inputSig(c, n, "${c.path}.$n")
       if (sig == null) return null
-      if (sub.metaOwn.has("cdlLoopCut")) sig.cut = true
-      notePre(p, sub.metaOwn, sig)
-      addFacts(sig, c.type.slot(n, false))
+      sh := connShape(c, conn)
+      if (!Sig.same(sig.shape, sh)) throw CdlResolveErr("$what: ${c.path}.$n has shape $sh and is driven with shape ${sig.shape}")
+      addFacts(sig, conn)
       return sig
     }
     if (parts.size != 2) throw CdlResolveErr("$what: link path $path is neither a connector nor child.slot")
     a := parts[0]; b := parts[1]
-    n := c.vec[a]
-    if (n != null)
+    vsh := c.vec[a]
+    if (vsh != null)
     {
-      eps := Ep[,]
-      Int[]? sub
-      Sig? last
-      for (k := 1; k <= n; ++k)
+      sigs := Sig[,]
+      gap := Inst.elements(vsh).eachWhile |at|
       {
-        sig := scalarOut(c.kids["${a}[$k]"], b, what)
-        if (sig == null) return null
-        if (sub == null) sub = sig.shape
-        else if (!Sig.same(sub, sig.shape)) throw CdlResolveErr("$what: ${a}.$b has shape $sub on one element and ${sig.shape} on another")
-        eps.addAll(sig.eps)
-        last = sig
+        sig := scalarOut(c.kids[a + Inst.subscript(at)], b, what)
+        if (sig == null) return at
+        if (!sigs.isEmpty && !Sig.same(sigs.first.shape, sig.shape)) throw CdlResolveErr("$what: ${a}.$b has shape ${sigs.first.shape} on one element and ${sig.shape} on another")
+        sigs.add(sig)
+        return null
       }
-      res := Sig(eps, [n].addAll(sub ?: Int[,]))
-      if (last != null) { res.cut = last.cut; res.units = last.units; res.deltas = last.deltas }
-      return res
+      return gap != null ? null : Sig.join(sigs, vsh)
     }
     kid := c.kids[a]
     if (kid == null)
@@ -507,8 +507,7 @@ internal class Resolution
         if (drv == null) return null
         sig := resolveIn(kid, drv, "${kid.path}.$b")
         if (sig == null) return null
-        if (os.metaOwn.has("cdlLoopCut")) sig.cut = true
-        notePre(kid, os.metaOwn, sig)
+        cutBy(kid, os.metaOwn, sig)
         addFacts(sig, os)
         return sig
       case InstKind.array:
@@ -516,6 +515,63 @@ internal class Resolution
       default:
         throw CdlResolveErr("$what: reads ${kid.path}, a " + kid.cls?.get("cdlClass") + " link record, which carries no value of its own")
     }
+  }
+
+  ** The given element, or row, of an array signal
+  private static Sig element(Sig sig, Int[] at, Str what)
+  {
+    at.each |k|
+    {
+      if (sig.isScalar || k < 1 || k > sig.shape.first) throw CdlResolveErr("$what, element $at, of an array of shape ${sig.shape}")
+      sig = sig.elem(k)
+    }
+    return sig
+  }
+
+  ** The slots of a child that link single elements of its array input `conn`,
+  ** by element: `u_1` for u[1], `k_1_2` for k[1,2]
+  private static Str:Spec elementSinks(Inst x, Str conn)
+  {
+    acc := Str:Spec[:]
+    x.slot.slotsOwn.each |ss|
+    {
+      if (!ss.name.startsWith("${conn}_") || (!ss.metaOwn.has("link") && !ss.metaOwn.has("cdlAltLink"))) return
+      if (x.type.slot(ss.name, false)?.meta?.has("cdlInput") == true) return
+      idx := ss.name[conn.size+1..-1].split('_').map |s->Int?| { Int.fromStr(s, 10, false) }
+      if (idx.all { it != null }) acc["[" + idx.join(",") + "]"] = ss
+    }
+    return acc
+  }
+
+  ** True when a link of any form runs into input `conn` of a child
+  private static Bool isDriven(Inst x, Str conn)
+  {
+    x.slot.slotOwn(conn, false) != null || !elementSinks(x, conn).isEmpty
+  }
+
+  ** The driver of input `conn` of a composite or array child: one link for
+  ** the whole input, or one for each element. A vectorized child's element
+  ** takes its part of a whole link. Null when the driver is absent.
+  internal Sig? inputSig(Inst x, Str conn, Str what)
+  {
+    sub := x.slot.slotOwn(conn, false)
+    if (sub != null) return sinkSig(x, sub, what)
+    sinks := elementSinks(x, conn)
+    if (sinks.isEmpty) return null
+    sh := connShape(x, x.type.slot(conn))
+    sigs := Sig[,]
+    gap := Inst.elements(sh).eachWhile |at|
+    {
+      ss := sinks.remove(Inst.subscript(at)) ?: throw CdlResolveErr("$what: nothing drives element $at of its shape $sh")
+      sig := sinkSig(x, ss, "$what${Inst.subscript(at)}")
+      if (sig == null) return at
+      if (!sig.isScalar) throw CdlResolveErr("$what${Inst.subscript(at)}: driven with shape ${sig.shape}")
+      sigs.add(sig)
+      return null
+    }
+    if (gap != null) return null
+    if (!sinks.isEmpty) throw CdlResolveErr("$what: a link into " + sinks.keys.join(", ") + ", outside its shape $sh")
+    return Sig.join(sigs, sh)
   }
 
   ** True when a link runs through Conversions.IntegerToReal, whose output
@@ -527,24 +583,38 @@ internal class Resolution
     if (via == null) return false
     return via.split(',').any |w|
     {
-      wire := c.kids[w] ?: c.kids["${w}[1]"]
-      return wire?.cls?.get("cdlClass") == "Buildings.Controls.OBC.CDL.Conversions.IntegerToReal"
+      wires(c, w).any { it.cls?.get("cdlClass") == "Buildings.Controls.OBC.CDL.Conversions.IntegerToReal" }
     }
   }
 
-  ** Note the Logical.Pre a link runs through, whose start value its target reads first
-  private Void notePre(Inst c, Dict meta, Sig sig)
+  ** The instance of a wire child, or each element of a vectorized one
+  private static Inst[] wires(Inst c, Str name)
   {
+    sh := c.vec[name]
+    one := c.kids[name]
+    return sh == null ? (one == null ? Inst[,] : [one]) : Inst.elements(sh).map |at->Inst| { c.kids[name + Inst.subscript(at)] }
+  }
+
+  ** Cut a signal whose link carries `cdlLoopCut`, and note the Logical.Pre
+  ** the link runs through, whose start value its target reads first. A
+  ** vectorized Pre gives each element of the signal its own.
+  private Void cutBy(Inst c, Dict meta, Sig sig)
+  {
+    if (meta.has("cdlLoopCut")) sig.cutAll
     via := meta["cdlLinkVia"] as Str
     if (via == null) return
     via.split(',').each |w|
     {
-      wire := c.kids[w]
-      if (wire == null || wire.cls?.get("cdlClass") != "Buildings.Controls.OBC.CDL.Logical.Pre") return
-      v := wire.env["pre_u_start"] ?: false
-      if (v isnot Bool) throw CdlResolveErr("${wire.path}: pre_u_start is ${Values.show(v)}, not a Boolean")
-      sig.pre = wire
-      sig.cut = true
+      pres := wires(c, w).findAll { it.cls?.get("cdlClass") == "Buildings.Controls.OBC.CDL.Logical.Pre" }
+      if (pres.isEmpty) return
+      pres.each |wire|
+      {
+        v := wire.env["pre_u_start"] ?: false
+        if (v isnot Bool) throw CdlResolveErr("${wire.path}: pre_u_start is ${Values.show(v)}, not a Boolean")
+      }
+      if (pres.size != 1 && pres.size != sig.eps.size) throw CdlResolveErr("${c.path}.$w: has ${pres.size} elements and carries a signal of shape ${sig.shape}")
+      sig.pres = sig.eps.map |ep, i->Inst?| { pres.size == 1 ? pres.first : pres[i] }
+      sig.cutAll
     }
   }
 
@@ -557,8 +627,8 @@ internal class Resolution
     if (d != null) sig.deltas.add(d)
   }
 
-  ** The driver of a sink slot of an elementary child, sliced to its
-  ** element where the child is vectorized
+  ** The driver of a sink slot of a child, sliced to its element where the
+  ** child is vectorized
   private Sig? sinkSig(Inst x, Spec sub, Str what)
   {
     c := x.parent
@@ -566,19 +636,12 @@ internal class Resolution
     if (drv == null) return null
     sig := resolveIn(c, drv, what)
     if (sig == null) return null
-    if (sub.metaOwn.has("cdlLoopCut")) sig.cut = true
-    notePre(c, sub.metaOwn, sig)
-    if (x.index == null)
-    {
-      if (!sig.isScalar) throw CdlResolveErr("$what: driven by $drv, which has shape ${sig.shape}")
-      return sig
-    }
-    n := c.vec[x.slot.name]
-    if (sig.shape.isEmpty || sig.shape.first != n)
-      throw CdlResolveErr("$what: ${x.slot.name}[$n] is driven by $drv, which has shape ${sig.shape}")
-    el := sig.elem(x.index)
-    if (!el.isScalar) throw CdlResolveErr("$what: element ${x.index} of its driver $drv has shape ${el.shape}")
-    return el
+    cutBy(c, sub.metaOwn, sig)
+    if (x.at == null) return sig
+    sh := c.vec[x.slot.name]
+    if (sig.shape.size < sh.size || !Sig.same(sig.shape[0..<sh.size], sh))
+      throw CdlResolveErr("$what: ${x.slot.name}$sh is driven by $drv, which has shape ${sig.shape}")
+    return element(sig, x.at, what)
   }
 
 //////////////////////////////////////////////////////////////////////////
@@ -665,8 +728,7 @@ internal class Resolution
       what := "output connector ${s.name}"
       drv := chooseDriver(root, s.meta, what) ?: throw CdlResolveErr("$what: nothing drives it")
       sig := resolveIn(root, drv, what) ?: throw CdlResolveErr("$what: its driver $drv is absent in this configuration")
-      if (s.metaOwn.has("cdlLoopCut")) sig.cut = true
-      notePre(root, s.metaOwn, sig)
+      cutBy(root, s.metaOwn, sig)
       sh := connShape(root, s)
       if (!Sig.same(sig.shape, sh)) throw CdlResolveErr("$what: has shape $sh and is driven by $drv with shape ${sig.shape}")
       names := FlatGraph.elemNames(s.name, sh)
@@ -675,7 +737,7 @@ internal class Resolution
       {
         fc := flat.add(nm, nm, cdls[i], ns.spec(isBool(s) ? "hx.comps::BoolPointOutput" : "hx.comps::NumberPointOutput"), null, "output")
         connMeta(fc, s, "in")
-        fc.links["in"] = sig.link(sig.eps[i])
+        fc.links["in"] = sig.link(i)
       }
     }
   }
@@ -706,9 +768,10 @@ internal class Resolution
       m := ss.metaOwn
       if (!m.has("link") && !m.has("cdlAltLink")) return
       what := "${x.path}.${ss.name}"
-      sig := sinkSig(x, ss, what)
-      if (sig == null) return
-      fc.links[ss.name] = sig.link(sig.eps.first)
+      // CDL leaves no input open: a configuration that removes the driver is one the class does not support
+      sig := sinkSig(x, ss, what) ?: throw CdlResolveErr("$what: nothing drives it in this configuration, which removes " + (m["link"] ?: m["cdlAltLink"]))
+      if (!sig.isScalar) throw CdlResolveErr("$what: driven with shape ${sig.shape}")
+      fc.links[ss.name] = sig.link
       if (viaIntToReal(x.parent, m)) fc.siSeeds[ss.name] = "1"
       // every connector on the way states its unit and kind; all of them seed
       fc.siFacts[ss.name] = sig.units.dup
@@ -721,24 +784,55 @@ internal class Resolution
   ** it, so the links left have no loop and the engine can order them.
   private Void breakLoops()
   {
-    pres := Str:Ep[:]
     flat.comps.vals.each |fc|
     {
-      fc.links.keys.each |slot|
-      {
-        l := fc.links[slot]
-        if (!l.cut) return
-        key := "$l.from $l.pre?.path"
-        if (pres[key] == null) pres[key] = makePre(l, isStatusBool(fc, slot))
-        fc.links[slot] = FlatLink(pres[key])
-      }
+      fc.links.keys.each |slot| { if (fc.links[slot].cut) cutLink(fc, slot) }
     }
-    refuseLoops
+    while (true)
+    {
+      loop := findLoop
+      if (loop == null) return
+      hit := breakers.eachWhile |names| { (1..<loop.size).eachWhile |i| { names.contains(cdlName(loop[i]) ?: "") ? i : null } } as Int
+      if (hit == null) throw CdlResolveErr("loop " + loop.join(" -> ") { it.cdlPath } + ": no Logical.Pre, UnitDelay, integral or comparison breaks it, so it has no order to run in")
+      // the link that closes the loop at that comp
+      at := loop[hit]
+      cutLink(at, at.links.eachWhile |l, slot| { l.from.comp == loop[hit - 1].name ? slot : null })
+    }
   }
 
-  ** Refuse a loop of links that no Logical.Pre or UnitDelay breaks: the
-  ** engine would run it in the order of the comp ids
-  private Void refuseLoops()
+  ** The CDL classes besides Logical.Pre and UnitDelay that break a loop
+  ** running through their input, the first group first:
+  **   - an integral: its output is a state the input only moves, so it has
+  **     no part of the input it reads now;
+  **   - a comparison of Reals: Modelica fixes its Boolean for the instant,
+  **     and a change starts another pass over the equations, which here is
+  **     the next cycle.
+  private static const Str[][] breakers := [
+    ["Reals.MovingAverage", "Reals.IntegratorWithReset"],
+    ["Reals.Hysteresis", "Reals.GreaterThreshold", "Reals.LessThreshold", "Reals.Greater", "Reals.Less"]]
+
+  private static Str? cdlName(FlatComp fc)
+  {
+    path := fc.cls?.get("cdlClass") as Str
+    prefix := "Buildings.Controls.OBC.CDL."
+    return path != null && path.startsWith(prefix) ? path[prefix.size..-1] : null
+  }
+
+  ** The comps that stand in for a cut link, by source and Logical.Pre
+  private Str:Ep pres := [:]
+
+  private Void cutLink(FlatComp fc, Str slot)
+  {
+    l := fc.links[slot]
+    key := "$l.from $l.pre?.path"
+    if (pres[key] == null) pres[key] = makePre(l, isStatusBool(fc, slot))
+    fc.links[slot] = FlatLink(pres[key])
+  }
+
+  ** The comps of one loop of links, in the order they run, the first again
+  ** at the end; null when the links have none. The engine would run a loop
+  ** in the order of the comp ids.
+  private FlatComp[]? findLoop()
   {
     left := flat.comps.dup
     while (true)
@@ -747,7 +841,7 @@ internal class Resolution
       if (free.isEmpty) break
       free.each |fc| { left.remove(fc.name) }
     }
-    if (left.isEmpty) return
+    if (left.isEmpty) return null
     // walk back along the links until a comp comes again
     path := FlatComp[left.vals.first]
     while (true)
@@ -755,8 +849,9 @@ internal class Resolution
       next := left[path.last.links.find |l| { left.containsKey(l.from.comp) }.from.comp]
       i := path.index(next)
       path.add(next)
-      if (i != null) throw CdlResolveErr("loop " + path[i..-1].reverse.join(" -> ") { it.cdlPath } + ": no Logical.Pre or UnitDelay breaks it, so it has no order to run in")
+      if (i != null) return path[i..-1].reverse
     }
+    return null
   }
 
   private Ep makePre(FlatLink l, Bool isBool)
@@ -907,7 +1002,7 @@ internal class Resolution
     fc.extra["cdlFeed"] = x.slot.meta["cdlFeed"]
     c := x.parent
     toks := x.slot.meta["cdlFeed"].toStr.split('.')
-    targetName := x.index == null ? toks[0] : "${toks[0]}[$x.index]"
+    targetName := toks[0] + Inst.subscript(x.at)
     key := toks[1]
     target := c.kids[targetName] ?: throw CdlResolveErr("${x.path}: feeds ${targetName}, which is not a child")
     if (target.kind != InstKind.comp) throw CdlResolveErr("${x.path}: feeds ${target.path}, which is not a comp")
@@ -960,35 +1055,27 @@ internal class Resolution
       // a cut into the array is a cut into each comp that reads the signal
       a.cutIns.each |sig|
       {
+        cutAt := |Ep ep->Int?| { sig.eps.eachWhile |x, i| { x == ep && sig.cuts[i] ? i : null } }
         flat.comps.each |fc|
         {
           if (fc.path != a.path) return
-          fc.links.keys.each |slot| { if (sig.eps.contains(fc.links[slot].from)) fc.links[slot] = sig.link(fc.links[slot].from) }
+          fc.links.keys.each |slot| { i := cutAt(fc.links[slot].from); if (i != null) fc.links[slot] = sig.link(i) }
         }
         // an output the array passes straight through is cut for its readers
-        outs.each |out| { if (out.eps.any { sig.eps.contains(it) }) { out.cut = true; out.pre = sig.pre } }
+        outs.each |out| { out.eps.each |ep, j| { i := cutAt(ep); if (i != null) { out.cuts[j] = true; out.pres[j] = sig.pres[i] } } }
       }
     }
     if (conn == null) return null
     sig := outs[conn] ?: throw CdlResolveErr("${a.path}: ${a.type.qname} has no output $conn")
     // a copy, so one reader's cut never reaches another
-    return sig.copyFacts(Sig(sig.eps, sig.shape))
+    return sig.dup
   }
 
   ** The driver of an array instance's input connector, with its shape
   internal Sig? arrayIn(Inst a, Str conn)
   {
-    if (a.index != null) throw CdlResolveErr("${a.path}: a vectorized array class instance, which the resolver does not expand")
-    sub := a.slot.slotOwn(conn, false)
-    if (sub == null) return null
-    what := "${a.path}.$conn"
-    drv := chooseDriver(a.parent, sub.metaOwn, what)
-    if (drv == null) return null
-    sig := resolveIn(a.parent, drv, what)
-    if (sig == null) return null
-    if (sub.metaOwn.has("cdlLoopCut")) sig.cut = true
-    notePre(a.parent, sub.metaOwn, sig)
-    if (sig.cut) a.cutIns.add(sig)
+    sig := inputSig(a, conn, "${a.path}.$conn")
+    if (sig != null && sig.isCut) a.cutIns.add(sig)
     return sig
   }
 

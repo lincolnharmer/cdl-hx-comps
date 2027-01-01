@@ -83,16 +83,31 @@ internal class ParamEnv
     {
       n := cdlName(p)
       why := disabledBy(p, env)
-      if (why != null) { exempt[n] = why; return }
+      if (why != null) { exempt[n] = offBecause(n, why); return }
       throw CdlResolveErr("$label: parameter $n has no default and no value")
     }
     checkShapes(env)
+    params.each |p|
+    {
+      n := cdlName(p)
+      if (given.containsKey(n) || p.meta["cdlEnable"] == null) return
+      try { if (disabledBy(p, env) != null) idle[n] = true } catch (CdlResolveErr e) {}
+    }
     return env
   }
 
-  ** The parameters left out because their enable condition is false, to
-  ** the condition, so a refusal that reads one can say why it has no value
+  ** The parameters left out because their enable condition is false, and
+  ** those whose default reads one, each to the reason, so a refusal that
+  ** reads one can say why it has no value
   Str:Str exempt := [:]
+
+  ** The parameters the configuration switches off and nobody gave a value:
+  ** they hold the class's own default, which bounds do not judge. MBL gives a
+  ** few a default its own bound refuses, such as a derivative time of 0 on a
+  ** PI loop.
+  Str:Bool idle := [:]
+
+  private static Str offBecause(Str n, Str enable) { "the enable condition ($enable) of $n is false" }
 
   ** The enable condition that switches `p` off in `env`, or null
   private Str? disabledBy(Spec p, Str:Obj? env)
@@ -114,17 +129,31 @@ internal class ParamEnv
     live := left.findAll |p|
     {
       why := disabledBy(p, env)
-      if (why != null) exempt[cdlName(p)] = why
+      if (why != null) exempt[cdlName(p)] = offBecause(cdlName(p), why)
       return why == null
+    }
+    // a default that reads a switched off parameter has no value either
+    reads := |Spec p->Str?|
+    {
+      Expression.names(p.meta["cdlDefault"].toStr).eachWhile |x|
+      {
+        if (env.containsKey(x) || param(x) == null) return null
+        if (exempt[x] != null) return "the default of parameter ${cdlName(p)} reads $x, and " + exempt[x]
+        why := missingNames.contains(x) ? disabledBy(param(x), env) : null
+        return why == null ? null : "the default of parameter ${cdlName(p)} reads $x, and " + offBecause(x, why)
+      }
+    }
+    while (true)
+    {
+      more := live.findAll |p| { reads(p) != null }
+      if (more.isEmpty) break
+      more.each |p| { exempt[cdlName(p)] = reads(p); live.removeSame(p) }
     }
     live.each |p|
     {
       n := cdlName(p)
       expr := p.meta["cdlDefault"].toStr
       lacks := Expression.names(expr).findAll |x| { !x.contains(".") && !env.containsKey(x) }
-      off := lacks.find |x| { exempt[x] != null || (missingNames.contains(x) && disabledBy(param(x), env) != null) }
-      if (off != null)
-        throw CdlResolveErr("$label: the default of parameter $n reads $off, which has no value because its enable condition (" + (exempt[off] ?: disabledBy(param(off), env)) + ") is false")
       gap := lacks.find |x| { missingNames.contains(x) }
       if (gap != null) throw CdlResolveErr("$label: parameter $gap has no default and no value (the default of $n reads it)")
       cyclic.add(p)
@@ -216,7 +245,7 @@ internal class ParamEnv
     {
       n := cdlName(p)
       v := env[n]
-      if (v == null) return
+      if (v == null || idle[n] == true) return
       m := p.meta
       via := m["cdlMinVia"] != null ? " (from " + m["cdlMinVia"] + ")" : ""
       viaMax := m["cdlMaxVia"] != null ? " (from " + m["cdlMaxVia"] + ")" : ""

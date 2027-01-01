@@ -205,7 +205,7 @@ class UnitGroupsTest : ResolveTestBase
   Void testRefusalsNameTheirCause()
   {
     verifyRefuses(["parameter r has no default and no value", "the default of b reads it"], |->Obj?| { return resolve(lib, "G5") })
-    verifyRefuses(["reads q", "enable condition (not mode) is false"], |->Obj?| { return resolve(lib, "G6") })
+    verifyRefuses(["reads q", "enable condition (not mode) of q is false"], |->Obj?| { return resolve(lib, "G6") })
   }
 
   ** Wrong behaviour caught: a literal marked a difference converted without

@@ -25,10 +25,17 @@
 **   - `+ -`, then `* /`, then unary `- +`;
 **   - numbers, `true`, `false`, names, dotted names (an enumeration item or
 **     a package constant, which the caller resolves), `( )`, `{ }` lists,
-**     `[ ; ]` matrices, `fill(v, n)`, `fill(v, n, m)`, `size(name, 1|2)`.
+**     `[ ; ]` matrices, `fill(v, n)`, `fill(v, n, m)`, `size(name, 1|2)`;
+**   - a subscript of a name, from 1: `v[i]`, `v[a:b]`, `m[i,j]`, `m[i,:]`,
+**     and `m[i]`, which is a row;
+**   - a comprehension, `{e for i in r}` or `{e for i in r, j in q}`, whose
+**     last iterator is the outer dimension, as in Modelica;
+**   - `sum(a)`, `min(a)` and `max(a)` over every element of an array, and
+**     `min(x, y)` and `max(x, y)`.
 **
-** Anything else refuses with the whole source quoted: a subscript, another
-** function, a list where a scalar is needed, a value of the wrong kind.
+** Anything else refuses with the whole source quoted: another function, an
+** element an array lacks, a list where a scalar is needed, a value of the
+** wrong kind.
 **
 const class Expression
 {
@@ -40,13 +47,17 @@ const class Expression
     return ExprRun(text, vars, resolveDotted).run(tree)
   }
 
-  ** Each name `src` mentions, dotted or not, once, in reading order
+  ** Each name `src` mentions, dotted or not, once, in reading order. The
+  ** functions and the iterators of a comprehension are not among them.
   static Str[] names(Str src)
   {
     acc := Str[,]
-    ExprLexer.lex(src).each |tok|
+    toks := ExprLexer.lex(src)
+    its := toks.findAll |tok, i| { i + 1 < toks.size && toks[i+1].isWord("in") }.map |tok->Str| { tok.text }
+    toks.each |tok|
     {
       if (tok.kind != ExprTok.word || ExprLexer.reserved.contains(tok.text) || acc.contains(tok.text)) return
+      if (ExprLexer.functions.contains(tok.text) || its.contains(tok.text)) return
       acc.add(tok.text)
     }
     return acc
@@ -75,7 +86,8 @@ internal const class ExprToken
 
 internal const class ExprLexer
 {
-  static const Str[] reserved := ["true", "false", "not", "and", "or", "if", "then", "else", "elseif"]
+  static const Str[] reserved := ["true", "false", "not", "and", "or", "if", "then", "else", "elseif", "for", "in"]
+  static const Str[] functions := ["fill", "size", "sum", "min", "max"]
   static const Str[] twoChar := ["<=", ">=", "==", "<>"]
   static const Str singles := "+-*/()<>,{}[];:"
 
@@ -146,9 +158,18 @@ internal const class ExprOp : ExprNode
 {
   new make(Str op, ExprNode[] args) { this.op = op; this.args = args }
   ** neg, pos, not, and, or, + - * /, < <= > >= == <>, range, if, fill,
-  ** size, list, matrix
+  ** size, list, matrix, index, all, sum, min, max
   const Str op
   const ExprNode[] args
+}
+
+** `{body for name in range, ...}`
+internal const class ExprFor : ExprNode
+{
+  new make(ExprNode body, Str[] names, ExprNode[] ranges) { this.body = body; this.names = names; this.ranges = ranges }
+  const ExprNode body
+  const Str[] names
+  const ExprNode[] ranges
 }
 
 **************************************************************************
@@ -239,8 +260,20 @@ internal class ExprReader
     if (cur.isSym("-")) { next; return ExprOp("neg", [unary]) }
     if (cur.isSym("+")) { next; return ExprOp("pos", [unary]) }
     node := primary
-    if (cur.isSym("[")) throw Expression.bad(src, "subscripts are not supported")
-    return node
+    if (!cur.isSym("[")) return node
+    if (node isnot ExprRef) throw Expression.bad(src, "only a name takes a subscript")
+    next
+    args := ExprNode[node]
+    while (true)
+    {
+      if (cur.isSym(":")) { next; args.add(ExprOp("all", ExprNode[,])) }
+      else args.add(expr)
+      if (!cur.isSym(",")) break
+      next
+    }
+    expect("]", "a [ needs its ]")
+    if (args.size > 3) throw Expression.bad(src, "a name takes one or two subscripts")
+    return ExprOp("index", args)
   }
 
   ExprNode primary()
@@ -263,6 +296,7 @@ internal class ExprReader
     {
       if (w == "fill") return ExprOp("fill", callArgs)
       if (w == "size") return sizeCall
+      if (ExprLexer.functions.contains(w)) return ExprOp(w, callArgs)
       throw Expression.bad(src, "the function $w is not supported")
     }
     return ExprRef(w)
@@ -295,9 +329,29 @@ internal class ExprReader
     acc := ExprNode[,]
     if (cur.isSym("}")) { next; return ExprOp("list", acc) }
     acc.add(expr)
+    if (cur.isWord("for")) return comprehension(acc.first)
     while (cur.isSym(",")) { next; acc.add(expr) }
     expect("}", "a { needs its }")
     return ExprOp("list", acc)
+  }
+
+  ExprNode comprehension(ExprNode body)
+  {
+    names := Str[,]
+    ranges := ExprNode[,]
+    while (true)
+    {
+      next  // for, or the comma
+      t := next
+      if (t.kind != ExprTok.word || t.text.contains(".") || ExprLexer.reserved.contains(t.text) || !cur.isWord("in"))
+        throw Expression.bad(src, "an iterator is a name, then in, then a range")
+      next
+      names.add(t.text)
+      ranges.add(expr)
+      if (!cur.isSym(",")) break
+    }
+    expect("}", "a { needs its }")
+    return ExprFor(body, names, ranges)
   }
 
   ExprNode matrix()
@@ -328,6 +382,7 @@ internal class ExprRun
   new make(Str text, Str:Obj? vars, |Str->Obj?| resolveDotted) { this.text = text; this.vars = vars; this.resolveDotted = resolveDotted }
 
   const Str text
+  ** The names in scope, an iterator of a comprehension among them
   Str:Obj? vars
   |Str->Obj?| resolveDotted
 
@@ -356,6 +411,7 @@ internal class ExprRun
   {
     if (node is ExprLit) return ((ExprLit)node).v
     if (node is ExprRef) return lookup(((ExprRef)node).name)
+    if (node is ExprFor) return comprehension(node)
     op := (ExprOp)node
     a := op.args
     switch (op.op)
@@ -394,8 +450,70 @@ internal class ExprRun
         return rows
       case "fill":  return fill(a)
       case "size":  return size(((ExprRef)a[0]).name, run(a[1]))
+      case "index": return index(a)
+      case "sum":
+      case "min":
+      case "max":   return reduce(op.op, a.map |x->Obj?| { run(x) })
     }
     throw bad("unknown operation ${op.op}")
+  }
+
+  ** The last iterator is the outer dimension: `{j for i in 1:2, j in 1:3}`
+  ** has three rows
+  Obj comprehension(ExprFor f)
+  {
+    lists := f.ranges.map |r, i->Obj?[]|
+    {
+      run(r) as List ?: throw bad("the iterator ${f.names[i]} runs over something other than a list")
+    }
+    return listOf(nest(f, lists, lists.size))
+  }
+
+  private Obj?[] nest(ExprFor f, Obj?[][] lists, Int n)
+  {
+    was := vars
+    acc := Obj?[,]
+    lists[n-1].each |x|
+    {
+      vars = was.dup.set(f.names[n-1], x)
+      acc.add(n == 1 ? run(f.body) : nest(f, lists, n - 1))
+    }
+    vars = was
+    return acc
+  }
+
+  ** A name's elements: `v[i]`, `m[i,j]`, with a range or `:` for several
+  Obj index(ExprNode[] a)
+  {
+    name := ((ExprRef)a[0]).name
+    subs := a[1..-1].map |x->Obj?| { (x as ExprOp)?.op == "all" ? null : run(x) }
+    out := pick(name, lookup(name), subs[0])
+    if (subs.size == 1) return out
+    if (subs[0] is Float) return pick(name, out, subs[1])
+    return ((List)out).map |r->Obj?| { pick(name, r, subs[1]) }
+  }
+
+  private Obj pick(Str name, Obj? v, Obj? sub)
+  {
+    list := v as List ?: throw bad("a subscript of $name goes past its dimensions")
+    if (sub == null) return list
+    if (sub is List) return ((List)sub).map |x->Obj?| { pick(name, list, x) }
+    k := num(sub, "a subscript")
+    if (k != k.floor || k < 1f || k > list.size.toFloat) throw bad("$name has no element ${Values.show(k)}")
+    return list[k.toInt - 1]
+  }
+
+  ** sum, min and max over every element of an array; min and max of two numbers
+  Obj reduce(Str fn, Obj?[] a)
+  {
+    if (!(a.size == 1 && a[0] is List) && !(a.size == 2 && fn != "sum"))
+      throw bad("$fn takes an array" + (fn == "sum" ? "" : ", or two numbers"))
+    xs := (a.size == 1 ? Values.flat(a[0]) : a).map |x->Float| { num(x, "an operand of $fn") }
+    if (fn == "sum") { t := 0f; xs.each |Float x| { t += x }; return t }
+    if (xs.isEmpty) throw bad("$fn of no elements")
+    Float best := xs.first
+    xs.each |Float x| { best = fn == "min" ? best.min(x) : best.max(x) }
+    return best
   }
 
   ** A name's value, or a dotted name's through the caller
@@ -435,7 +553,7 @@ internal class ExprRun
   {
     if (a.size < 2 || a.size > 3) throw bad("fill takes a value and one or two counts")
     v := run(a[0])
-    if (v isnot Float && v isnot Bool) throw bad("fill repeats a number or a Boolean, not ${Values.show(v)}")
+    if (v is List) throw bad("fill repeats a number, a Boolean or an enumeration item, not ${Values.show(v)}")
     n := whole(run(a[1]), "a fill count")
     if (a.size == 2)
     {
