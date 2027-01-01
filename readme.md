@@ -24,7 +24,7 @@ Every CDL elementary block the libraries run is an `hx.comps` comp, a link, a sm
 
 # Requirements
 
-The libraries and the resolver need Haxall main after the v4.0.7 release with the `hx.comps` additions proposed in haxall/haxall pull requests #138 to #152. Haxall v4.0.7 alone is not enough. The same holds for a SkySpark release, which ships Haxall's pods. The pull requests are proposals: Haxall's maintainers may solve the same issues their own way, and the libraries will be regenerated against what ships. The validation ran on a fork commit carrying 13 of the 15; `validation/mbl-g36/README.md` names it. Everything here is version 0.8.0, alpha, and not released.
+The libraries and the resolver need Haxall main after the v4.0.7 release with the `hx.comps` additions of haxall/haxall pull requests #138 to #152. Haxall v4.0.7 alone is not enough. The same holds for a SkySpark release, which ships Haxall's pods. Those pull requests were closed without being merged, so no Haxall or SkySpark release carries the additions. To run the libraries, build the branch `hxcomps/08b-proof-varpulse` of the fork [lincolnharmer/haxall](https://github.com/lincolnharmer/haxall/tree/hxcomps/08b-proof-varpulse). It carries 13 of the 15, and the validation ran on it; `validation/mbl-g36/README.md` names the commit and the other two. If Haxall ships its own version of these blocks, the libraries will be regenerated against it. Everything here is version 0.8.0, alpha, and not released.
 
 # Building
 
