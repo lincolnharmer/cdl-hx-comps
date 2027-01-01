@@ -9,8 +9,6 @@ Modelica sees a Real. type_of reads the same grammar over types. A type is (kind
 Boolean or the name of an enumeration, and "" for the elements of an empty array. An Integer may stand for a Real, never
 the other way round, and a division is a Real, as in Modelica.
 """
-import re
-
 import cxf
 
 NUMBERS = ("Real", "Integer")
@@ -128,6 +126,9 @@ class _Typer(cxf._Parser):
         return super().atom()
 
     def brace(self):
+        at = self.for_at()
+        if at is not None:
+            return self.rows(self.comprehension(at))
         if self.at("op", "}"):
             self.take()
             return "", 1
@@ -138,9 +139,45 @@ class _Typer(cxf._Parser):
         if not self.at("op", "}"):
             self.fail("missing }")
         self.take()
-        if v[1] > 1:
+        return self.rows((v[0], v[1] + 1))
+
+    def rows(self, v):
+        if v[1] > 2:
             self.fail("array literal nested past two dimensions")
-        return v[0], v[1] + 1
+        return v
+
+    def elements(self, name, v):
+        """An iterator runs over a vector. One of no elements has no value to take, so any will do: a whole number."""
+        if v[1] != 1:
+            self.fail("the iterator %s runs over %s" % (name, a_kind(v) if not v[1] else "a matrix"))
+        return [(v[0] or "Integer", 0)]
+
+    def built(self, out, n):
+        """The type of a comprehension over `n` iterators from that of its element, which sits inside one list for each."""
+        for _ in range(n):
+            out, = out
+        return out[0], out[1] + n
+
+    def subscript(self, name):
+        kind, dims = self.env[name]
+        subs = self.subscripts(name)
+        if len(subs) > dims:
+            self.fail("a subscript of %s past its dimensions" % name)
+        for s in subs:
+            if s is not None and (s[0] not in ("", "Integer") or s[1] > 1):
+                self.fail("%s as a subscript of %s, where a whole number is needed" % (a_kind(s), name))
+            dims -= s is not None and not s[1]
+        return kind, dims
+
+    def reduce(self, name):
+        a = self.args()
+        if len(a) == 1 and a[0][1]:
+            if not a[0][0] and name != "sum":
+                self.fail("%s of no elements" % name)
+            return self.number((a[0][0] or "Integer", 0))
+        if len(a) != 2 or name == "sum":
+            self.fail("%s takes an array%s" % (name, "" if name == "sum" else ", or two numbers"))
+        return self.join(self.number(a[0]), self.number(a[1]))
 
     def matrix(self):
         v = self.expr()
@@ -158,8 +195,8 @@ class _Typer(cxf._Parser):
         v, *ns = self.args()
         if len(ns) not in (1, 2):
             self.fail("fill takes two or three arguments")
-        if v[1] or v[0] not in NUMBERS + ("Boolean",):
-            self.fail("fill of something other than a number or a Boolean")
+        if v[1]:
+            self.fail("fill of something other than a number, a Boolean or an enumeration item")
         for n in ns:
             self.number(n)
         return v[0], len(ns)
@@ -180,6 +217,4 @@ class _Typer(cxf._Parser):
 def type_of(src, types, item):
     """The type of an expression; CxfError when it has none. `types` maps a parameter to its type, and `item` a dotted
     name to its own."""
-    if re.search(r"[A-Za-z0-9_)\]}]\s*\[", src):
-        raise cxf.CxfError("array subscript in expression %r" % src)
     return _Typer(src, types, item).parse()

@@ -380,9 +380,8 @@ class _Parser:
         self.take()
         return out
 
-    def subscript(self, name):
-        """name[i], name[i,j], name[i,:]: elements from 1; `:` takes a whole dimension and a range several elements.
-        One subscript of a matrix takes its row."""
+    def subscripts(self, name):
+        """What stands in the brackets after a name, one or two values; None for a `:`. The opening [ is still to take."""
         self.take()
         subs = []
         while True:
@@ -398,6 +397,14 @@ class _Parser:
                 self.fail("missing ]")
             self.take()
             break
+        if len(subs) > 2:
+            self.fail("more than two subscripts")
+        return subs
+
+    def subscript(self, name):
+        """name[i], name[i,j], name[i,:]: elements from 1; `:` takes a whole dimension and a range several elements.
+        One subscript of a matrix takes its row."""
+        subs = self.subscripts(name)
 
         def pick(a, sub):
             if not isinstance(a, list):
@@ -415,8 +422,6 @@ class _Parser:
         out = pick(self.env[name], subs[0])
         if len(subs) == 1:
             return out
-        if len(subs) > 2:
-            self.fail("more than two subscripts")
         return pick(out, subs[1]) if isinstance(subs[0], float) else [pick(r, subs[1]) for r in out]
 
     def reduce(self, name):
@@ -457,10 +462,7 @@ class _Parser:
             if k != "name" or "." in name or name in KEYWORDS or not self.at("name", "in"):
                 self.fail("an iterator is a name, then in, then a range")
             self.take()
-            vals = self.expr()
-            if not isinstance(vals, list):
-                self.fail("the iterator %s runs over something other than a list" % name)
-            its.append((name, vals))
+            its.append((name, self.elements(name, self.expr())))
             if not self.at("op", ","):
                 break
             self.take()
@@ -482,6 +484,16 @@ class _Parser:
             return out
         out = nest(len(its))
         self.i, self.env = end, env
+        return self.built(out, len(its))
+
+    def elements(self, name, v):
+        """What an iterator runs over."""
+        if not isinstance(v, list):
+            self.fail("the iterator %s runs over something other than a list" % name)
+        return v
+
+    def built(self, out, n):
+        """The value of a comprehension over `n` iterators."""
         return out
 
     def brace(self):
