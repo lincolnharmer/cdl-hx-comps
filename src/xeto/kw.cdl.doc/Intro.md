@@ -8,7 +8,7 @@ license:    Licensed under the Academic Free License version 3.0
 
 # Overview
 
-The Control Description Language (CDL) is the block language of ANSI/ASHRAE Standard 231-2026. Clause 7 of that standard defines 132 elementary blocks: logic, math, timers, sampling, routing, PID control and psychrometrics. A control sequence is a composite of those blocks, wired by connections. LBNL's Guideline 36 sample library writes the ASHRAE Guideline 36 sequences for air handlers and terminal units in CDL.
+The Control Description Language (CDL) is the block language of ANSI/ASHRAE Standard 231-2026. Clause 7 of that standard defines 132 elementary blocks: logic, math, timers, sampling, routing, PID control and psychrometrics. A control sequence is a composite of those blocks, wired by connections. LBNL's Guideline 36 sample library writes the ASHRAE Guideline 36 sequences for air handlers, terminal units and chiller plants in CDL.
 
 These libraries carry CDL and that sample library into Xeto, for the component engine of Haxall and SkySpark. They run on a stock Haxall 4.0.7 or SkySpark 4.0.7. The comps come from Haxall's `hx.comps` and from `kw.cdl.comps`, a library in this repo.
 
@@ -23,9 +23,16 @@ The specs are generated, not written by hand. The source is LBNL's Modelica Buil
 | Modelica Buildings Library | 14.0.0, commit `ad48324b74e9751e2e49dac5fe3c4dcb546755a2` |
 | modelica-json | commit `5460add3b273286157412d8f5992493bd48ab061` |
 
+The chiller plant, `kw.cdl.g36.plant`, has pins of its own. The older modelica-json cannot read 16 of its classes, and about half of them changed after the release:
+
+| Source | Version |
+|-|-|
+| Modelica Buildings Library | master branch of 23 December 2026, commit `a81f60acc3fbf98909a3437970e68d2475cb419c` |
+| modelica-json | commit `194db6d0dcebc41fbfe37662176eaa7728260b1c` |
+
 Every generated spec names the MBL class it came from in `cdlClass`. Every elementary class also records its Clause 7 number.
 
-The generator is in this repo, under `src/gen`, in Python. It rebuilds its inputs from MBL with modelica-json, checks every input file against a committed sha256 manifest, and writes the four libraries. Run on the pinned versions, it writes them byte for byte as committed. The repo keeps neither MBL's source nor modelica-json's output: MBL's `.mo` files are downloaded by the commit the 14.0.0 release tag points to, and checked against their own sha256 manifest, and the modelica-json output is rebuilt on each machine. The repo's readme lists the prerequisites and the commands.
+The generator is in this repo, under `src/gen`, in Python. It rebuilds its inputs from MBL with modelica-json, checks every input file against a committed sha256 manifest, and writes the five libraries. Run on the pinned versions, it writes them byte for byte as committed. The repo keeps neither MBL's source nor modelica-json's output: MBL's `.mo` files are downloaded by the commit the 14.0.0 release tag points to, and checked against their own sha256 manifest, and the modelica-json output is rebuilt on each machine. The repo's readme lists the prerequisites and the commands.
 
 ASHRAE 231 links the Guideline 36 sample library informatively (A2.1) and does not make it normative. The G36 specs are the sample library's types, not the text of Guideline 36.
 
@@ -38,10 +45,11 @@ ASHRAE 231 links the Guideline 36 sample library informatively (A2.1) and does n
 | `kw.cdl.g36.common` | `sys`, `sys.comp`, `hx.comps`, `kw.cdl.comps`, `kw.cdl`, `ph`, `ph.points`, `ph.points.x` | The Generic, Types, ThermalZones, VentilationZones and ZoneGroups packages: 14 composites, 10 enumerations and 4 packages of constants. |
 | `kw.cdl.g36.ahu` | as `kw.cdl.g36.common`, and `kw.cdl.g36.common` | The AHUs package (single-zone and multiple-zone VAV air handlers) and the FanCoilUnits package: 42 composites. |
 | `kw.cdl.g36.terminal` | as `kw.cdl.g36.common`, and `kw.cdl.g36.common` | The TerminalUnits package, the controllers and subsequences of ten terminal unit families: 60 composites. |
+| `kw.cdl.g36.plant` | as `kw.cdl.g36.common` | The Plants.Chillers package, a primary-only chiller plant: 73 composites and 4 enumerations, with the shared classes it uses. See [Sequences](Sequences.md#the-chiller-plant). |
 | `kw.cdl.resolve` | `sys`, `axon`, `hx` | The Axon functions `cdlResolve` and `cdlExport`, bound to the pod `cdlResolve`. See [Resolver](Resolver.md). |
 | `kw.cdl.doc` | `sys` | This documentation. |
 
-`kw.cdl.g36.ahu` and `kw.cdl.g36.terminal` each depend on `kw.cdl.g36.common`, and never on each other. FanCoilUnits sits in `kw.cdl.g36.ahu` because it instantiates `AHUs.SingleZone.VAV.SetPoints.ModeAndSetPoints`.
+`kw.cdl.g36.ahu` and `kw.cdl.g36.terminal` each depend on `kw.cdl.g36.common`, and never on each other. `kw.cdl.g36.plant` depends on neither, and not on `kw.cdl.g36.common`. FanCoilUnits sits in `kw.cdl.g36.ahu` because it instantiates `AHUs.SingleZone.VAV.SetPoints.ModeAndSetPoints`.
 
 The libraries depend only on open platform libraries and Project Haystack's `ph` libraries. They name no other building ontology. No library is `hxSysOnly`, so a project can enable them.
 
@@ -58,13 +66,13 @@ Until January 2027 the comps came from a fork of Haxall, whose pull requests wer
 Version 0.8.0, alpha, not released.
 
 What is here:
-- the four generated libraries and `kw.cdl.comps`, compiled on Haxall 4.0.7;
-- the generator, which regenerates the four libraries from MBL 14.0.0 (`src/gen`);
+- the five generated libraries and `kw.cdl.comps`, compiled on Haxall 4.0.7;
+- the generator, which regenerates the five libraries from MBL (`src/gen`);
 - the resolver, `cdlResolve`, which turns one configured composite into a runnable comp graph. See [Resolver](Resolver.md);
-- a validation of the resolved air-side Guideline 36 controllers against MBL's own validation results. See [Resolver](Resolver.md#validation);
+- a validation of the resolved Guideline 36 controllers, and of the plant's subsequences, against MBL's own validation results. See [Resolver](Resolver.md#validation);
 - this documentation.
 
 What is not here yet:
 - **Binding.** No binder that matches connectors to a building's points is in this repo. See [Points](Points.md).
 - **Layout.** The libraries do not carry CDL placement, so a block editor lays a sequence out on its own.
-- **Plants.** The Guideline 36 Plants package is not generated.
+- **Hot water plants, and chiller plants with secondary pumps.** LBNL's library has none.

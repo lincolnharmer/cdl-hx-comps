@@ -10,7 +10,7 @@ using hxComps
 
 **
 ** The whole chiller plant controller in each arrangement the docs list, and
-** the arrangements MBL's classes leave with something undriven
+** the arrangements the resolver refuses
 **
 class PlantTest : ResolveTestBase
 {
@@ -45,7 +45,7 @@ class PlantTest : ResolveTestBase
     return Etc.dictFromMap(acc.setAll(more).exclude { it == null })
   }
 
-  ** An air-cooled plant gives the condenser water parameters MBL still reads
+  ** An air-cooled plant, with its condenser water parameters given as zeros
   static Dict airCooled(Int n, Str:Obj? more := [:])
   {
     zeros := (0..<n).map |->Obj| { Number(0) }
@@ -90,9 +90,9 @@ class PlantTest : ResolveTestBase
     }
   }
 
-  ** Wrong behaviour caught: an arrangement MBL leaves with an input nothing
-  ** drives resolved all the same, with that input at its comp's default.
-  Void testArrangementsMblDoesNotFinish()
+  ** Wrong behaviour caught: an arrangement that leaves an input with no
+  ** driver resolved all the same, with that input at its comp's default.
+  Void testRefusedArrangements()
   {
     verifyRefuses(["gai3[1].inA", "nothing drives it"], |->Obj?| { run(plant(2, true, ["chiIsoValTyp": "TwoPosition"])) })
     verifyRefuses(["disChiIsoVal.cloVal[1]", "nothing drives it"], |->Obj?| { run(plant(2, true, ["chiIsoValTyp": "TwoPosition", "have_twoPosEndSwiChiVal": true])) })

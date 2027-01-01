@@ -36,12 +36,14 @@ CdlResolver(Namespace ns)
 Dict CdlResolver.resolve(Str qname, Dict params, Dict? opts := null)
 Dict CdlResolver.resolveSpec(Spec spec, Dict params, Dict? opts := null)
 static Str CdlResolver.toXeto(Namespace ns, Dict graph)
+Str? CdlResolver.carrier(Str signal)
 ```
 
 - `ns` is a namespace holding `hx.comps`, `kw.cdl.comps`, `kw.cdl` and the Guideline 36 libraries. A namespace made for a Guideline 36 library holds the others.
 - `qname` names a composite, such as `kw.cdl.g36.terminal::TerminalUnitsCoolingOnlyController`. `resolveSpec` takes the spec instead.
 - `params` gives parameter values by CDL name, such as `VCooMax_flow` rather than its slot name `vCooMax_flow`. A Real may carry a unit, and converts to SI. A temperature difference given in a unit with an offset must use the delta unit, such as `Δ°F`, not `°F`. A number with no unit is taken as SI. An enumeration parameter takes its CDL key, such as `ASHRAE62_1` or `WaterBased`, not the Xeto item name.
 - `toXeto` writes the graph as Xeto instance text, which `CompSpace.loadXeto` loads keeping every comp id.
+- `carrier` names the `comp.slot` of the graph last resolved that carries a signal inside the composite, given by its CDL path: `upProCon.yChi[1]`. It is null when this configuration has no such signal.
 
 ## Axon
 
@@ -98,10 +100,10 @@ Every refusal raises `CdlResolveErr`, naming the parameter, expression, child, c
 - a value is outside its bounds: `minVal`, `maxVal`, `cdlSiMin`, `cdlSiMax`, a `cdlMinWhen` or `cdlMaxWhen` case whose condition holds, or a `cdlMinExpr` or `cdlMaxExpr`;
 - an expression is outside the grammar;
 - none, or more than one, of a sink's alternative drivers is present;
-- a child runs an array class with no comp: `Sort` or one of the three `TimeTable` classes;
-- an array instance is out of reach of its expansion, such as an `Extractor` over more than 10 inputs or a `MultiMax` or `MultiMin` with no inputs;
-- a child is a vectorized composite (none occurs in the Guideline 36 libraries);
-- a loop passes through no `Logical.Pre` and no `UnitDelay`;
+- a child runs an array class with no comp: one of the three `TimeTable` classes;
+- an array instance is out of reach of its expansion, such as a `Sort` over more than 10 inputs or a `MultiMax` or `MultiMin` with no inputs;
+- the configuration removes what drives an input that is still present;
+- a loop passes through nothing that breaks it ([Loops](#loops));
 - a point unit does not fit its connector;
 - a unit group reaches two point units, or holds a value it cannot convert.
 
@@ -113,16 +115,19 @@ Bindings, conditions, defaults, array sizes and bounds are CDL expressions. The 
 - one comparison, `< <= > >= == <>`;
 - `+ - * /` and unary minus;
 - numbers, `true`, `false`, names, and dotted names for enumeration items and package constants;
-- lists `{ }`, matrices `[ ; ]`, ranges `a:b`, `fill(v, n)`, `fill(v, n, m)` and `size(a, 1|2)`.
+- lists `{ }`, matrices `[ ; ]`, ranges `a:b`, `fill(v, n)`, `fill(v, n, m)` and `size(a, 1|2)`;
+- an element or a row, `a[i]`, `a[i, j]`, and `sum`, `min` and `max`;
+- lists built by counting, `{x for i in 1:n}` and `{x for i in 1:n, j in 1:m}`. With two counters the last one is the outer, as in Modelica.
 
 Anything else refuses with the whole expression quoted. The grammar is held to one table of accepted and refused cases, the same table the libraries' generator is tested against.
 
 ## Arrays
 
-For a `cdlExpand` composite, vector connectors and vectorized children expand to their resolved sizes, in one or two dimensions. Each array class child expands onto comps of `kw.cdl.comps`:
+For a `cdlExpand` composite, vector connectors and vectorized children expand to their resolved sizes, in one or two dimensions. A vectorized child may be a comp, a composite, an array class or a `Logical.Pre`, and a link may run into or out of one element. Each array class child expands onto comps of `kw.cdl.comps`:
 - **Reductions** (`MultiSum`, `MultiMax`, `MultiMin`, `MultiAnd`, `MultiOr`) become a balanced tree of the 4-input comps. `MultiSum` adds a `Multiply` or `Negative` comp for each gain other than 1 or 0, drops an input whose gain is 0, and with no inputs gives 0.
 - **`MatrixGain`** becomes one `Add` tree per row over its nonzero entries. `MatrixMax` and `MatrixMin` become one `Maximum` or `Minimum` tree per row or column.
-- **Routing** (the replicators, `VectorFilter`, `ExtractSignal`) is wiring and makes no comp. `Extractor` becomes one select comp.
+- **Routing** (the replicators, `VectorFilter`, `ExtractSignal`) is wiring and makes no comp. `Extractor` becomes one select comp, or a tree of them over more than 10 inputs.
+- **`Sort`** becomes one `SortRank` comp per output, each giving the value of one rank and its index. It takes up to 10 inputs. Equal values keep the order MBL's own sort gives them. `kw.cdl` still lists `Sort` among the classes with no comp, because no one comp runs it.
 
 Every comp an expansion makes carries the instance's path.
 
@@ -135,8 +140,15 @@ cdlExport("kw.cdl.g36.common::GenericTimeSuppression")
 ```
 
 - A Guideline 36 composite keeps its MBL class name. Any other composite, a customized one included, is named by its own library, so a changed sequence never carries MBL's name.
-- What has no CDL form refuses by name: a comp with no CDL class, an element of an array child, an input nothing drives, or a slot whose comp default is not what the CDL class means.
+- What has no CDL form refuses by name: a comp with no CDL class, an array child with an element missing, an input nothing drives, or a slot whose comp default is not what the CDL class means.
 - Display units, start values, graphics and MBL's documentation text are not in the libraries, so they are not in the CXF.
+
+- An array child the generator wrote as one child per element goes back to one array. A value the elements share is written `fill(v, n)`.
+- A Modelica `constant` is written as a final, protected parameter.
+
+Every composite of the four Guideline 36 libraries exports. The 73 of the plant were read back and compared with modelica-json's own output: 1597 blocks, 3070 wires, 2225 values. They are equal, but for two constants of one class written as parameters.
+
+There is no export to Modelica text.
 
 # Running a graph
 
@@ -221,7 +233,7 @@ A CDL sequence closes its loops through a `Logical.Pre` or a `Discrete.UnitDelay
 - For a `Logical.Pre`, a `BoolPre` named after the Pre's own instance path, such as `pre1`. Its `initOut` is the Pre's `pre_u_start`, `false` unless MBL binds it.
 - For a `UnitDelay`'s input, a `NumberPre` named after the source, such as `samSet_pre`, with `cdlPart` `pre`.
 
-Where the source is an input connector, a select comp with `cdlPart` `pass` copies the input first, so the value is one cycle late there too. Links that leave one source through one Pre share one comp. The new comp names its source in `from` and has no link in, so the graph has no loop of links. Each comp runs once a cycle, after the comps it reads, and the value that closes the loop is one cycle late. MBL settles a Pre within one instant, so a shorter cycle comes closer to it. [Comps](Comps.md#loops) says how the two comps work.
+Where the source is an input connector, a select comp with `cdlPart` `pass` copies the input first, so the value is one cycle late there too. Links that leave one source through one Pre share one comp. The new comp names its source in `from` and has no link in, so the graph has no loop of links. Some of the plant's loops pass through neither. The resolver then breaks the loop at the input of an integral (`MovingAverage`, `IntegratorWithReset`), whose output is a state its input only moves. Where there is none it breaks it at a comparison of two Reals, whose Boolean Modelica also holds for the instant. A loop with none of these refuses. No air-side loop needs this. Each comp runs once a cycle, after the comps it reads, and the value that closes the loop is one cycle late. MBL settles a Pre within one instant, so a shorter cycle comes closer to it. [Comps](Comps.md#loops) says how the two comps work.
 
 # Validation
 

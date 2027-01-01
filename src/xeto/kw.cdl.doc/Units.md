@@ -156,6 +156,24 @@ gai_inX2: hx.comps::NumberConst? <cdlFeed:"gai.inX2", cdlLiteralUnits:{out:"K"},
 
 The resolver writes `chaRat` in seconds, unconverted. It converts the 1 K point with the unit group of `u`, named by `cdlUnitGroup`, as a difference: 1.8 Fahrenheit degrees on a Fahrenheit building. The comp does not convert it, because `Line` refuses a difference beside an absolute value. 540 s per kelvin then acts as 300 s per Fahrenheit degree.
 
+# Products and quotients
+
+The engine gives a product or a quotient a unit by its own arithmetic, and that is not always the unit CDL declares. The chiller plant has three cases:
+- a flow over a flow is a ratio, and the engine labels it with an invented unit;
+- a load in watts times `1/desCap` is a part load ratio, and the engine leaves it in watts;
+- a flow times a temperature difference times a heat capacity is a power, and the engine has no watts for it.
+
+Left alone, the next comp that compares the result with a plain number faults. So the resolver puts a `Line` after such a comp, with `cdlPart` `ratio`. The `Line` passes the value on in the unit CDL declares.
+
+Point units work through a product too. With a chilled water flow in gal/min and temperatures in °F, the `Line` takes the scale of both conversions, and a load comes out in W, or in kW where its point is in kW. A test runs a two-chiller plant for two hours of model time with its points in SI, and again with them in °F, gal/min, psi and kW. Every output agrees within 1e-7.
+
+Three cases refuse, because no scale is right for them:
+- a product with a temperature that is not a difference, in a converted unit;
+- a limit compared with a product that has no declared unit, when the product is made from converted points;
+- two products converted by different factors that meet in one group with no declared unit.
+
+The differences of a few plant parameters, such as `TDif`, are recorded decisions. MBL gives them a display unit of °C, which it otherwise writes on absolute temperatures. `src/gen/quantities-plant.json` lists each one with its reason.
+
 # Bounds on converted slots
 
 `xeto fits` compares `minVal` and `maxVal` as bare numbers. An SI bound on a slot shown in °F would then be checked against the converted value. So a slot a resolver converts carries its bounds as `cdlSiMin` and `cdlSiMax` instead, Numbers in the SI unit. A resolver checks them before it converts.

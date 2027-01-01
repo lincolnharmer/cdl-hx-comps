@@ -1,6 +1,6 @@
 # Known issues
 
-These libraries copy the Guideline 36 sequences of the Modelica Buildings Library (MBL) 14.0.0 as MBL wrote them. Where MBL has a bug, the copy has it too. Nothing here is corrected, so that a replay against MBL's reference results stays a fair test.
+These libraries copy the Guideline 36 sequences of the Modelica Buildings Library (MBL) as MBL wrote them: the air side from 14.0.0, the chiller plant from a later commit. Where MBL has a bug, the copy has it too. Nothing here is corrected, so that a replay against MBL's reference results stays a fair test.
 
 Check this page before you run a sequence on equipment. Both issues below were checked in this repo's libraries and in MBL's master branch on 2027-01-01, by reading the code. Both were open on that date.
 
@@ -27,6 +27,10 @@ MBL issue [#4972](https://github.com/lbl-srg/modelica-buildings/issues/4972)
 **Cause:** the class compares the operating mode with fixed numbers, where cool-down is 3 and setup is 2. MBL's `OperationModes` numbers them the other way round: cool-down is 2 and setup is 3.
 
 **Fix:** compare with 2 for cool-down, and give modes 1 and 3 the reset.
+
+## The chiller plant
+
+No open MBL issue about the plant classes is listed here. That does not mean there are none. The plant is newer than the air side and is not in a release yet. [Sequences](Sequences.md#arrangements) lists the arrangements it does not cover.
 
 ## Before you correct one
 
