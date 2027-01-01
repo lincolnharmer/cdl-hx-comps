@@ -77,10 +77,13 @@ internal class UnitPass
         r.ins.each |s| { join(node(fc.name, s), node(fc.name, r.out), false) }
     }
 
-    arithmetic
-    siOf = collectSi
-    ratios
-    siOf = collectSi
+    while (true)
+    {
+      arithmetic
+      siOf = collectSi
+      // a unit a Line declares may be the first its neighbours get
+      if (!ratios) break
+    }
     kinds
     points
     placeConsts(reads)
@@ -137,6 +140,9 @@ internal class UnitPass
         step := false
         if (r.op == "mul")
         {
+          // a gain of 1/P times a value in P's unit is a ratio
+          pa := per(fc, r.ins[0]); pb := per(fc, r.ins[1])
+          if ((pa != null && pa == ub) || (pb != null && pb == ua)) step = derive(o, "1") || step
           if (ua == "1" && real(ub)) step = joinU(o, b) || step
           if (ub == "1" && real(ua)) step = joinU(o, a) || step
           if (ua == "1" && ub == "1") step = derive(o, "1") || step
@@ -162,6 +168,13 @@ internal class UnitPass
     }
   }
 
+  ** The unit the value read at `slot` is counted per, or null
+  private Str? per(FlatComp fc, Str slot)
+  {
+    pv := fc.links[slot] == null ? fc.vals[slot] : g.comps[fc.links[slot].from.comp]?.vals?.get("out")
+    return norm(pv?.per)
+  }
+
   ** A product or quotient that touches a converted group keeps its meaning
   ** in two cases: its unit is that of one input, or it reads through a Line
   ** that gives it its declared unit (`ratios`), which then takes the scale of
@@ -172,12 +185,12 @@ internal class UnitPass
     {
       fc := g.comps[name]
       r := rules[name]
-      a := ufind(node(name, r.ins[0])); b := ufind(node(name, r.ins[1])); o := ufind(node(line.name, "out"))
-      if (r.op == "div" && a == b) return
+      a := node(name, r.ins[0]); b := node(name, r.ins[1]); o := node(line.name, "out")
+      if (r.op == "div" && ufind(a) == ufind(b)) return
       sa := scale(a, name); sb := scale(b, name)
-      u := siOf[o]
-      unit := u == "1" ? null : (dispOf[o] ?: Unit.fromStr(u, false))
-      if (dispOf[o] != null && Unit.fromStr(u).convertTo(0f, dispOf[o]) != 0f) unit = Unit.fromStr("Δ" + dispOf[o].symbol)
+      u := siOf[ufind(o)]; disp := dispOf[ufind(o)]
+      unit := u == "1" ? null : (disp ?: Unit.fromStr(u, false))
+      if (disp != null && Unit.fromStr(u).convertTo(0f, disp) != 0f) unit = Unit.fromStr("Δ" + disp.symbol)
       line.vals["inX2"] = PVal.fixed(StatusNumber(Number(tidy(r.op == "mul" ? sa * sb : sa / sb)), Status.ok))
       line.vals["inF1"] = PVal.fixed(StatusNumber(Number(0f, unit), Status.ok))
       line.vals["inF2"] = PVal.fixed(StatusNumber(Number(tidy(scale(o, name)), unit), Status.ok))
@@ -190,7 +203,7 @@ internal class UnitPass
       ra := ufind(a); rb := ufind(b); ro := ufind(o)
       if (dispOf[ra] == null && dispOf[rb] == null && dispOf[ro] == null) return
       if (lines[fc.name] != null && ra != rb) return
-      if (siOf[ro] == null) { scale(ro, fc.name); return }
+      if (siOf[ro] == null) { scale(o, fc.name); return }
       ok := (ro == ra && siOf[rb] == "1") || (ro == rb && siOf[ra] == "1") || (r.op == "div" && ra == rb)
       // a ratio of two values in one unit holds under a change of scale, but
       // not of offset: two temperatures must both be differences
@@ -203,11 +216,12 @@ internal class UnitPass
     }
   }
 
-  ** The factor a value of unit group `r` is written by, its point unit over
-  ** SI. A group with no unit of its own has the factor of the products and
+  ** The factor the value at node `n` is written by, its point unit over SI,
+  ** for a product or quotient `what`. A group with no unit of its own has the factor of the products and
   ** quotients that feed it, and may then hold no value written in SI.
-  private Float scale(Str r, Str what, Str[] seen := Str[,])
+  private Float scale(Str n, Str what, Str[] seen := Str[,])
   {
+    r := ufind(n)
     si := siOf[r]
     if (si != null)
     {
@@ -215,7 +229,7 @@ internal class UnitPass
       if (disp == null || si == "1") return 1f
       unit := Unit.fromStr(si)
       zero := unit.convertTo(0f, disp)
-      if (zero != 0f && uparent.keys.any { ufind(it) == r && kindOf[kfind(it)] != true })
+      if (zero != 0f && kindOf[kfind(n)] != true)
         throw CdlResolveErr("${g.comps[what].path} (${g.comps[what].spec.name}): a product or quotient of a temperature that is not a difference changes when converted to ${disp.symbol}")
       return unit.convertTo(1f, disp) - zero
     }
@@ -226,8 +240,8 @@ internal class UnitPass
     {
       rule := rules[fc.name]
       if ((rule.op != "mul" && rule.op != "div") || lines[fc.name] != null || ufind(node(fc.name, rule.out)) != r) return
-      sa := scale(ufind(node(fc.name, rule.ins[0])), what, seen)
-      sb := scale(ufind(node(fc.name, rule.ins[1])), what, seen)
+      sa := scale(node(fc.name, rule.ins[0]), what, seen)
+      sb := scale(node(fc.name, rule.ins[1]), what, seen)
       x := rule.op == "mul" ? sa * sb : sa / sb
       if (res != null && !res.approx(x, x.abs * 1e-9f)) throw CdlResolveErr("unit group of " + members(r) + " has no unit, and products converted by different factors feed it")
       res = x
@@ -337,9 +351,10 @@ internal class UnitPass
   ** its first axis and the declared unit on its second. The Line carries the
   ** comp's path and `cdlPart` `ratio`.
   **
-  private Void ratios()
+  private Bool ratios()
   {
-    // groups with no declared unit that a product of two units reaches
+    // groups with no declared unit that a product or quotient of a unit
+    // reaches: the engine carries some unit there, and CDL names none
     odd := Str:Bool[:]
     isOdd := |Str n->Bool| { odd[ufind(n)] == true }
     more := true
@@ -352,25 +367,27 @@ internal class UnitPass
         if (r.op != "mul" && r.op != "div") return
         a := node(fc.name, r.ins[0]); b := node(fc.name, r.ins[1]); o := ufind(node(fc.name, r.out))
         if (siOf[o] != null || odd[o] == true) return
-        if ((real(siOf[ufind(a)]) && real(siOf[ufind(b)])) || isOdd(a) || isOdd(b)) { odd[o] = true; more = true }
+        if (real(siOf[ufind(a)]) || real(siOf[ufind(b)]) || isOdd(a) || isOdd(b)) { odd[o] = true; more = true }
       }
     }
+    added := false
     g.comps.vals.each |fc|
     {
       r := rules[fc.name]
-      if (r.op != "mul" && r.op != "div") return
+      if ((r.op != "mul" && r.op != "div") || lines[fc.name] != null) return
       na := node(fc.name, r.ins[0]); nb := node(fc.name, r.ins[1])
       a := ufind(na); b := ufind(nb); o := ufind(node(fc.name, r.out))
       ua := siOf[a]; ub := siOf[b]; uo := siOf[o]
       Str? unit := null
       if (r.op == "div" && a == b && real(ua)) unit = "1"
-      else if (uo != null && (isOdd(na) || isOdd(nb) || (real(ua) && real(ub)) || (uo == "1" && (real(ua) || real(ub))))) unit = uo
+      else if (uo != null && (isOdd(na) || isOdd(nb) || (real(ua) && ua != uo) || (real(ub) && (ub != uo || r.op == "div")) || (real(ua) && real(ub)))) unit = uo
       if (unit == null) return
       from := Ep(fc.name, r.out)
       readers := g.comps.vals.findAll |x| { x.links.any |l| { l.from == from } }
       if (readers.isEmpty) return
       line := g.add("${fc.name}_ratio", fc.path, fc.cdlPath, lib.ns.spec("kw.cdl.comps::Line"), null, "ratio")
       lines[fc.name] = line
+      added = true
       line.extra["cdlPart"] = "ratio"
       line.vals["limitBelow"] = PVal.fixed(false)
       line.vals["limitAbove"] = PVal.fixed(false)
@@ -392,6 +409,7 @@ internal class UnitPass
       derived[node(line.name, "out")] = unit
       readers.each |x| { x.links.each |l, slot| { if (l.from == to) join(node(line.name, "out"), node(x.name, slot), true) } }
     }
+    return added
   }
 
 //////////////////////////////////////////////////////////////////////////

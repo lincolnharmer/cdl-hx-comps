@@ -67,6 +67,8 @@ internal class Inst
   Str:Str unitFacts := [:]
   ** The parameter each unit fact was declared on, keyed as `unitFacts`
   Str:Str unitFrom := [:]
+  ** The SI unit P carries, for a parameter bound to 1/P, keyed as `env` is
+  Str:Str perFacts := [:]
   ** A composite's parameters left out because their enable condition is
   ** false, each to the reason
   Str:Str exempt := [:]

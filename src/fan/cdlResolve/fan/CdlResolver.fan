@@ -55,8 +55,8 @@ class CdlResolver
 
   ** The `comp.slot` of the graph last resolved that carries a signal inside
   ** the composite, named by its CDL path: `conLoo.conCoo.y`, or
-  ** `upProCon.yChi[1]` for one element. Null when this configuration
-  ** removes the signal.
+  ** `upProCon.yChi[1]` for one element. Null when this configuration has
+  ** no such instance or connector.
   Str? carrier(Str signal)
   {
     if (last == null) throw Err("nothing resolved yet")
@@ -291,6 +291,11 @@ internal class Resolution
     x := Inst(kind, path, cdlPath, s, s.type, c)
     x.at = at
     x.cls = cls
+    (s.meta["cdlBind"] as Dict)?.each |expr, key|
+    {
+      m := reciprocal.matcher(expr.toStr)
+      if (m.matches && c.unitFacts[m.group(1)] != null) x.perFacts[key] = c.unitFacts[m.group(1)]
+    }
     c.kids[name] = x
     insts.add(x)
     switch (kind)
@@ -405,6 +410,8 @@ internal class Resolution
   }
 
   private static const Regex scaledName := Regex<|^\s*-?\s*(\d+\.?\d*(?:[eE][-+]?\d+)?\s*\*\s*)?[A-Za-z_][A-Za-z0-9_]*(\s*[*/]\s*\d+\.?\d*(?:[eE][-+]?\d+)?)?\s*$|>
+
+  private static const Regex reciprocal := Regex<|^\s*1\s*/\s*([A-Za-z_][A-Za-z0-9_]*)\s*$|>
 
 //////////////////////////////////////////////////////////////////////////
 // Drivers
@@ -1059,6 +1066,7 @@ internal class Resolution
     pv := PVal.param(v, null, "${target.path}.$key")
     pv.delta = target.deltaFacts[key]
     pv.si = target.unitFacts[key]
+    pv.per = target.perFacts[key]
     pv.siFrom = target.unitFrom[key]
     cu := compoundUnit(target.slot)
     if (cu != null)

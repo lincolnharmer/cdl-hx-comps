@@ -23,7 +23,7 @@ abstract class ResolveTestBase : Test
          >
          |>
 
-  Namespace ns()
+  virtual Namespace ns()
   {
     if (nsRef == null) nsRef = XetoEnv.cur.resolveNamespace(["kw.cdl.g36.common", "kw.cdl", "hx.comps"])
     return nsRef
