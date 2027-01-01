@@ -7,6 +7,7 @@
 - [Sequences](Sequences.md): Guideline 36 composites in `kw.cdl.g36.*`
 - [Units](Units.md): How the libraries record units, and how values convert
 - [Points](Points.md): Project Haystack point specs on Guideline 36 connectors
+- [Known issues](KnownIssues.md): Bugs in MBL 14.0.0's sequences that these libraries carry
 
 # Instantiation
 
