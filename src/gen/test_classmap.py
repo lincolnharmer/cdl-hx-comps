@@ -170,6 +170,15 @@ def test_the_timer_start_up_departure_is_recorded(built):
     assert any("start-up" in d and "`passed`" in d and "t` <= 0" in d for d in deps)
 
 
+def test_no_class_runs_on_a_stock_comp_the_add_on_lib_replaces():
+    # Wrong behavior caught: a row left on hx.comps::Add, whose out Haxall 4.0.7 gives no unit and whose links a null
+    # input drops, where kw.cdl.comps holds the comp that does neither.
+    ours = {q.split("::")[1] for q in classmap.hx_index() if q.startswith("kw.cdl.comps::")}
+    text = (classmap.HERE / "classmap_table.py").read_text(encoding="utf-8")
+    named = set(re.findall(r"hx\.comps::(\w+)", re.sub(r"kw\.cdl\.comps::\w+", "", text)))
+    assert named and not named & ours
+
+
 @pytest.mark.inputs
 def test_the_generator_requirements_are_fields(built):
     # Wrong behavior caught: three requirements lived only in prose (always link `reset` on Counter and AccumTimer,
@@ -214,7 +223,7 @@ def test_every_fed_parameter_carries_its_cdl_default(built):
 
 def _semantics(tmp_path, doc):
     """Run comp_semantics.fan on a class map document; (exit code, output). Needs CDL_FAN_WORK, a work dir whose
-    fan.props reaches an hx.comps with the comps the table names, and FAN_HOME. CDL_BASH names the shell that runs the
+    fan.props reaches Haxall 4.0.7, kw.cdl.comps and cdlComps, and FAN_HOME. CDL_BASH names the shell that runs the
     command (Git Bash on Windows)."""
     import subprocess
     f = tmp_path / "class-map.json"
@@ -228,7 +237,7 @@ def _semantics(tmp_path, doc):
 
 
 @pytest.mark.skipif(not (os.environ.get("CDL_FAN_WORK") and os.environ.get("FAN_HOME")),
-                    reason="CDL_FAN_WORK and FAN_HOME name no Haxall with the hx.comps comps the table names")
+                    reason="CDL_FAN_WORK and FAN_HOME name no Haxall 4.0.7 with kw.cdl.comps")
 def test_one_comp_per_family_computes_its_cdl_equation_through_the_table(tmp_path):
     # Wrong behavior caught: a table that maps a connector onto the wrong comp slot (Subtract's u1 on
     # inB) passes every other check, since the round trip un-maps with the same table. This runs the comps.

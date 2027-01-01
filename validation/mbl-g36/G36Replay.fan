@@ -2,7 +2,7 @@
 // Copyright (c) 2026, kW Engineering
 // Licensed under the Academic Free License version 3.0
 //
-// Replays one MBL G36 validation model through the cdlResolve flat hx.comps graph.
+// Replays one MBL G36 validation model through the flat comp graph cdlResolve makes.
 // Run: fan G36Replay.fan <scenario.json>...
 //
 // The scenario (gen_inputs.py) names the controller, its parameters from the validation model, the step, the end
@@ -224,7 +224,7 @@ class G36Replay
     // a recorded column with a dot names an internal CDL signal: <instance path>.<port>; it reads the `out` of the
     // flat comp whose cdlPath is the instance path, or the flat comp at the cdlPath the scenario's `alias` gives (alias.py)
     byPath := Str:Comp[:]
-    cs.root.each |v, nm| { c := v as Comp; p := c?.get("cdlPath")?.toStr; if (p != null) byPath[p] = c }
+    cs.root.each |v, nm| { c := v as Comp; p := c?.get("cdlPath")?.toStr; if (p != null && byPath[p] == null) byPath[p] = c }
     alias := Str:Obj?[:]
     if (sc["alias"] != null) alias = sc["alias"]
     innerCols := Str:Comp[:]
@@ -236,8 +236,8 @@ class G36Replay
       if (c == null) { echo("WARN internal column " + col + ": no comp") }
       else { innerCols[col] = c }
     }
-    // every Boolean comp in the graph: its changes are the model's events (events.csv), as Dymola stores events
-    cs.root.each |v, nm| { c := v as Comp; if (c != null && !c.spec.name.contains("Point") && c.spec.slot("out", false)?.type?.name == "StatusBool") rs.boolComps[nm] = c }
+    // every Boolean comp in the graph but a BoolPre, which repeats its source a step later: its changes are the model's events (events.csv), as Dymola stores events
+    cs.root.each |v, nm| { c := v as Comp; if (c != null && !c.spec.name.contains("Point") && c.spec.name != "BoolPre" && c.spec.slot("out", false)?.type?.name == "StatusBool") rs.boolComps[nm] = c }
     rs.evo = (rd + `events.csv`).out
     rs.evo.printLine("t,comp,val")
     rs.trace = File.os(sc["trace"].toStr).out

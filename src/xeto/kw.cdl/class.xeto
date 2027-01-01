@@ -2,7 +2,7 @@
 // Copyright (c) 2026, kW Engineering
 // Licensed under the Academic Free License version 3.0
 //
-// How a CDL elementary class runs on hx.comps. Hand-written; the instances in classes.xeto are GENERATED.
+// How a CDL elementary class runs on a comp of hx.comps or kw.cdl.comps. Hand-written; the instances in classes.xeto are GENERATED.
 //
 // One CdlClass instance per class, named @cdl-<the class's kw.cdl spec name> (@cdl-RealsLimiter). A composite's
 // child is typed as the comp itself, and its cdlOf meta names the instance, so CXF import and export and a
@@ -25,7 +25,7 @@ CdlClass: Dict {
   grade: CdlGrade
   clause: Str             // the ASHRAE 231 Clause 7 number of the class
   name231: Str?           // Clause 7's spelling of the class, where it differs from MBL's
-  comp: Ref? <of:Spec>    // the hx.comps comp, or the kw.cdl spec of a composite or array class
+  comp: Ref? <of:Spec>    // the comp, or the kw.cdl spec of a composite or array class
   connectors: Dict?       // CDL connector to comp slot
   params: Dict?           // CDL parameter to the comp slot it is set on
   feeds: Dict?            // CDL name to {slot, via}: the slot is linked from a comp of spec `via`. A NumberConst
@@ -39,7 +39,7 @@ CdlClass: Dict {
   fixed: Dict?            // comp slot to the value it always takes
   cdlDefaults: Dict?      // CDL parameter to the CDL default written when an instance leaves it unbound
   linkAlways: Dict?       // CDL input to the constant linked into it where CDL leaves it unconnected
-  loopCut: Str?           // CDL inputs whose incoming link carries loopCut, comma-separated
+  loopCut: Str?           // CDL inputs whose incoming link carries cdlLoopCut, comma-separated
   whenNull: Dict?         // CDL input to the whenNull of the feed that carries it
   writeWhenUnit: Str?     // CDL parameters written explicitly whenever their unit group carries a unit, comma-
                           // separated (a PID's r). A resolver converts them. Any 1/K is provenance only and is

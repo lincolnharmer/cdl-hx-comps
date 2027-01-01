@@ -1,0 +1,181 @@
+//
+// Copyright (c) 2025, SkyFoundry LLC
+// Licensed under the Academic Free License version 3.0
+//
+// History:
+//   23 Jun 2025  Matthew Giannini  Creation
+//    1 Jan 2027  Lincoln Harmer  Carry in cdlComps, for stock Haxall 4.0.7
+//
+
+using concurrent
+using haystack
+using hx
+using xeto
+using xetom
+using hxComps::Status
+using hxComps::StatusBool
+using hxComps::StatusNumber
+using hxComps::StatusStr
+using hxComps::StatusVal
+using hxComps::Folder
+
+abstract class HxCompTest : HxTest
+{
+  CompSpace? cs
+
+  override Void setup()
+  {
+    super.setup
+    cs = CompSpace(ns).install.load(Folder()).start
+  }
+
+  override Void teardown()
+  {
+    CompSpace.uninstall
+    super.teardown
+  }
+
+  once Namespace ns()
+  {
+    XetoEnv.cur.resolveNamespace(["kw.cdl.comps"])
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Comp utils
+//////////////////////////////////////////////////////////////////////////
+
+  ** Utility to help with creating new comp instances
+  Comp createComp(Obj obj)
+  {
+    if (obj is Spec) return cs.create(obj)
+    if (obj is Str)
+    {
+      s := obj as Str
+      // a simple name is a comp of this lib, or else of hx.comps
+      if (s.contains("::")) return createComp(ns.spec(s))
+      spec := ns.spec("kw.cdl.comps::$s", false)
+      if (spec == null) spec = ns.spec("hx.comps::$s")
+      return createComp(spec)
+    }
+//    if (obj is Dict) return createComp(obj->spec.toStr)
+    // create a new instance of this component based on its spec
+    if (obj is Comp) return createComp((obj as Comp).spec)
+    throw ArgErr("${obj} (${obj.typeof})")
+  }
+
+  ** Create the comp using [createComp] and then add it under the root component.
+  ** Then immediately call CompSpace.execute and return the new comp
+  Comp createAndExec(Obj obj, Str? name := null)
+  {
+    c := createComp(obj)
+    cs.root.add(c, null)
+    cs.execute
+    return c
+  }
+
+  ** Load the root from xeto and call execute, then return new root
+  Comp loadComp(Str xeto)
+  {
+    cs.loadXeto(xeto)
+    cs.execute
+    return cs.root
+  }
+
+  ** Set a comp slot, and then force CompSpace.execute
+  Void setAndExec(Comp c, Str name, Obj? val)
+  {
+    c.set(name, val)
+    cs.execute
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// StatusVal utils
+//////////////////////////////////////////////////////////////////////////
+
+  StatusNumber sn(Obj n, Status s := Status.ok)
+  {
+    num := n as Number
+    if (num == null) num = Number((n as Num).toFloat)
+    return StatusNumber(num, s)
+  }
+  StatusBool sb(Bool b, Status s := Status.ok) { StatusBool(b, s) }
+  StatusStr ss(Str str, Status s := Status.ok) { StatusStr(str, s) }
+
+//////////////////////////////////////////////////////////////////////////
+// Verify utils
+//////////////////////////////////////////////////////////////////////////
+
+  Void verifyStatus(StatusVal expected, StatusVal actual)
+  {
+    verifyEq(expected.typeof, actual.typeof)
+    if (expected is StatusNumber)
+    {
+      e := (StatusNumber)expected
+      a := (StatusNumber)actual
+      verify(e.num.approx(a.num))
+      verifyEq(e.status, a. status)
+    }
+    else verifyEq(expected, actual)
+  }
+}
+
+**************************************************************************
+** TestCompContext
+**************************************************************************
+
+class TestHxCompContext : CompContext
+{
+  override DateTime now() { DateTime.now }
+
+  Void asCur(|This| f)
+  {
+    try
+    {
+      Actor.locals[actorLocalsKey] = this
+      f(this)
+    }
+    finally
+    {
+      Actor.locals.remove(actorLocalsKey)
+    }
+  }
+}
+
+**************************************************************************
+** SimulatedCompContext
+**************************************************************************
+
+class SimulatedCompContext : CompContext
+{
+  new make(CompSpace cs, DateTime start := Date.today.midnight)
+  {
+    this.cs  = cs
+    this.now = start
+  }
+
+  private CompSpace cs
+
+  override DateTime now
+
+  ** Set the simulation time to the current timestamp and then
+  ** execute the comp space
+  This step(DateTime ts)
+  {
+    this.now = ts
+    cs.execute
+    return this
+  }
+
+  Void asCur(|This| f)
+  {
+    try
+    {
+      Actor.locals[actorLocalsKey] = this
+      f(this)
+    }
+    finally
+    {
+      Actor.locals.remove(actorLocalsKey)
+    }
+  }
+}

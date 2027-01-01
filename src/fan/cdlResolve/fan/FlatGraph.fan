@@ -80,10 +80,7 @@ internal class FlatGraph
         links := Str:Obj[:]
         fc.links.each |l, slot|
         {
-          from := Ref("${rootId}-${l.from.comp}")
-          links[slot] = l.cut
-            ? Etc.linkWrap(Etc.dict3("fromRef", from, "fromSlot", l.from.slot, "loopCut", Marker.val))
-            : Etc.link(from, l.from.slot)
+          links[slot] = Etc.link(Ref("${rootId}-${l.from.comp}"), l.from.slot)
         }
         d["links"] = Etc.links(Etc.dictFromMap(links))
       }
@@ -112,12 +109,12 @@ internal class FlatComp
   ** The CDL instance path in Xeto slot names
   const Str path
   const Str cdlPath
-  ** The hx.comps comp
+  ** The comp
   Spec spec
   ** The CdlClass of the CDL class it runs, or null for a comp the
   ** resolver added
   Dict? cls
-  ** comp, feed, input, output, scale or tree
+  ** comp, feed, input, output, scale, tree or pre
   const Str kind
   ** Slot values, written after the unit pass
   Str:PVal vals := Str:PVal[:] { ordered = true }
@@ -150,13 +147,17 @@ internal class FlatComp
 }
 
 **
-** A link into a flat comp's slot
+** A link into a flat comp's slot. A `cut` one breaks a loop: it gives way
+** to a BoolPre or NumberPre, named after the Logical.Pre `pre` if it has one.
 **
-internal const class FlatLink
+internal class FlatLink
 {
-  new make(Ep from, Bool cut) { this.from = from; this.cut = cut }
+  new make(Ep from, Bool cut := false, Inst? pre := null) { this.from = from; this.cut = cut; this.pre = pre }
   const Ep from
   const Bool cut
+  Inst? pre
+  ** The same link from another endpoint
+  FlatLink withFrom(Ep ep) { make(ep, cut, pre) }
 }
 
 **

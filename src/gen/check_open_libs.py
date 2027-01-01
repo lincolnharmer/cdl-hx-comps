@@ -24,8 +24,8 @@ reading wherever FAN_HOME holds a Haxall toolchain.
 Libs are found as `fan xeto build` finds them: each directory under src/xeto holding a lib.xeto. A second lib.xeto
 anywhere else under the same name is refused as a duplicate, so a decoy cannot stand in for the real lib.
 
-A generated lib's depends must sit inside generate.OPEN_DEPENDS[lib]: sys, sys.comp and hx.comps for kw.cdl (a CDL
-elementary class is an hx.comps comp); for the G36 libs also kw.cdl and the Project Haystack point libs ph, ph.points
+A generated lib's depends must sit inside generate.OPEN_DEPENDS[lib]: sys, sys.comp, hx.comps and kw.cdl.comps
+for kw.cdl (a CDL elementary class is a comp of one of the last two); for the G36 libs also kw.cdl and the Project Haystack point libs ph, ph.points
 and ph.points.x, and kw.cdl.g36.common for ahu and terminal. Anything else, another building ontology included, is
 refused because it is not on that list. Every .xeto file of a generated lib opens with kW's copyright notice and, on
 the next line, the AFL-3.0 licensing notice. Every generated lib carries MBL's licence in NOTICE, and its pragma
@@ -36,15 +36,16 @@ No two libs declare one meta tag. Every `+Spec` mixin of every lib under src/xet
 is refused naming both, except the pairs in DUPLICATE_META_ALLOWED (none today), each refused as stale once it no
 longer holds.
 
-Every qualified name a generated lib uses (`hx.comps::Limiter`, `ph.points.x::OutsideAirTempSensor`,
+Every qualified name a generated lib uses (`kw.cdl.comps::Limiter`, `ph.points.x::OutsideAirTempSensor`,
 `@kw.cdl::cdl-RealsAdd`) must name a lib in its depends, or itself, and a spec or instance that lib declares. The names
-of kw.cdl and the G36 libs are read from this repo; of hx.comps from hx_comps_index.json; and of sys, sys.comp, ph,
+of kw.cdl, the G36 libs and kw.cdl.comps are read from this repo; of hx.comps from hx_comps_index.json; and of sys, sys.comp, ph,
 ph.points and ph.points.x from xeto_names.json, pinned from Project Haystack's xeto repo at commit 23be968. A name
 outside them is refused, so a typo or a reference into a lib the depends do not name cannot ship.
 
-The hx.comps depend carries no version range. No released Haxall carries the comps these libs need (haxall pull
-requests #138 to #152 are not in a release yet), so there is no released version to range from. Range it to that
-release when it ships.
+No depend carries a version range. hx.comps needs Haxall 4.0.7, the release these libs are built and tested on.
+
+kw.cdl.comps and its pod cdlComps hold files taken from Haxall beside kW's own. Every source file of both opens with a
+copyright line, SkyFoundry's or kW's, and the AFL-3.0 licensing notice on the next line.
 """
 import functools
 import json
@@ -67,7 +68,7 @@ COPYRIGHT_RE = re.compile(r"^// Copyright \(c\) \d{4}, kW Engineering$")
 AFL_LINE = generate.AFL_NOTICE
 
 # The meta tags each generated lib declares, frozen. A generated lib names only its own vocabulary here, so a new tag
-# is a deliberate edit. kw.cdl declares the 64 tags of its meta.xeto, in that file's order; the G36 libs declare none.
+# is a deliberate edit. kw.cdl declares the 65 tags of its meta.xeto, in that file's order; the G36 libs declare none.
 OPEN_META = {
     "kw.cdl": ("cdlClass", "cdlElementary", "cdlParam", "cdlInput", "cdlOutput", "cdlInstance", "cdlName", "cdlType",
                "cdlUnit", "cdlQuantityKind", "cdlQuantity", "cdlDefault", "cdlProtected", "cdlFinal", "cdlBind", "cdlFinalBind",
@@ -75,7 +76,7 @@ OPEN_META = {
                "cdlMaxVia", "cdlMinOwn", "cdlMaxOwn", "cdlMinWhen", "cdlMaxWhen", "cdlMinExpr", "cdlMaxExpr",
                "cdlClause", "cdl231Name", "cdlAltLink", "cdlEnable", "cdlGroup", "cdlTab", "cdlValueInReference",
                "cdlQuantityInferred", "cdlUnitInferred", "cdlUnitVia", "cdlCompoundGain", "cdlUnitGroup", "cdlUnitOverride", "cdlSiMin", "cdlSiMax", "cdlPointUnit", "cdlPointScale", "cdlConnUnits", "cdlState", "cdlStateInit",
-               "cdlStateInitBasis", "cdlStateBasis", "cdlOf", "cdlDefaulted", "cdlFeed", "cdlLinkVia", "cdlExpand",
+               "cdlStateInitBasis", "cdlStateBasis", "cdlOf", "cdlDefaulted", "cdlFeed", "cdlLinkVia", "cdlLoopCut", "cdlExpand",
                "cdlDelta", "cdlLiteralUnits", "cdlLiteralDelta", "cdlLiteralExprs", "cdlPointSpec", "cdlPointSpecCases",
                "cdlPointScope"),
     "kw.cdl.g36.common": (),
@@ -83,6 +84,10 @@ OPEN_META = {
     "kw.cdl.g36.terminal": (),
 }
 ALL_OPEN = generate.OPEN_LIBS
+# The hand-written lib that holds the comps hx.comps lacks, and the pod it is bound to.
+COMPS_LIB = "kw.cdl.comps"
+COMPS_POD = generate.REPO / "src/fan/cdlComps"
+COMPS_COPYRIGHT_RE = re.compile(r"^// Copyright \(c\) \d{4}, (?:kW Engineering|SkyFoundry LLC|Brian Frank)$")
 
 # Meta tags two libs may both declare, with the exact pair. Each entry is refused as stale once the pair no longer
 # declares the tag.
@@ -267,7 +272,22 @@ def violations(root, reader=None):
         out += notice_violations(name, f.parent)
         out += vocabulary_violations(name, f.parent)
         out += name_violations(root, name, f.parent)
+    if COMPS_LIB in libs:
+        out += comps_notice_violations([libs[COMPS_LIB].parent, COMPS_POD])
+    else:
+        out.append("%s: no lib.xeto directly under %s" % (COMPS_LIB, root.name))
     return out + meta_violations(libs)
+
+
+def comps_notice_violations(dirs):
+    """Every source file of kw.cdl.comps and cdlComps that lacks a copyright line with the AFL-3.0 notice under it."""
+    out = []
+    for d in dirs:
+        for x in sorted(list(d.rglob("*.xeto")) + list(d.rglob("*.fan"))):
+            lines = x.read_text(encoding="utf-8").splitlines()
+            if not any(COMPS_COPYRIGHT_RE.match(a) and b == AFL_LINE for a, b in zip(lines, lines[1:])):
+                out.append("%s/%s: no AFL-3.0 licensing notice under a copyright line" % (d.name, x.relative_to(d).as_posix()))
+    return out
 
 
 @functools.lru_cache(maxsize=128)
@@ -295,7 +315,7 @@ def xeto_names(src):
 
 def known_names(root, lib):
     """The names lib `lib` declares, from the source this check trusts for it; None when it has none."""
-    if lib in generate.OPEN_LIBS:
+    if lib in generate.OPEN_LIBS + (COMPS_LIB,):
         return lib_names(x.read_text(encoding="utf-8") for x in sorted((root / lib).glob("*.xeto")))
     if lib == "hx.comps":
         return set(json.loads(HX_INDEX.read_text(encoding="utf-8")))

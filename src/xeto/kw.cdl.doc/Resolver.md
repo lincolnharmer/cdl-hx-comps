@@ -8,7 +8,7 @@ license:    Licensed under the Academic Free License version 3.0
 
 # Overview
 
-A Guideline 36 composite cannot run as it stands. It still carries CDL parameter expressions, conditions, alternative links and array sizes, and those depend on how one piece of equipment is configured. Instantiating a sequence turns one configured composite into a concrete comp graph that `hx.comps` runs as is.
+A Guideline 36 composite cannot run as it stands. It still carries CDL parameter expressions, conditions, alternative links and array sizes, and those depend on how one piece of equipment is configured. Instantiating a sequence turns one configured composite into a concrete comp graph that the engine runs as is.
 
 Instantiation needs:
 - the parameter values for one piece of equipment, in CDL names;
@@ -17,6 +17,7 @@ Instantiation needs:
 - each `cdlAltLink` sink given the one driver that is present;
 - every `cdlBind` evaluated and written to its comp slot or feed, converted per the child's `CdlClass`;
 - every array expanded, for a `cdlExpand` composite;
+- every loop broken by a `BoolPre` or `NumberPre` ([Comps](Comps.md#loops));
 - every value given its unit, and converted where a point unit reaches it ([Units](Units.md));
 - every bound checked.
 
@@ -37,7 +38,7 @@ Dict CdlResolver.resolveSpec(Spec spec, Dict params, Dict? opts := null)
 static Str CdlResolver.toXeto(Namespace ns, Dict graph)
 ```
 
-- `ns` is a namespace holding `hx.comps`, `kw.cdl` and the Guideline 36 libraries.
+- `ns` is a namespace holding `hx.comps`, `kw.cdl.comps`, `kw.cdl` and the Guideline 36 libraries. A namespace made for a Guideline 36 library holds the others.
 - `qname` names a composite, such as `kw.cdl.g36.terminal::TerminalUnitsCoolingOnlyController`. `resolveSpec` takes the spec instead.
 - `params` gives parameter values by CDL name, such as `VCooMax_flow` rather than its slot name `vCooMax_flow`. A Real may carry a unit, and converts to SI. A temperature difference given in a unit with an offset must use the delta unit, such as `Δ°F`, not `°F`. A number with no unit is taken as SI. An enumeration parameter takes its CDL key, such as `ASHRAE62_1` or `WaterBased`, not the Xeto item name.
 - `toXeto` writes the graph as Xeto instance text, which `CompSpace.loadXeto` loads keeping every comp id.
@@ -52,6 +53,12 @@ For example:
 
 ```
 cdlResolve("kw.cdl.g36.common::GenericTimeSuppression", {})
+```
+
+An Axon dict literal refuses a name that starts with a capital, and many CDL names do. Build such a dict with `set`:
+
+```
+cdlResolve("kw.cdl.g36.common::GenericTimeSuppression", {maxTim: 15min}, {pointUnits: {}.set("TSet", "°F").set("TZon", "°F")})
 ```
 
 The same composite with Fahrenheit points, from Fantom:
@@ -72,14 +79,14 @@ In that graph `gai` writes `chaRat` as 540 sec, unconverted, and its 1 K point a
 
 ## Output
 
-The result is `sys.comp` data: one `hx.comps::Folder` whose children are `hx.comps` comps.
+The result is `sys.comp` data: one `hx.comps::Folder` whose children are comps of `hx.comps` and `kw.cdl.comps`.
 
 - Each comp is named by its instance path in Xeto slot names, with `.` and brackets turned to `_`, because `sys.comp` refuses a dot in a name. `conTSup.conPID` becomes `conTSup_conPID`, and `booToInt[2]` becomes `booToInt_2`. Two paths that flatten to one name refuse.
 - Each comp keeps its dotted path in CDL spelling in `cdlPath`. The point comp for `TSup` is named `tSup`, with `cdlPath` `TSup`.
 - Comps the resolver adds, such as the nodes of an expanded array tree, carry names derived from the instance they serve.
 - Each comp's id is `<id>-<name>`, so a re-resolve with new parameters keeps every id.
 - Each input connector of the composite becomes a `NumberPointInput` or `BoolPointInput` comp, one per element of an array connector. Each output connector becomes a `NumberPointOutput` or `BoolPointOutput`. They carry `bindSpec` (the connector's point spec), `cdlName`, `cdlUnit`, and `pointUnit`, `cdlPointScope`, `cdlPointUnit` and `cdlPointScale` where they apply.
-- A link that runs through a `loopCut` keeps it.
+- A link marked `cdlLoopCut` reads a `BoolPre` or `NumberPre` instead of its source. See [Loops](#loops).
 
 The resolver does not scale a `%` point. The point comp carries `cdlPointScale`, and the binder applies it at the boundary.
 
@@ -94,6 +101,7 @@ Every refusal raises `CdlResolveErr`, naming the parameter, expression, child, c
 - a child runs an array class with no comp: `Sort` or one of the three `TimeTable` classes;
 - an array instance is out of reach of its expansion, such as an `Extractor` over more than 10 inputs or a `MultiMax` or `MultiMin` with no inputs;
 - a child is a vectorized composite (none occurs in the Guideline 36 libraries);
+- a loop passes through no `Logical.Pre` and no `UnitDelay`;
 - a point unit does not fit its connector;
 - a unit group reaches two point units, or holds a value it cannot convert.
 
@@ -111,7 +119,7 @@ Anything else refuses with the whole expression quoted. The grammar is held to o
 
 ## Arrays
 
-For a `cdlExpand` composite, vector connectors and vectorized children expand to their resolved sizes, in one or two dimensions. Each array class child expands onto existing comps:
+For a `cdlExpand` composite, vector connectors and vectorized children expand to their resolved sizes, in one or two dimensions. Each array class child expands onto comps of `kw.cdl.comps`:
 - **Reductions** (`MultiSum`, `MultiMax`, `MultiMin`, `MultiAnd`, `MultiOr`) become a balanced tree of the 4-input comps. `MultiSum` adds a `Multiply` or `Negative` comp for each gain other than 1 or 0, drops an input whose gain is 0, and with no inputs gives 0.
 - **`MatrixGain`** becomes one `Add` tree per row over its nonzero entries. `MatrixMax` and `MatrixMin` become one `Maximum` or `Minimum` tree per row or column.
 - **Routing** (the replicators, `VectorFilter`, `ExtractSignal`) is wiring and makes no comp. `Extractor` becomes one select comp.
@@ -130,6 +138,75 @@ cdlExport("kw.cdl.g36.common::GenericTimeSuppression")
 - What has no CDL form refuses by name: a comp with no CDL class, an element of an array child, an input nothing drives, or a slot whose comp default is not what the CDL class means.
 - Display units, start values, graphics and MBL's documentation text are not in the libraries, so they are not in the CXF.
 
+# Running a graph
+
+This program resolves one small sequence, runs it for 20 minutes of model time and prints its output. It is [examples/run_sequence.fan](https://github.com/lincolnharmer/cdl-hx-comps/blob/main/examples/run_sequence.fan) in the repo. Build the libraries first, as the readme says, then run it from the repo root with `$FAN_HOME/bin/fan examples/run_sequence.fan`.
+
+```
+using concurrent
+using xeto
+using haystack
+using hxComps
+using cdlResolve
+
+** The clock the comps read
+class Clock : CompContext
+{
+  override DateTime now := DateTime("2027-01-01T08:00:00Z UTC")
+}
+
+class RunSequence
+{
+  Void main()
+  {
+    // 1. resolve: one sequence and its parameter values, by CDL name and in SI units
+    ns := XetoEnv.cur.resolveNamespace(["kw.cdl.g36.common"])
+    graph := CdlResolver(ns).resolve("kw.cdl.g36.common::GenericTimeSuppression", Etc.dict1("maxTim", Number(900)))
+
+    // 2. load the graph into a comp space
+    clock := Clock()
+    Actor.locals[ActorContext.actorLocalsKey] = clock
+    cs := CompSpace(ns).install
+    cs.loadXeto(CdlResolver.toXeto(ns, graph)).start
+
+    // 3. run: set the inputs, move the clock one second, execute, read the output
+    (0..1200).each |sec|
+    {
+      setpoint := sec < 300 ? 295.15f : 293.15f
+      set(cs, "tSet", setpoint)
+      set(cs, "tZon", 294.15f)
+      cs.execute
+      out := ((Comp)cs.root.get("yAftSup")).get("in") as StatusBool
+      if (out.bool != last) echo("${sec} s  TSet ${setpoint} K  yAftSup $out.bool")
+      last = out.bool
+      clock.now += 1sec
+    }
+  }
+
+  private Bool? last
+
+  ** A number input takes a value with its unit and a status. Never set one to null: see the Comps chapter.
+  private Void set(CompSpace cs, Str name, Float kelvin)
+  {
+    ((Comp)cs.root.get(name)).set("curVal", StatusNumber(Number(kelvin, Unit("K")), Status.ok))
+  }
+}
+```
+
+It prints:
+
+```
+0 s  TSet 295.15 K  yAftSup true
+360 s  TSet 293.15 K  yAftSup false
+901 s  TSet 293.15 K  yAftSup true
+```
+
+The setpoint drops by 2 K at 300 s. The sequence samples it every 120 s, so it sees the change at 360 s and turns `yAftSup` false. The zone is 1 K away from the new setpoint, and the sequence waits 540 s for each kelvin. So `yAftSup` turns true again once 540 s have passed.
+
+A host does the same with real points: write each point's value to its input comp, move the clock, execute, and read the output comps. Two rules matter:
+- Set every input before the first execute, and never set one to null. Give it a status instead ([Comps](Comps.md#nulls)).
+- Execute at a steady rate. One second suits a building. The validation ran at 0.1 s.
+
 # Why the graph is flat
 
 The resolver writes one flat graph, with no nested composites. A nested composite runs, but not in the order CDL expects.
@@ -138,15 +215,17 @@ The `sys.comp` runtime in Haxall mounts nested comps into one map and orders the
 
 A flat graph has no composite slots, so it sorts topologically, and a chain settles within one execute.
 
-# Pre seeding
+# Loops
 
-`Logical.Pre` compiles to a `loopCut` link (see [Blocks](Blocks.md)). A `loopCut` link reads null on the first cycle, where MBL reads `pre_u_start`. A latch or switch that starts from null can stay null for many cycles.
+A CDL sequence closes its loops through a `Logical.Pre` or a `Discrete.UnitDelay`. The libraries mark such a link `cdlLoopCut`, and the resolver puts a comp in its place:
+- For a `Logical.Pre`, a `BoolPre` named after the Pre's own instance path, such as `pre1`. Its `initOut` is the Pre's `pre_u_start`, `false` unless MBL binds it.
+- For a `UnitDelay`'s input, a `NumberPre` named after the source, such as `samSet_pre`, with `cdlPart` `pre`.
 
-So where a link runs through a Pre, the resolver writes the Pre's `pre_u_start` as the starting value of the target slot, `false` unless MBL binds it, and marks the comp with `cdlPreSeed` naming the slot. From the second cycle on, the link delivers the previous cycle's value, as in MBL.
+Where the source is an input connector, a select comp with `cdlPart` `pass` copies the input first, so the value is one cycle late there too. Links that leave one source through one Pre share one comp. The new comp names its source in `from` and has no link in, so the graph has no loop of links. Each comp runs once a cycle, after the comps it reads, and the value that closes the loop is one cycle late. MBL settles a Pre within one instant, so a shorter cycle comes closer to it. [Comps](Comps.md#loops) says how the two comps work.
 
 # Validation
 
-The resolver was run against MBL 14.0.0's own validation models for every air-side Guideline 36 controller: the 14 controller validation models (AHU, fan coil and terminal unit), which hold 17 controller instances. Each resolved graph was driven with the validation model's inputs at a 0.1 s step and compared with MBL's Dymola reference results.
+On a stock Haxall 4.0.7, the resolver was run against MBL 14.0.0's own validation models for every air-side Guideline 36 controller: the 14 controller validation models (AHU, fan coil and terminal unit), which hold 17 controller instances. Each resolved graph was driven with the validation model's inputs at a 0.1 s step and compared with MBL's Dymola reference results.
 
 - 158 outputs are recorded by the references, at 101 samples each. 131 agree within 1e-5 x max(1, |ref|) at every sample.
 - All 158 agree within 1e-3 x max(1, |ref|) at every sample. That is the default tolerance of the BuildingsPy regression tester MBL's own tests run, applied pointwise.

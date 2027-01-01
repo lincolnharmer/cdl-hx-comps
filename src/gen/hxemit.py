@@ -2,13 +2,13 @@
 # Copyright (c) 2026, kW Engineering
 # Licensed under the Academic Free License version 3.0
 #
-"""The hx.comps form of the CDL libraries: CdlClass instances, the kw.cdl composites, and the G36 composites wired
-from hx.comps comps.
+"""The comp form of the CDL libraries: CdlClass instances, the kw.cdl composites, and the G36 composites wired from
+hx.comps and kw.cdl.comps comps.
 
-A CDL elementary class is the hx.comps comp the class map names (classmap_table.py, checked by classmap.py). A G36
+A CDL elementary class is the comp the class map names (classmap_table.py, checked by classmap.py). A G36
 composite types each child as that comp, writes literal parameter values as comp slot values, converted per the
 class map, keeps every value bound to a composite parameter as an expression in `cdlBind`, and writes each link on
-hx.comps slot names. CDL names stay on the composite's own parameters and connectors. A class that compiles to a
+the comp's slot names. CDL names stay on the composite's own parameters and connectors. A class that compiles to a
 link (Conversions.IntegerToReal, Logical.Pre) leaves a CdlWire record of the instance, and each link through it runs
 from the instance's source with `cdlLinkVia` naming it. A parameter or connector the class map feeds through a comp
 gets that comp as a sibling child named `<instance>_<name>`, carrying `cdlFeed`.
@@ -293,10 +293,10 @@ def composed(classes, rows):
     return out
 
 
-# ---- one composite on hx.comps ----
+# ---- one composite on comps ----
 
 class Mapper:
-    """Emit one composite (G36, or a kw.cdl composite) with every elementary child on its hx.comps comp."""
+    """Emit one composite (G36, or a kw.cdl composite) with every elementary child on its comp."""
 
     def __init__(self, ci, classes, rows, points=None):
         self.ci, self.classes, self.rows = ci, classes, rows
@@ -327,7 +327,7 @@ class Mapper:
         return inst, head[len(g.base_name(head)):], g.base_name(conn), conn[len(g.base_name(conn)):]
 
     def mapped(self, ep):
-        """A CDL endpoint in hx.comps names. A connector the class map reaches through a feed maps to the feed."""
+        """A CDL endpoint in comp slot names. A connector the class map reaches through a feed maps to the feed."""
         inst, iidx, conn, cidx = self.split(ep)
         if inst is None:
             return self.names[conn] + cidx
@@ -430,7 +430,7 @@ class Mapper:
     def literal_unit(self, inst, name):
         """(unit, None) or (None, why) for the literal on parameter `name` of child `inst`. A constant takes the
         one unit every value it feeds carries; when they differ, it stays unitless, since a unitless number fits any
-        unit on hx.comps."""
+        unit on a comp."""
         rec = g.LITERAL_UNITS.get("%s.%s.%s" % (self.ci.path, inst.name, name))
         if rec is not None:
             u = units.seed_unit(rec["unit"])
@@ -597,13 +597,13 @@ class Mapper:
             alts = entries[1:]
             if any(v or x for _, v, x in alts):
                 raise CxfError("%s: an alternative driver passes a wire; only a primary driver may" % self.ci.path)
-            return ["cdlAltLink:" + g.xs(",".join(self.mapped(s) for s, _, _ in alts))] + (["loopCut"] if cut else [])
+            return ["cdlAltLink:" + g.xs(",".join(self.mapped(s) for s, _, _ in alts))] + (["cdlLoopCut"] if cut else [])
         (src, via, c), alts = entries[0], entries[1:]
         if any(v or x for _, v, x in alts):
             raise CxfError("%s: an alternative driver passes a wire; only the first driver may" % self.ci.path)
         meta = ["link:" + g.xs(self.mapped(src))]
         if c or cut:
-            meta.append("loopCut")
+            meta.append("cdlLoopCut")
         if alts:
             meta.append("cdlAltLink:" + g.xs(",".join(self.mapped(s) for s, _, _ in alts)))
         if via:
@@ -762,7 +762,7 @@ class Mapper:
         return body
 
     def comp_body(self, inst, sub, subnames, row, sinks, store):
-        """(body lines, cdlBind, defaulted parameter names) of a child on its hx.comps comp. Each literal's unit goes
+        """(body lines, cdlBind, defaulted parameter names) of a child on its comp. Each literal's unit goes
         into `store`, for the child's literal meta."""
         trow = table_row(row["name"])
         req = trow.get("requires", {})
@@ -927,7 +927,7 @@ def render_classes(rows, facts, stamp, classes):
              "// kw.cdl: the CdlClass instance of each CDL elementary class, and the classes refused by name",
              "// GENERATED from MBL %s (%s) via modelica-json %s and the class-to-comp table. Do not edit."
              % (stamp["mbl"], stamp["mblCommit"][:8], stamp["modelicaJson"][:8]),
-             "// The comps are hx.comps with the additions of haxall pull requests #138 to #152.",
+             "// The comps are those of kw.cdl.comps and of hx.comps, as Haxall 4.0.7 ships it.",
              "// MBL's class names and defaults are redistributed under MBL's license: see NOTICE.", ""]
     refused = []
     for name, e in rows.items():
@@ -1020,7 +1020,7 @@ def render_classes(rows, facts, stamp, classes):
         lines += ["  %s: %s" % (k, v) for k, v in f.items()]
         lines.append("}")
         lines.append("")
-    lines.append("// The CDL elementary classes no hx.comps comp or composition runs, and no G36 sequence uses.")
+    lines.append("// The CDL elementary classes no comp or composition runs, and no G36 sequence uses.")
     lines.append("@cdl-refused: CdlRefused {")
     lines.append("  classes: {")
     for name, e in refused:
@@ -1076,7 +1076,7 @@ def _status_val(text):
 
 
 def parse_mapped(text, cls, mapped, classes):
-    """The generated spec of `cls` read back into the shape mo_reader.read returns, with each hx.comps child turned
+    """The generated spec of `cls` read back into the shape mo_reader.read returns, with each comp child turned
     back into its CDL class: slot names to CDL connectors and parameters, slot values to bindings (each CDL default
     the generator wrote, named in cdlDefaulted, dropped), feeds folded into the child they supply, and each link
     through a CdlWire restored as the two connections MBL wrote."""

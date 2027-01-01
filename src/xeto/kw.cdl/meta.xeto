@@ -34,7 +34,7 @@
   cdlFinal: Marker?
   // The binding modifiers of a contained instance that stay expressions, CDL parameter (first letter lowered) to CDL
   // expression in the composite's parameters. They resolve when a sequence is instantiated for a building. A
-  // literal binding on an hx.comps child is written as the comp slot's value instead
+  // literal binding on a comp child is written as the comp slot's value instead
   cdlBind: Dict?
   // The cdlBind entries MBL marks final, comma-separated Xeto slot names: fixed values a design must not override
   cdlFinalBind: Str?
@@ -171,6 +171,9 @@
   // On a link that replaced one or more CDL instances whose class compiles to a link (IntegerToReal, Pre): their
   // names, comma-separated, nearest the target first
   cdlLinkVia: Str?
+  // On a link that breaks a loop, through a Pre or into a UnitDelay: the target reads what the source gave on the
+  // previous cycle. The engine does not read this tag. The cdlResolve pod puts a BoolPre or NumberPre in the link's place
+  cdlLoopCut: Marker?
   // Marks a spec that expands when a sequence is instantiated for a building: an array class, or a composite that
   // holds a vector connector, a vectorized instance, or a child that expands
   cdlExpand: Marker?
@@ -185,7 +188,7 @@
   cdlDelta: Marker?
   // On a child: the SI unit of each literal the generator wrote on it, comp slot (or CDL parameter, on a composite
   // child) to Haystack unit symbol, "1" for a dimensionless value. A temperature literal is written in K whether
-  // it is absolute or a difference, since hx.comps takes K less K as K and refuses K plus a K difference
+  // it is absolute or a difference, since the comps take K less K as K and refuse K plus a K difference
   cdlLiteralUnits: Dict?
   // The literals of cdlLiteralUnits that are differences, comma-separated: a difference converts by scale (K to
   // a Fahrenheit difference), an absolute value with the offset

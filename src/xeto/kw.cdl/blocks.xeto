@@ -435,8 +435,8 @@ IntegersSourcesPulse: CdlBlock <cdlClass:"Buildings.Controls.OBC.CDL.Integers.So
   width: Number? <cdlParam, cdlName:"width", cdlType:"Real", cdlUnit:"1", unitless, minVal:"1e-37", maxVal:"1", cdlMinConst:"Constants.small"> "0.5"
   // Output connector with pulse value
   y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Integer", transient, readonly, link:"booTo.out">
-  pul: hx.comps::BoolPulse? <cdlInstance, cdlName:"pul", cdlOf:@kw.cdl::cdl-LogicalSourcesPulse, cdlBind:{period:"period", shift:"shift", width:"width"}>
-  booTo: hx.comps::NumberSwitch? <cdlInstance, cdlName:"booTo", cdlOf:@kw.cdl::cdl-ConversionsBooleanToInteger, cdlBind:{integerFalse:"offset", integerTrue:"offset+amplitude"}> {
+  pul: kw.cdl.comps::BoolPulse? <cdlInstance, cdlName:"pul", cdlOf:@kw.cdl::cdl-LogicalSourcesPulse, cdlBind:{period:"period", shift:"shift", width:"width"}>
+  booTo: kw.cdl.comps::NumberSwitch? <cdlInstance, cdlName:"booTo", cdlOf:@kw.cdl::cdl-ConversionsBooleanToInteger, cdlBind:{integerFalse:"offset", integerTrue:"offset+amplitude"}> {
     inFalse: <link:"booTo_integerFalse.out">
     inTrue: <link:"booTo_integerTrue.out">
     inSwitch: <link:"pul.out">
@@ -453,11 +453,11 @@ LogicalNand: CdlBlock <cdlClass:"Buildings.Controls.OBC.CDL.Logical.Nand"> {
   u2: hx.comps::StatusBool? <cdlInput, cdlName:"u2", cdlType:"Boolean">
   // Output with false if both inputs are true
   y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"not1.out">
-  and1: hx.comps::And? <cdlInstance, cdlName:"and1", cdlOf:@kw.cdl::cdl-LogicalAnd> {
+  and1: kw.cdl.comps::And? <cdlInstance, cdlName:"and1", cdlOf:@kw.cdl::cdl-LogicalAnd> {
     inA: <link:"u1">
     inB: <link:"u2">
   }
-  not1: hx.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> {
+  not1: kw.cdl.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> {
     in: <link:"and1.out">
   }
 }
@@ -470,11 +470,11 @@ LogicalNor: CdlBlock <cdlClass:"Buildings.Controls.OBC.CDL.Logical.Nor"> {
   u2: hx.comps::StatusBool? <cdlInput, cdlName:"u2", cdlType:"Boolean">
   // Output with false if at least one of the inputs is true
   y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"not1.out">
-  or1: hx.comps::Or? <cdlInstance, cdlName:"or1", cdlOf:@kw.cdl::cdl-LogicalOr> {
+  or1: kw.cdl.comps::Or? <cdlInstance, cdlName:"or1", cdlOf:@kw.cdl::cdl-LogicalOr> {
     inA: <link:"u1">
     inB: <link:"u2">
   }
-  not1: hx.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> {
+  not1: kw.cdl.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> {
     in: <link:"or1.out">
   }
 }
@@ -493,8 +493,8 @@ RealsSourcesPulse: CdlBlock <cdlClass:"Buildings.Controls.OBC.CDL.Reals.Sources.
   width: Number? <cdlParam, cdlName:"width", cdlType:"Real", cdlUnit:"1", unitless, minVal:"1e-37", maxVal:"1", cdlMinConst:"Constants.small"> "0.5"
   // Pulse output signal
   y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", transient, readonly, link:"booTo.out">
-  pul: hx.comps::BoolPulse? <cdlInstance, cdlName:"pul", cdlOf:@kw.cdl::cdl-LogicalSourcesPulse, cdlBind:{period:"period", shift:"shift", width:"width"}>
-  booTo: hx.comps::NumberSwitch? <cdlInstance, cdlName:"booTo", cdlOf:@kw.cdl::cdl-ConversionsBooleanToReal, cdlBind:{realFalse:"offset", realTrue:"offset+amplitude"}> {
+  pul: kw.cdl.comps::BoolPulse? <cdlInstance, cdlName:"pul", cdlOf:@kw.cdl::cdl-LogicalSourcesPulse, cdlBind:{period:"period", shift:"shift", width:"width"}>
+  booTo: kw.cdl.comps::NumberSwitch? <cdlInstance, cdlName:"booTo", cdlOf:@kw.cdl::cdl-ConversionsBooleanToReal, cdlBind:{realFalse:"offset", realTrue:"offset+amplitude"}> {
     inFalse: <link:"booTo_realFalse.out">
     inTrue: <link:"booTo_realTrue.out">
     inSwitch: <link:"pul.out">

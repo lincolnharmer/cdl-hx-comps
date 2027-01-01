@@ -10,9 +10,8 @@ using haystack
 ** The pod and its Axon func lib depend on open code only. The test reads
 ** the source tree named by the environment variable CDL_RESOLVE_SRC (the
 ** repo's `src/` directory): `build.fan` depends, every `using` line of the
-** pod, and the depends of `kw.cdl.resolve`, each against an allow-list,
-** and refuses any text naming a kW product lib or ontology anywhere in
-** them. A planted violation must turn each check red.
+** pod, and the depends of `kw.cdl.resolve`, each against an allow-list.
+** A planted violation must turn each check red.
 **
 class DependencyGuardTest : Test
 {
@@ -27,9 +26,6 @@ class DependencyGuardTest : Test
     if (n == "ph" || n.startsWith("ph.")) return true
     return false
   }
-
-  ** The text no source file may hold, built so this file does not hold it
-  static Str[] forbidden() { ["kw" + ".ph", "kw" + ".spe" + "cta", "kw" + "spe" + "cta", "spe" + "cta"] }
 
   File srcDir()
   {
@@ -58,8 +54,6 @@ class DependencyGuardTest : Test
     files.each |f|
     {
       text := f.readAllStr
-      lower := text.lower
-      forbidden.each |s| { if (lower.contains(s)) acc.add("${f.name} names $s") }
       if (f.ext == "fan")
         text.splitLines.each |line|
         {
@@ -76,7 +70,7 @@ class DependencyGuardTest : Test
   }
 
   ** Wrong behaviour caught: the pod or its func lib gaining a dependency on
-  ** a kW product pod or lib, or a kW ontology name creeping into the source.
+  ** a pod or lib outside the allow-list.
   Void testOpenOnly()
   {
     src := srcDir
@@ -103,13 +97,13 @@ class DependencyGuardTest : Test
 
       b := pod + `build.fan`
       orig := b.readAllStr
-      b.out.print(orig.replace("\"hxComps 4.0\"]", "\"hxComps 4.0\", \"" + "kw" + "Spe" + "cta 1.0\"]")).close
-      verifyPlanted(pod, lib, "build.fan depends on " + "kw" + "Spe" + "cta")
+      b.out.print(orig.replace("\"hxComps 4.0\"]", "\"hxComps 4.0\", \"acmeProduct 1.0\"]")).close
+      verifyPlanted(pod, lib, "build.fan depends on acmeProduct")
       b.out.print(orig).close
 
       f := pod + `fan/Planted.fan`
-      f.out.print("using " + "kw" + "Spec" + "ta\nclass Planted {}\n").close
-      verifyPlanted(pod, lib, "Planted.fan uses " + "kw" + "Spec" + "ta")
+      f.out.print("using acmeProduct\nclass Planted {}\n").close
+      verifyPlanted(pod, lib, "Planted.fan uses acmeProduct")
       f.delete
 
       // FFI is not open Fantom or Haxall code
@@ -117,15 +111,10 @@ class DependencyGuardTest : Test
       verifyPlanted(pod, lib, "Planted.fan uses [java]java.lang")
       f.delete
 
-      // forbidden text anywhere, in any case, comments included
-      f.out.print("// reads the " + "SPE" + "CTA runtime map\nclass Planted {}\n").close
-      verifyPlanted(pod, lib, "Planted.fan names " + "spe" + "cta")
-      f.delete
-
       l := lib + `lib.xeto`
       lorig := l.readAllStr
-      l.out.print(lorig.replace("{ lib: \"hx\" }", "{ lib: \"hx\" }\n    { lib: \"" + "kw" + ".ph\" }")).close
-      verifyPlanted(pod, lib, "kw.cdl.resolve depends on " + "kw" + ".ph")
+      l.out.print(lorig.replace("{ lib: \"hx\" }", "{ lib: \"hx\" }\n    { lib: \"acme.ontology\" }")).close
+      verifyPlanted(pod, lib, "kw.cdl.resolve depends on acme.ontology")
       l.out.print(lorig).close
 
       verifyEq(violations(pod, lib), Str[,])

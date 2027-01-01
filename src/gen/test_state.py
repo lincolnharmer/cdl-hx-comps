@@ -678,14 +678,14 @@ def _fan():
 
 
 def _build(tmp):
-    """Compile the four generated libs, as src/xeto holds them, in a new work dir whose fan.props path is FAN_HOME, so
+    """Compile the four generated libs and kw.cdl.comps, which they need, as src/xeto holds them, in a new work dir whose fan.props path is FAN_HOME, so
     the home is only read. {lib: xetolib entry names}."""
     work = tmp / "build"
     (work / "src" / "xeto").mkdir(parents=True)
     (work / "fan.props").write_text("path=%s\n" % pathlib.Path(os.environ["FAN_HOME"]).as_posix(), encoding="utf-8")
-    for lib in OPEN:
+    for lib in ("kw.cdl.comps",) + OPEN:
         shutil.copytree(LIBS / lib, work / "src" / "xeto" / lib)
-    subprocess.run([str(_fan()), "xeto", "build"] + list(OPEN), cwd=str(work), capture_output=True)
+    subprocess.run([str(_fan()), "xeto", "build", "kw.cdl.comps"] + list(OPEN), cwd=str(work), capture_output=True)
     import zipfile
     out = {}
     for lib in OPEN:
@@ -697,8 +697,8 @@ def _build(tmp):
 
 def xetolib_extras(names):
     """The entries of a xetolib that are not a top-level .xeto, its NOTICE or its meta props: what a lib must not ship.
-    MBL's licence asks for NOTICE, the compiler writes meta.props, and nothing else belongs in a generated xetolib."""
-    return [n for n in names if "/" in n or not (n.endswith(".xeto") or n in ("NOTICE", "meta.props"))]
+    MBL's licence asks for NOTICE, the compiler writes xeto-meta.props, and nothing else belongs in a generated xetolib."""
+    return [n for n in names if "/" in n or not (n.endswith(".xeto") or n in ("NOTICE", "xeto-meta.props"))]
 
 
 def test_a_xetolib_holds_only_xeto_its_notice_and_its_meta(tmp_path):
@@ -713,7 +713,7 @@ def test_a_xetolib_holds_only_xeto_its_notice_and_its_meta(tmp_path):
 
 
 def test_the_xetolib_content_check_refuses_what_it_should():
-    assert xetolib_extras(["lib.xeto", "blocks.xeto", "NOTICE", "meta.props"]) == []
+    assert xetolib_extras(["lib.xeto", "blocks.xeto", "NOTICE", "xeto-meta.props"]) == []
     assert xetolib_extras(["source/cxf/A.jsonld", "x.mo", "README.md", "sub/a.xeto", "build.props"]) == [
         "source/cxf/A.jsonld", "x.mo", "README.md", "sub/a.xeto", "build.props"]
 

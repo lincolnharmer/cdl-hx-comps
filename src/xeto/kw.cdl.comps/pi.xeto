@@ -1,0 +1,75 @@
+//
+// Copyright (c) 2026, SkyFoundry LLC
+// Licensed under the Academic Free License version 3.0
+//
+// History:
+//   20 Oct 2026  Brian Frank  Creation
+//    1 Jan 2027  Lincoln Harmer  Carry in cdlComps, for stock Haxall 4.0.7
+//
+
+@pi-kw-cdl-comps-AbsValue: Pi { icon: "tally-2" }
+@pi-kw-cdl-comps-AccumTimer: Pi { color: "purple" }
+@pi-kw-cdl-comps-Add: Pi { icon: "plus" }
+@pi-kw-cdl-comps-And: Pi { icon: "ampersand" }
+@pi-kw-cdl-comps-ArcCosine: Pi { icon: "triangle-right" }
+@pi-kw-cdl-comps-ArcSine: Pi { icon: "triangle-right" }
+@pi-kw-cdl-comps-ArcTangent2: Pi { icon: "triangle-right" }
+@pi-kw-cdl-comps-ArcTangent: Pi { icon: "triangle-right" }
+@pi-kw-cdl-comps-Assert: Pi { color: "lime" }
+@pi-kw-cdl-comps-Average: Pi { icon: "divide" }
+@pi-kw-cdl-comps-BoolEdge: Pi { icon: "activity" }
+@pi-kw-cdl-comps-BoolHold: Pi { color: "lime" }
+@pi-kw-cdl-comps-BoolPre: Pi { icon: "undo-2", color: "lime" }
+@pi-kw-cdl-comps-BoolPulse: Pi { color: "lime" }
+@pi-kw-cdl-comps-BoolSelect: Pi { color: "lime" }
+@pi-kw-cdl-comps-BoolSwitch: Pi { color: "lime" }
+@pi-kw-cdl-comps-CdlPid: Pi { icon: "target", color: "purple" }
+@pi-kw-cdl-comps-Cosine: Pi { icon: "triangle-right" }
+@pi-kw-cdl-comps-Counter: Pi { color: "purple" }
+@pi-kw-cdl-comps-Derivative: Pi { icon: "spline", color: "purple" }
+@pi-kw-cdl-comps-DewPoint: Pi { icon: "droplet" }
+@pi-kw-cdl-comps-Divide: Pi { icon: "divide" }
+@pi-kw-cdl-comps-Equal: Pi { icon: "equal" }
+@pi-kw-cdl-comps-Exponential: Pi { icon: "superscript" }
+@pi-kw-cdl-comps-FlooredModulus: Pi { icon: "percent" }
+@pi-kw-cdl-comps-GreaterThan: Pi { icon: "chevron-right" }
+@pi-kw-cdl-comps-GreaterThanEqual: Pi { icon: "chevron-right" }
+@pi-kw-cdl-comps-GreaterThanHys: Pi { icon: "chevrons-right" }
+@pi-kw-cdl-comps-Hysteresis: Pi { icon: "arrow-right-left" }
+@pi-kw-cdl-comps-Integrator: Pi { icon: "sigma", color: "purple" }
+@pi-kw-cdl-comps-LessThan: Pi { icon: "chevron-left" }
+@pi-kw-cdl-comps-LessThanEqual: Pi { icon: "chevron-left" }
+@pi-kw-cdl-comps-LessThanHys: Pi { icon: "chevrons-left" }
+@pi-kw-cdl-comps-Limiter: Pi { icon: "chevrons-down-up" }
+@pi-kw-cdl-comps-Line: Pi { icon: "chart-line" }
+@pi-kw-cdl-comps-Logic: Pi { color: "lime" }
+@pi-kw-cdl-comps-Math: Pi { color: "purple" }
+@pi-kw-cdl-comps-Maximum: Pi { icon: "arrow-up-to-line" }
+@pi-kw-cdl-comps-Minimum: Pi { icon: "arrow-down-to-line" }
+@pi-kw-cdl-comps-MovingAverage: Pi { icon: "chart-spline", color: "purple" }
+@pi-kw-cdl-comps-Multiply: Pi { icon: "x" }
+@pi-kw-cdl-comps-Not: Pi { icon: "circle-slash-2" }
+@pi-kw-cdl-comps-NumberChange: Pi { icon: "arrow-up-down" }
+@pi-kw-cdl-comps-NumberPre: Pi { icon: "undo-2", color: "purple" }
+@pi-kw-cdl-comps-NumberSelect: Pi { color: "purple" }
+@pi-kw-cdl-comps-NumberSwitch: Pi { color: "purple" }
+@pi-kw-cdl-comps-Or: Pi { icon: "chevron-down" }
+@pi-kw-cdl-comps-Proof: Pi { color: "lime" }
+@pi-kw-cdl-comps-Round: Pi { icon: "hash" }
+@pi-kw-cdl-comps-SampleTrigger: Pi { color: "lime" }
+@pi-kw-cdl-comps-SampledComp: Pi { color: "purple" }
+@pi-kw-cdl-comps-SetResetLatch: Pi { icon: "lock" }
+@pi-kw-cdl-comps-Sine: Pi { icon: "triangle-right" }
+@pi-kw-cdl-comps-SlewRateLimit: Pi { icon: "trending-up", color: "purple" }
+@pi-kw-cdl-comps-SpecificEnthalpy: Pi { icon: "flame" }
+@pi-kw-cdl-comps-SquareRoot: Pi { icon: "square-radical" }
+@pi-kw-cdl-comps-Stage: Pi { color: "purple" }
+@pi-kw-cdl-comps-Subtract: Pi { icon: "minus" }
+@pi-kw-cdl-comps-Tangent: Pi { icon: "triangle-right" }
+@pi-kw-cdl-comps-Timer: Pi { color: "purple" }
+@pi-kw-cdl-comps-Toggle: Pi { icon: "toggle-left" }
+@pi-kw-cdl-comps-TriggeredComp: Pi { color: "purple" }
+@pi-kw-cdl-comps-UnitDelay: Pi { color: "purple" }
+@pi-kw-cdl-comps-VariablePulse: Pi { color: "lime" }
+@pi-kw-cdl-comps-WetBulb: Pi { icon: "thermometer" }
+@pi-kw-cdl-comps-Xor: Pi { icon: "circle-plus" }

@@ -14,7 +14,7 @@ using hx
 const class KwCdlResolveFuncs
 {
   **
-  ** Resolve one configured CDL composite into a flat hx.comps comp graph,
+  ** Resolve one configured CDL composite into a flat comp graph,
   ** returned as `sys.comp` data. `qname` names the composite, such as
   ** `kw.cdl.g36.terminal::TerminalUnitsCoolingOnlyController`, and `params`
   ** gives its parameter values by CDL name, with units. `opts` may give

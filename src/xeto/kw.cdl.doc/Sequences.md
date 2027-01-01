@@ -23,10 +23,10 @@ The generator in `src/gen` writes every composite from modelica-json's output fo
 A composite has these kinds of slot:
 - **Parameters**, marked `cdlParam`. They are plain `Number`, `Bool`, `Int`, `List` or enumeration slots carrying MBL's default.
 - **Connectors**, marked `cdlInput` or `cdlOutput`. A scalar connector rides an `hx.comps` status type, `StatusNumber` or `StatusBool`. A vector connector is a `List`. Each keeps its CDL name in `cdlName`.
-- **Children**, marked `cdlInstance`. An elementary child is typed as the `hx.comps` comp that runs it, or as the `kw.cdl` spec of an array, composed or link class, and `cdlOf` names its `CdlClass` instance. A composite child is typed as its G36 spec and has no `cdlOf`.
+- **Children**, marked `cdlInstance`. An elementary child is typed as the comp that runs it, of `kw.cdl.comps` or `hx.comps`, or as the `kw.cdl` spec of an array, composed or link class, and `cdlOf` names its `CdlClass` instance. A composite child is typed as its G36 spec and has no `cdlOf`.
 - **Feeds**, marked `cdlFeed`. These are comps the generator adds beside a child to supply a parameter or carry a signal.
 
-Links are `sys.comp` `link` meta on a child's sink slots. On a comp child, sink and source are `hx.comps` slot names (`inA`, `inB`, `out`), not CDL names. On a composite child they are the child's connectors in Xeto slot names, and a source may be one of the composite's own connectors, such as `tSet`.
+Links are `sys.comp` `link` meta on a child's sink slots. On a comp child, sink and source are the comps' slot names (`inA`, `inB`, `out`), not CDL names. On a composite child they are the child's connectors in Xeto slot names, and a source may be one of the composite's own connectors, such as `tSet`.
 
 An abridged example from `kw.cdl.g36.common`, `GenericTimeSuppression`:
 
@@ -43,32 +43,32 @@ GenericTimeSuppression: kw.cdl::CdlBlock <cdlClass:"Buildings.Controls.OBC.ASHRA
   // True when there is no setpoint change, or suppression time has passed after setpoint change
   yAftSup: hx.comps::StatusBool? <cdlOutput, cdlName:"yAftSup", cdlType:"Boolean", transient, readonly, link:"pasSupTim.out">
   // Check if there is setpoint change
-  greThr: hx.comps::GreaterThanHys? <cdlInstance, cdlName:"greThr", cdlOf:@kw.cdl::cdl-RealsGreaterThreshold, cdlBind:{h:"0.5*dTHys", t:"dTHys"}, cdlFinalBind:"h,t"> {
+  greThr: kw.cdl.comps::GreaterThanHys? <cdlInstance, cdlName:"greThr", cdlOf:@kw.cdl::cdl-RealsGreaterThreshold, cdlBind:{h:"0.5*dTHys", t:"dTHys"}, cdlFinalBind:"h,t"> {
     inB: <link:"greThr_t.out">
     inA: <link:"abs1.out">
   }
   // Maximum suppression time
   maxSupTim: hx.comps::NumberConst? <cdlInstance, cdlName:"maxSupTim", cdlOf:@kw.cdl::cdl-RealsSourcesConstant, cdlBind:{k:"maxTim"}, cdlFinalBind:"k">
   // Ignore the first sampling period
-  truDel: hx.comps::BoolDelay? <cdlInstance, cdlName:"truDel", cdlOf:@kw.cdl::cdl-LogicalTrueDelay, cdlBind:{delayTime:"samplePeriod"}, cdlFinalBind:"delayOnInit,delayTime"> {
+  truDel: kw.cdl.comps::BoolDelay? <cdlInstance, cdlName:"truDel", cdlOf:@kw.cdl::cdl-LogicalTrueDelay, cdlBind:{delayTime:"samplePeriod"}, cdlFinalBind:"delayOnInit,delayTime"> {
     delayOnInit: "true"
     offDelay: 0sec
     in: <link:"con1.out">
   }
   // Delay value to record input value
-  uniDel: hx.comps::UnitDelay? <cdlInstance, cdlName:"uniDel", cdlOf:@kw.cdl::cdl-DiscreteUnitDelay, cdlBind:{samplePeriod:"samplePeriod"}, cdlFinalBind:"samplePeriod"> {
-    in: <link:"samSet.out", loopCut>
+  uniDel: kw.cdl.comps::UnitDelay? <cdlInstance, cdlName:"uniDel", cdlOf:@kw.cdl::cdl-DiscreteUnitDelay, cdlBind:{samplePeriod:"samplePeriod"}, cdlFinalBind:"samplePeriod"> {
+    in: <link:"samSet.out", cdlLoopCut>
   }
   greThr_t: hx.comps::NumberConst? <cdlFeed:"greThr.t">
 }
 ```
 
 Reading it:
-- `greThr` runs CDL `Reals.GreaterThreshold` on `hx.comps::GreaterThanHys`. Its CDL input `u` is the comp's `inA`.
+- `greThr` runs CDL `Reals.GreaterThreshold` on `kw.cdl.comps::GreaterThanHys`. Its CDL input `u` is the comp's `inA`.
 - `greThr`'s threshold `t` is bound to the expression `dTHys`. The class feeds `t` into the comp's `inB`, so the generator adds the feed `greThr_t`, a `NumberConst`, and links it. The resolver writes the bound value on the feed.
 - `maxSupTim` is a constant comp. Its `k` is bound to the parameter `maxTim`, and MBL marks that binding final.
 - `truDel` carries literals on its comp slots. `delayOnInit` is a binding MBL writes as a literal. `offDelay: 0sec` is a value the class always fixes.
-- `uniDel`'s input link carries `loopCut`, because `Discrete.UnitDelay` cuts a loop.
+- `uniDel`'s input link carries `cdlLoopCut`, because `Discrete.UnitDelay` breaks a loop.
 - The composite's own output `yAftSup` links to the `out` slot of the `pasSupTim` child.
 
 # Bindings
@@ -111,7 +111,7 @@ A vectorized child carries its size in `cdlArraySize`. An array class child is t
 mulMax: kw.cdl::RealsMultiMax? <cdlInstance, cdlName:"mulMax", cdlOf:@kw.cdl::cdl-RealsMultiMax, cdlBind:{nin:"nZon"}, cdlFinalBind:"nin"> {
 ```
 
-A link into one element of a child's vector input, CDL's `connect(T2, seq.TZon[2])`, is a slot in the child's body named after the element, the way the expansion names it: `tZon_2` for `TZon[2]`, `k_1_2` for a two-dimensional `k[1,2]`. It carries the same `link`, `cdlAltLink` and `loopCut` meta as a link into a whole connector. A Xeto slot name holds no brackets, so the index cannot stay in it. An element source keeps its index in the link text instead, as in `link:"sel.y[2]"`. The generator refuses an element link whose index is not integer literals, whose index count differs from the connector's dimensions, or whose element slot is already a slot of the child's class. From the array test fixture's `ArrWrap`, abridged:
+A link into one element of a child's vector input, CDL's `connect(T2, seq.TZon[2])`, is a slot in the child's body named after the element, the way the expansion names it: `tZon_2` for `TZon[2]`, `k_1_2` for a two-dimensional `k[1,2]`. It carries the same `link`, `cdlAltLink` and `cdlLoopCut` meta as a link into a whole connector. A Xeto slot name holds no brackets, so the index cannot stay in it. An element source keeps its index in the link text instead, as in `link:"sel.y[2]"`. The generator refuses an element link whose index is not integer literals, whose index count differs from the connector's dimensions, or whose element slot is already a slot of the child's class. From the array test fixture's `ArrWrap`, abridged:
 
 ```
 seq: example::ArrSum? <cdlInstance, cdlName:"seq", cdlBind:{nZon:"3"}> {
@@ -124,7 +124,7 @@ seq: example::ArrSum? <cdlInstance, cdlName:"seq", cdlBind:{nZon:"3"}> {
 A link into one element of a vectorized child, CDL's `connect(a1, sub1[1].u1)` for `sub1[2]`, unrolls that child. Every element of a vectorized child shares one body, so the generator writes one scalar child per element instead. The elements are named and ordered as the resolver names the elements it expands: `sub1_1` and `sub1_2`, row by row, and `x_1_2` for two dimensions. Each carries its CDL name and its own element's bindings. A brace literal such as `k={1.5,2}` gives each element its item. A scalar, an `each` modifier or a `fill` of the child's size gives every element the same value. Every connect that touches the child moves onto its elements. `sub1[1].u1` becomes `sub1_1.u1`, and a whole-vector `connect(v, sub1.u2)` becomes one link per element, from `v[1]` into `sub1_1.u2` and from `v[2]` into `sub1_2.u2`:
 
 ```
-sub1_1: hx.comps::Subtract? <cdlInstance, cdlName:"sub1[1]", cdlOf:@kw.cdl::cdl-RealsSubtract> {
+sub1_1: kw.cdl.comps::Subtract? <cdlInstance, cdlName:"sub1[1]", cdlOf:@kw.cdl::cdl-RealsSubtract> {
   inA: <link:"a1">
   inB: <link:"v[1]">
 }

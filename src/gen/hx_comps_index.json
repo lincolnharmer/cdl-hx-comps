@@ -1,29 +1,4 @@
 {
- "Assert": {
-  "file": "assert.xeto",
-  "line": 23,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusBool?",
-    "line": 25,
-    "raw": "in: StatusBool? <summary, transient>",
-    "file": "assert.xeto"
-   },
-   "message": {
-    "type": "Str",
-    "line": 28,
-    "raw": "message: Str \"\"",
-    "file": "assert.xeto"
-   },
-   "out": {
-    "type": "StatusBool?",
-    "line": 31,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "assert.xeto"
-   }
-  }
- },
  "BitMask": {
   "file": "bits.xeto",
   "line": 12,
@@ -168,261 +143,6 @@
     "file": "constants.xeto"
    }
   }
- },
- "Integrator": {
-  "file": "continuous.xeto",
-  "line": 24,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 26,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "continuous.xeto"
-   },
-   "inReset": {
-    "type": "StatusBool?",
-    "line": 29,
-    "raw": "inReset: StatusBool? <summary, transient>",
-    "file": "continuous.xeto"
-   },
-   "inResetVal": {
-    "type": "StatusNumber?",
-    "line": 32,
-    "raw": "inResetVal: StatusNumber? <summary, transient>",
-    "file": "continuous.xeto"
-   },
-   "k": {
-    "type": "Number",
-    "line": 35,
-    "raw": "k: Number 1",
-    "file": "continuous.xeto"
-   },
-   "yStart": {
-    "type": "Number",
-    "line": 38,
-    "raw": "yStart: Number 0",
-    "file": "continuous.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 41,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "continuous.xeto"
-   }
-  }
- },
- "Derivative": {
-  "file": "continuous.xeto",
-  "line": 59,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 61,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "continuous.xeto"
-   },
-   "k": {
-    "type": "Number",
-    "line": 64,
-    "raw": "k: Number 1",
-    "file": "continuous.xeto"
-   },
-   "timeConst": {
-    "type": "Number",
-    "line": 67,
-    "raw": "timeConst: Number 1",
-    "file": "continuous.xeto"
-   },
-   "yStart": {
-    "type": "Number",
-    "line": 70,
-    "raw": "yStart: Number 0",
-    "file": "continuous.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 73,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "continuous.xeto"
-   }
-  }
- },
- "SlewRateLimit": {
-  "file": "continuous.xeto",
-  "line": 92,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 94,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "continuous.xeto"
-   },
-   "raisingSlewRate": {
-    "type": "Number",
-    "line": 98,
-    "raw": "raisingSlewRate: Number",
-    "file": "continuous.xeto"
-   },
-   "fallingSlewRate": {
-    "type": "Number?",
-    "line": 102,
-    "raw": "fallingSlewRate: Number?",
-    "file": "continuous.xeto"
-   },
-   "timeConst": {
-    "type": "Duration?",
-    "line": 106,
-    "raw": "timeConst: Duration?",
-    "file": "continuous.xeto"
-   },
-   "enable": {
-    "type": "Bool",
-    "line": 109,
-    "raw": "enable: Bool \"true\"",
-    "file": "continuous.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 112,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "continuous.xeto"
-   }
-  }
- },
- "MovingAverage": {
-  "file": "continuous.xeto",
-  "line": 132,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 134,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "continuous.xeto"
-   },
-   "window": {
-    "type": "Duration",
-    "line": 137,
-    "raw": "window: Duration 1min",
-    "file": "continuous.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 140,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "continuous.xeto"
-   }
-  }
- },
- "Pid": {
-  "file": "control.xeto",
-  "line": 27,
-  "base": "HxComp",
-  "slots": {
-   "out": {
-    "type": "StatusNumber?",
-    "line": 29,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "control.xeto"
-   },
-   "controlledVariable": {
-    "type": "StatusNumber?",
-    "line": 32,
-    "raw": "controlledVariable: StatusNumber? <summary, transient>",
-    "file": "control.xeto"
-   },
-   "setpoint": {
-    "type": "StatusNumber?",
-    "line": 35,
-    "raw": "setpoint: StatusNumber? <summary, transient>",
-    "file": "control.xeto"
-   },
-   "loopEnable": {
-    "type": "StatusBool?",
-    "line": 38,
-    "raw": "loopEnable: StatusBool? <transient>",
-    "file": "control.xeto"
-   },
-   "loopAction": {
-    "type": "PidAction",
-    "line": 42,
-    "raw": "loopAction: PidAction \"direct\"",
-    "file": "control.xeto"
-   },
-   "disableAction": {
-    "type": "PidDisableAction",
-    "line": 45,
-    "raw": "disableAction: PidDisableAction \"zero\"",
-    "file": "control.xeto"
-   },
-   "proportionalConstant": {
-    "type": "Float",
-    "line": 48,
-    "raw": "proportionalConstant: Float 1",
-    "file": "control.xeto"
-   },
-   "integralConstant": {
-    "type": "Float",
-    "line": 51,
-    "raw": "integralConstant: Float 0",
-    "file": "control.xeto"
-   },
-   "derivativeConstant": {
-    "type": "Float",
-    "line": 54,
-    "raw": "derivativeConstant: Float 0",
-    "file": "control.xeto"
-   },
-   "bias": {
-    "type": "Float",
-    "line": 57,
-    "raw": "bias: Float 50",
-    "file": "control.xeto"
-   },
-   "maximumOutput": {
-    "type": "Float",
-    "line": 60,
-    "raw": "maximumOutput: Float 100",
-    "file": "control.xeto"
-   },
-   "minimumOutput": {
-    "type": "Float",
-    "line": 63,
-    "raw": "minimumOutput: Float 0",
-    "file": "control.xeto"
-   },
-   "freq": {
-    "type": "Duration",
-    "line": 66,
-    "raw": "freq: Duration <minVal:1sec> 1sec",
-    "file": "control.xeto"
-   }
-  }
- },
- "PidAction": {
-  "file": "control.xeto",
-  "line": 70,
-  "base": "Enum",
-  "slots": {},
-  "items": [
-   "direct",
-   "reverse"
-  ]
- },
- "PidDisableAction": {
-  "file": "control.xeto",
-  "line": 79,
-  "base": "Enum",
-  "slots": {},
-  "items": [
-   "zero",
-   "hold",
-   "minValue",
-   "maxValue"
-  ]
  },
  "Conversion": {
   "file": "conversions.xeto",
@@ -1305,56 +1025,6 @@
    }
   }
  },
- "SetResetLatch": {
-  "file": "latches.xeto",
-  "line": 54,
-  "base": "Logic",
-  "slots": {
-   "out": {
-    "type": "StatusBool?",
-    "line": 12,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "logic.xeto"
-   },
-   "in": {
-    "type": "StatusBool?",
-    "line": 56,
-    "raw": "in: StatusBool? <summary, transient>",
-    "file": "latches.xeto"
-   },
-   "inClear": {
-    "type": "StatusBool?",
-    "line": 59,
-    "raw": "inClear: StatusBool? <summary, transient>",
-    "file": "latches.xeto"
-   }
-  }
- },
- "Toggle": {
-  "file": "latches.xeto",
-  "line": 71,
-  "base": "Logic",
-  "slots": {
-   "out": {
-    "type": "StatusBool?",
-    "line": 12,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "logic.xeto"
-   },
-   "in": {
-    "type": "StatusBool?",
-    "line": 73,
-    "raw": "in: StatusBool? <summary, transient>",
-    "file": "latches.xeto"
-   },
-   "inClear": {
-    "type": "StatusBool?",
-    "line": 76,
-    "raw": "inClear: StatusBool? <summary, transient>",
-    "file": "latches.xeto"
-   }
-  }
- },
  "pragma": {
   "file": "lib.xeto",
   "line": 9,
@@ -1395,7 +1065,7 @@
  },
  "QuadLogic": {
   "file": "logic.xeto",
-  "line": 23,
+  "line": 21,
   "base": "Logic",
   "slots": {
    "out": {
@@ -1406,25 +1076,25 @@
    },
    "inA": {
     "type": "StatusBool?",
-    "line": 25,
+    "line": 23,
     "raw": "inA: StatusBool? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusBool?",
-    "line": 28,
+    "line": 26,
     "raw": "inB: StatusBool? <summary, transient>",
     "file": "logic.xeto"
    },
    "inC": {
     "type": "StatusBool?",
-    "line": 31,
+    "line": 29,
     "raw": "inC: StatusBool? <transient>",
     "file": "logic.xeto"
    },
    "inD": {
     "type": "StatusBool?",
-    "line": 34,
+    "line": 32,
     "raw": "inD: StatusBool? <transient>",
     "file": "logic.xeto"
    }
@@ -1432,7 +1102,7 @@
  },
  "And": {
   "file": "logic.xeto",
-  "line": 38,
+  "line": 36,
   "base": "QuadLogic",
   "slots": {
    "out": {
@@ -1443,25 +1113,25 @@
    },
    "inA": {
     "type": "StatusBool?",
-    "line": 25,
+    "line": 23,
     "raw": "inA: StatusBool? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusBool?",
-    "line": 28,
+    "line": 26,
     "raw": "inB: StatusBool? <summary, transient>",
     "file": "logic.xeto"
    },
    "inC": {
     "type": "StatusBool?",
-    "line": 31,
+    "line": 29,
     "raw": "inC: StatusBool? <transient>",
     "file": "logic.xeto"
    },
    "inD": {
     "type": "StatusBool?",
-    "line": 34,
+    "line": 32,
     "raw": "inD: StatusBool? <transient>",
     "file": "logic.xeto"
    }
@@ -1469,7 +1139,7 @@
  },
  "Or": {
   "file": "logic.xeto",
-  "line": 41,
+  "line": 39,
   "base": "QuadLogic",
   "slots": {
    "out": {
@@ -1480,25 +1150,25 @@
    },
    "inA": {
     "type": "StatusBool?",
-    "line": 25,
+    "line": 23,
     "raw": "inA: StatusBool? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusBool?",
-    "line": 28,
+    "line": 26,
     "raw": "inB: StatusBool? <summary, transient>",
     "file": "logic.xeto"
    },
    "inC": {
     "type": "StatusBool?",
-    "line": 31,
+    "line": 29,
     "raw": "inC: StatusBool? <transient>",
     "file": "logic.xeto"
    },
    "inD": {
     "type": "StatusBool?",
-    "line": 34,
+    "line": 32,
     "raw": "inD: StatusBool? <transient>",
     "file": "logic.xeto"
    }
@@ -1506,7 +1176,7 @@
  },
  "Xor": {
   "file": "logic.xeto",
-  "line": 44,
+  "line": 42,
   "base": "QuadLogic",
   "slots": {
    "out": {
@@ -1517,25 +1187,25 @@
    },
    "inA": {
     "type": "StatusBool?",
-    "line": 25,
+    "line": 23,
     "raw": "inA: StatusBool? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusBool?",
-    "line": 28,
+    "line": 26,
     "raw": "inB: StatusBool? <summary, transient>",
     "file": "logic.xeto"
    },
    "inC": {
     "type": "StatusBool?",
-    "line": 31,
+    "line": 29,
     "raw": "inC: StatusBool? <transient>",
     "file": "logic.xeto"
    },
    "inD": {
     "type": "StatusBool?",
-    "line": 34,
+    "line": 32,
     "raw": "inD: StatusBool? <transient>",
     "file": "logic.xeto"
    }
@@ -1543,7 +1213,7 @@
  },
  "Comparison": {
   "file": "logic.xeto",
-  "line": 47,
+  "line": 45,
   "base": "Logic",
   "slots": {
    "out": {
@@ -1554,13 +1224,13 @@
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 49,
+    "line": 47,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 52,
+    "line": 50,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    }
@@ -1568,7 +1238,7 @@
  },
  "GreaterThan": {
   "file": "logic.xeto",
-  "line": 56,
+  "line": 54,
   "base": "Comparison",
   "slots": {
    "out": {
@@ -1579,13 +1249,13 @@
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 49,
+    "line": 47,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 52,
+    "line": 50,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    }
@@ -1593,7 +1263,7 @@
  },
  "GreaterThanEqual": {
   "file": "logic.xeto",
-  "line": 59,
+  "line": 57,
   "base": "Comparison",
   "slots": {
    "out": {
@@ -1604,13 +1274,13 @@
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 49,
+    "line": 47,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 52,
+    "line": 50,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    }
@@ -1618,7 +1288,7 @@
  },
  "LessThan": {
   "file": "logic.xeto",
-  "line": 62,
+  "line": 60,
   "base": "Comparison",
   "slots": {
    "out": {
@@ -1629,13 +1299,13 @@
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 49,
+    "line": 47,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 52,
+    "line": 50,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    }
@@ -1643,7 +1313,7 @@
  },
  "LessThanEqual": {
   "file": "logic.xeto",
-  "line": 65,
+  "line": 63,
   "base": "Comparison",
   "slots": {
    "out": {
@@ -1654,13 +1324,13 @@
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 49,
+    "line": 47,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 52,
+    "line": 50,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    }
@@ -1668,7 +1338,7 @@
  },
  "Equal": {
   "file": "logic.xeto",
-  "line": 68,
+  "line": 66,
   "base": "Comparison",
   "slots": {
    "out": {
@@ -1679,13 +1349,13 @@
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 49,
+    "line": 47,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 52,
+    "line": 50,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    }
@@ -1693,7 +1363,7 @@
  },
  "NotEqual": {
   "file": "logic.xeto",
-  "line": 71,
+  "line": 69,
   "base": "Comparison",
   "slots": {
    "out": {
@@ -1704,241 +1374,14 @@
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 49,
+    "line": 47,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "logic.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 52,
+    "line": 50,
     "raw": "inB: StatusNumber? <summary, transient>",
-    "file": "logic.xeto"
-   }
-  }
- },
- "ComparisonHys": {
-  "file": "logic.xeto",
-  "line": 86,
-  "base": "Logic",
-  "slots": {
-   "out": {
-    "type": "StatusBool?",
-    "line": 12,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "logic.xeto"
-   },
-   "inA": {
-    "type": "StatusNumber?",
-    "line": 88,
-    "raw": "inA: StatusNumber? <summary, transient>",
-    "file": "logic.xeto"
-   },
-   "inB": {
-    "type": "StatusNumber?",
-    "line": 91,
-    "raw": "inB: StatusNumber? <summary, transient>",
-    "file": "logic.xeto"
-   },
-   "deadband": {
-    "type": "Number",
-    "line": 95,
-    "raw": "deadband: Number <minVal:0> 0",
-    "file": "logic.xeto"
-   },
-   "initOut": {
-    "type": "Bool",
-    "line": 98,
-    "raw": "initOut: Bool \"false\"",
-    "file": "logic.xeto"
-   }
-  }
- },
- "GreaterThanHys": {
-  "file": "logic.xeto",
-  "line": 104,
-  "base": "ComparisonHys",
-  "slots": {
-   "out": {
-    "type": "StatusBool?",
-    "line": 12,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "logic.xeto"
-   },
-   "inA": {
-    "type": "StatusNumber?",
-    "line": 88,
-    "raw": "inA: StatusNumber? <summary, transient>",
-    "file": "logic.xeto"
-   },
-   "inB": {
-    "type": "StatusNumber?",
-    "line": 91,
-    "raw": "inB: StatusNumber? <summary, transient>",
-    "file": "logic.xeto"
-   },
-   "deadband": {
-    "type": "Number",
-    "line": 95,
-    "raw": "deadband: Number <minVal:0> 0",
-    "file": "logic.xeto"
-   },
-   "initOut": {
-    "type": "Bool",
-    "line": 98,
-    "raw": "initOut: Bool \"false\"",
-    "file": "logic.xeto"
-   }
-  }
- },
- "LessThanHys": {
-  "file": "logic.xeto",
-  "line": 109,
-  "base": "ComparisonHys",
-  "slots": {
-   "out": {
-    "type": "StatusBool?",
-    "line": 12,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "logic.xeto"
-   },
-   "inA": {
-    "type": "StatusNumber?",
-    "line": 88,
-    "raw": "inA: StatusNumber? <summary, transient>",
-    "file": "logic.xeto"
-   },
-   "inB": {
-    "type": "StatusNumber?",
-    "line": 91,
-    "raw": "inB: StatusNumber? <summary, transient>",
-    "file": "logic.xeto"
-   },
-   "deadband": {
-    "type": "Number",
-    "line": 95,
-    "raw": "deadband: Number <minVal:0> 0",
-    "file": "logic.xeto"
-   },
-   "initOut": {
-    "type": "Bool",
-    "line": 98,
-    "raw": "initOut: Bool \"false\"",
-    "file": "logic.xeto"
-   }
-  }
- },
- "Hysteresis": {
-  "file": "logic.xeto",
-  "line": 118,
-  "base": "Logic",
-  "slots": {
-   "out": {
-    "type": "StatusBool?",
-    "line": 12,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "logic.xeto"
-   },
-   "in": {
-    "type": "StatusNumber?",
-    "line": 120,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "logic.xeto"
-   },
-   "low": {
-    "type": "Number",
-    "line": 123,
-    "raw": "low: Number",
-    "file": "logic.xeto"
-   },
-   "high": {
-    "type": "Number",
-    "line": 126,
-    "raw": "high: Number",
-    "file": "logic.xeto"
-   },
-   "initOut": {
-    "type": "Bool",
-    "line": 129,
-    "raw": "initOut: Bool \"false\"",
-    "file": "logic.xeto"
-   }
-  }
- },
- "BoolEdge": {
-  "file": "logic.xeto",
-  "line": 140,
-  "base": "Logic",
-  "slots": {
-   "out": {
-    "type": "StatusBool?",
-    "line": 12,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "logic.xeto"
-   },
-   "in": {
-    "type": "StatusBool?",
-    "line": 142,
-    "raw": "in: StatusBool? <summary, transient>",
-    "file": "logic.xeto"
-   },
-   "edge": {
-    "type": "BoolEdgeType",
-    "line": 145,
-    "raw": "edge: BoolEdgeType \"rising\"",
-    "file": "logic.xeto"
-   },
-   "initPrev": {
-    "type": "Bool",
-    "line": 148,
-    "raw": "initPrev: Bool \"false\"",
-    "file": "logic.xeto"
-   }
-  }
- },
- "BoolEdgeType": {
-  "file": "logic.xeto",
-  "line": 152,
-  "base": "Enum",
-  "slots": {},
-  "items": [
-   "rising",
-   "falling",
-   "change"
-  ]
- },
- "NumberChange": {
-  "file": "logic.xeto",
-  "line": 171,
-  "base": "Logic",
-  "slots": {
-   "out": {
-    "type": "StatusBool?",
-    "line": 12,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "logic.xeto"
-   },
-   "in": {
-    "type": "StatusNumber?",
-    "line": 173,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "logic.xeto"
-   },
-   "initPrev": {
-    "type": "Number",
-    "line": 176,
-    "raw": "initPrev: Number 0",
-    "file": "logic.xeto"
-   },
-   "up": {
-    "type": "StatusBool?",
-    "line": 179,
-    "raw": "up: StatusBool? <summary, transient, readonly, output>",
-    "file": "logic.xeto"
-   },
-   "down": {
-    "type": "StatusBool?",
-    "line": 182,
-    "raw": "down: StatusBool? <summary, transient, readonly, output>",
     "file": "logic.xeto"
    }
   }
@@ -1950,7 +1393,7 @@
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    }
@@ -1958,18 +1401,18 @@
  },
  "UnaryMath": {
   "file": "math.xeto",
-  "line": 17,
+  "line": 16,
   "base": "Math",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -1977,18 +1420,18 @@
  },
  "AbsValue": {
   "file": "math.xeto",
-  "line": 23,
+  "line": 22,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -1996,18 +1439,18 @@
  },
  "Exponential": {
   "file": "math.xeto",
-  "line": 26,
+  "line": 25,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2015,18 +1458,18 @@
  },
  "Factorial": {
   "file": "math.xeto",
-  "line": 30,
+  "line": 28,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2034,18 +1477,18 @@
  },
  "LogBase10": {
   "file": "math.xeto",
-  "line": 33,
+  "line": 31,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2053,18 +1496,18 @@
  },
  "LogNatural": {
   "file": "math.xeto",
-  "line": 36,
+  "line": 34,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2072,18 +1515,18 @@
  },
  "Negative": {
   "file": "math.xeto",
-  "line": 39,
+  "line": 37,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2091,18 +1534,18 @@
  },
  "SquareRoot": {
   "file": "math.xeto",
-  "line": 42,
+  "line": 40,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2110,18 +1553,18 @@
  },
  "Sine": {
   "file": "math.xeto",
-  "line": 45,
+  "line": 43,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2129,18 +1572,18 @@
  },
  "Cosine": {
   "file": "math.xeto",
-  "line": 48,
+  "line": 46,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2148,18 +1591,18 @@
  },
  "Tangent": {
   "file": "math.xeto",
-  "line": 51,
+  "line": 49,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2167,18 +1610,18 @@
  },
  "ArcSine": {
   "file": "math.xeto",
-  "line": 54,
+  "line": 52,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2186,18 +1629,18 @@
  },
  "ArcCosine": {
   "file": "math.xeto",
-  "line": 57,
+  "line": 55,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2205,18 +1648,18 @@
  },
  "ArcTangent": {
   "file": "math.xeto",
-  "line": 60,
+  "line": 58,
   "base": "UnaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 19,
+    "line": 18,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2224,24 +1667,24 @@
  },
  "BinaryMath": {
   "file": "math.xeto",
-  "line": 63,
+  "line": 61,
   "base": "Math",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 65,
+    "line": 63,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 68,
+    "line": 66,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2249,24 +1692,24 @@
  },
  "Subtract": {
   "file": "math.xeto",
-  "line": 72,
+  "line": 70,
   "base": "BinaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 65,
+    "line": 63,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 68,
+    "line": 66,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2274,24 +1717,24 @@
  },
  "Divide": {
   "file": "math.xeto",
-  "line": 75,
+  "line": 73,
   "base": "BinaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 65,
+    "line": 63,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 68,
+    "line": 66,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2299,24 +1742,24 @@
  },
  "Modulus": {
   "file": "math.xeto",
-  "line": 78,
+  "line": 76,
   "base": "BinaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 65,
+    "line": 63,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 68,
+    "line": 66,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2324,24 +1767,24 @@
  },
  "Power": {
   "file": "math.xeto",
-  "line": 81,
+  "line": 79,
   "base": "BinaryMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 65,
+    "line": 63,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 68,
+    "line": 66,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    }
@@ -2349,36 +1792,36 @@
  },
  "QuadMath": {
   "file": "math.xeto",
-  "line": 86,
+  "line": 82,
   "base": "Math",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 88,
+    "line": 84,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 91,
+    "line": 87,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inC": {
     "type": "StatusNumber?",
-    "line": 94,
+    "line": 90,
     "raw": "inC: StatusNumber? <transient>",
     "file": "math.xeto"
    },
    "inD": {
     "type": "StatusNumber?",
-    "line": 97,
+    "line": 93,
     "raw": "inD: StatusNumber? <transient>",
     "file": "math.xeto"
    }
@@ -2386,36 +1829,36 @@
  },
  "Add": {
   "file": "math.xeto",
-  "line": 101,
+  "line": 97,
   "base": "QuadMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 88,
+    "line": 84,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 91,
+    "line": 87,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inC": {
     "type": "StatusNumber?",
-    "line": 94,
+    "line": 90,
     "raw": "inC: StatusNumber? <transient>",
     "file": "math.xeto"
    },
    "inD": {
     "type": "StatusNumber?",
-    "line": 97,
+    "line": 93,
     "raw": "inD: StatusNumber? <transient>",
     "file": "math.xeto"
    }
@@ -2423,36 +1866,36 @@
  },
  "Multiply": {
   "file": "math.xeto",
-  "line": 104,
+  "line": 100,
   "base": "QuadMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 88,
+    "line": 84,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 91,
+    "line": 87,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inC": {
     "type": "StatusNumber?",
-    "line": 94,
+    "line": 90,
     "raw": "inC: StatusNumber? <transient>",
     "file": "math.xeto"
    },
    "inD": {
     "type": "StatusNumber?",
-    "line": 97,
+    "line": 93,
     "raw": "inD: StatusNumber? <transient>",
     "file": "math.xeto"
    }
@@ -2460,36 +1903,36 @@
  },
  "Average": {
   "file": "math.xeto",
-  "line": 107,
+  "line": 103,
   "base": "QuadMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 88,
+    "line": 84,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 91,
+    "line": 87,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inC": {
     "type": "StatusNumber?",
-    "line": 94,
+    "line": 90,
     "raw": "inC: StatusNumber? <transient>",
     "file": "math.xeto"
    },
    "inD": {
     "type": "StatusNumber?",
-    "line": 97,
+    "line": 93,
     "raw": "inD: StatusNumber? <transient>",
     "file": "math.xeto"
    }
@@ -2497,36 +1940,36 @@
  },
  "Maximum": {
   "file": "math.xeto",
-  "line": 111,
+  "line": 107,
   "base": "QuadMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 88,
+    "line": 84,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 91,
+    "line": 87,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inC": {
     "type": "StatusNumber?",
-    "line": 94,
+    "line": 90,
     "raw": "inC: StatusNumber? <transient>",
     "file": "math.xeto"
    },
    "inD": {
     "type": "StatusNumber?",
-    "line": 97,
+    "line": 93,
     "raw": "inD: StatusNumber? <transient>",
     "file": "math.xeto"
    }
@@ -2534,535 +1977,38 @@
  },
  "Minimum": {
   "file": "math.xeto",
-  "line": 115,
+  "line": 111,
   "base": "QuadMath",
   "slots": {
    "out": {
     "type": "StatusNumber?",
-    "line": 13,
+    "line": 12,
     "raw": "out: StatusNumber? <summary, transient, readonly, output>",
     "file": "math.xeto"
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 88,
+    "line": 84,
     "raw": "inA: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 91,
+    "line": 87,
     "raw": "inB: StatusNumber? <summary, transient>",
     "file": "math.xeto"
    },
    "inC": {
     "type": "StatusNumber?",
-    "line": 94,
+    "line": 90,
     "raw": "inC: StatusNumber? <transient>",
     "file": "math.xeto"
    },
    "inD": {
     "type": "StatusNumber?",
-    "line": 97,
+    "line": 93,
     "raw": "inD: StatusNumber? <transient>",
     "file": "math.xeto"
-   }
-  }
- },
- "ArcTangent2": {
-  "file": "math.xeto",
-  "line": 133,
-  "base": "BinaryMath",
-  "slots": {
-   "out": {
-    "type": "StatusNumber?",
-    "line": 13,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "math.xeto"
-   },
-   "inA": {
-    "type": "StatusNumber?",
-    "line": 65,
-    "raw": "inA: StatusNumber? <summary, transient>",
-    "file": "math.xeto"
-   },
-   "inB": {
-    "type": "StatusNumber?",
-    "line": 68,
-    "raw": "inB: StatusNumber? <summary, transient>",
-    "file": "math.xeto"
-   }
-  }
- },
- "FlooredModulus": {
-  "file": "math.xeto",
-  "line": 149,
-  "base": "BinaryMath",
-  "slots": {
-   "out": {
-    "type": "StatusNumber?",
-    "line": 13,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "math.xeto"
-   },
-   "inA": {
-    "type": "StatusNumber?",
-    "line": 65,
-    "raw": "inA: StatusNumber? <summary, transient>",
-    "file": "math.xeto"
-   },
-   "inB": {
-    "type": "StatusNumber?",
-    "line": 68,
-    "raw": "inB: StatusNumber? <summary, transient>",
-    "file": "math.xeto"
-   }
-  }
- },
- "Limiter": {
-  "file": "math.xeto",
-  "line": 170,
-  "base": "Math",
-  "slots": {
-   "out": {
-    "type": "StatusNumber?",
-    "line": 13,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "math.xeto"
-   },
-   "in": {
-    "type": "StatusNumber?",
-    "line": 172,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "math.xeto"
-   },
-   "uMax": {
-    "type": "Number?",
-    "line": 175,
-    "raw": "uMax: Number?",
-    "file": "math.xeto"
-   },
-   "uMin": {
-    "type": "Number?",
-    "line": 178,
-    "raw": "uMin: Number?",
-    "file": "math.xeto"
-   }
-  }
- },
- "Round": {
-  "file": "math.xeto",
-  "line": 195,
-  "base": "Math",
-  "slots": {
-   "out": {
-    "type": "StatusNumber?",
-    "line": 13,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "math.xeto"
-   },
-   "in": {
-    "type": "StatusNumber?",
-    "line": 197,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "math.xeto"
-   },
-   "n": {
-    "type": "Int",
-    "line": 200,
-    "raw": "n: Int 0",
-    "file": "math.xeto"
-   }
-  }
- },
- "Line": {
-  "file": "math.xeto",
-  "line": 222,
-  "base": "Math",
-  "slots": {
-   "out": {
-    "type": "StatusNumber?",
-    "line": 13,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "math.xeto"
-   },
-   "in": {
-    "type": "StatusNumber?",
-    "line": 224,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "math.xeto"
-   },
-   "inX1": {
-    "type": "StatusNumber?",
-    "line": 227,
-    "raw": "inX1: StatusNumber? <transient>",
-    "file": "math.xeto"
-   },
-   "inF1": {
-    "type": "StatusNumber?",
-    "line": 230,
-    "raw": "inF1: StatusNumber? <transient>",
-    "file": "math.xeto"
-   },
-   "inX2": {
-    "type": "StatusNumber?",
-    "line": 233,
-    "raw": "inX2: StatusNumber? <transient>",
-    "file": "math.xeto"
-   },
-   "inF2": {
-    "type": "StatusNumber?",
-    "line": 236,
-    "raw": "inF2: StatusNumber? <transient>",
-    "file": "math.xeto"
-   },
-   "limitBelow": {
-    "type": "Bool",
-    "line": 239,
-    "raw": "limitBelow: Bool \"true\"",
-    "file": "math.xeto"
-   },
-   "limitAbove": {
-    "type": "Bool",
-    "line": 242,
-    "raw": "limitAbove: Bool \"true\"",
-    "file": "math.xeto"
-   }
-  }
- },
- "Proof": {
-  "file": "proof.xeto",
-  "line": 37,
-  "base": "HxComp",
-  "slots": {
-   "inSet": {
-    "type": "StatusBool?",
-    "line": 39,
-    "raw": "inSet: StatusBool? <summary, transient>",
-    "file": "proof.xeto"
-   },
-   "inMeas": {
-    "type": "StatusBool?",
-    "line": 42,
-    "raw": "inMeas: StatusBool? <summary, transient>",
-    "file": "proof.xeto"
-   },
-   "debounce": {
-    "type": "Duration",
-    "line": 45,
-    "raw": "debounce: Duration <minVal:0sec> 10sec",
-    "file": "proof.xeto"
-   },
-   "feedbackDelay": {
-    "type": "Duration",
-    "line": 48,
-    "raw": "feedbackDelay: Duration <minVal:0sec> 1min",
-    "file": "proof.xeto"
-   },
-   "lockedFalse": {
-    "type": "StatusBool?",
-    "line": 51,
-    "raw": "lockedFalse: StatusBool? <summary, transient, readonly, output>",
-    "file": "proof.xeto"
-   },
-   "lockedTrue": {
-    "type": "StatusBool?",
-    "line": 54,
-    "raw": "lockedTrue: StatusBool? <summary, transient, readonly, output>",
-    "file": "proof.xeto"
-   }
-  }
- },
- "Psychrometric": {
-  "file": "psychrometrics.xeto",
-  "line": 37,
-  "base": "Math",
-  "slots": {
-   "out": {
-    "type": "StatusNumber?",
-    "line": 13,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "math.xeto"
-   },
-   "inDryBulb": {
-    "type": "StatusNumber?",
-    "line": 39,
-    "raw": "inDryBulb: StatusNumber? <summary, transient>",
-    "file": "psychrometrics.xeto"
-   },
-   "inRelHumidity": {
-    "type": "StatusNumber?",
-    "line": 42,
-    "raw": "inRelHumidity: StatusNumber? <summary, transient>",
-    "file": "psychrometrics.xeto"
-   }
-  }
- },
- "DewPoint": {
-  "file": "psychrometrics.xeto",
-  "line": 70,
-  "base": "Psychrometric",
-  "slots": {
-   "out": {
-    "type": "StatusNumber?",
-    "line": 13,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "math.xeto"
-   },
-   "inDryBulb": {
-    "type": "StatusNumber?",
-    "line": 39,
-    "raw": "inDryBulb: StatusNumber? <summary, transient>",
-    "file": "psychrometrics.xeto"
-   },
-   "inRelHumidity": {
-    "type": "StatusNumber?",
-    "line": 42,
-    "raw": "inRelHumidity: StatusNumber? <summary, transient>",
-    "file": "psychrometrics.xeto"
-   }
-  }
- },
- "SpecificEnthalpy": {
-  "file": "psychrometrics.xeto",
-  "line": 88,
-  "base": "Psychrometric",
-  "slots": {
-   "out": {
-    "type": "StatusNumber?",
-    "line": 13,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "math.xeto"
-   },
-   "inDryBulb": {
-    "type": "StatusNumber?",
-    "line": 39,
-    "raw": "inDryBulb: StatusNumber? <summary, transient>",
-    "file": "psychrometrics.xeto"
-   },
-   "inRelHumidity": {
-    "type": "StatusNumber?",
-    "line": 42,
-    "raw": "inRelHumidity: StatusNumber? <summary, transient>",
-    "file": "psychrometrics.xeto"
-   },
-   "pAtm": {
-    "type": "Number",
-    "line": 93,
-    "raw": "pAtm: Number 101325",
-    "file": "psychrometrics.xeto"
-   }
-  }
- },
- "WetBulb": {
-  "file": "psychrometrics.xeto",
-  "line": 106,
-  "base": "Psychrometric",
-  "slots": {
-   "out": {
-    "type": "StatusNumber?",
-    "line": 13,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "math.xeto"
-   },
-   "inDryBulb": {
-    "type": "StatusNumber?",
-    "line": 39,
-    "raw": "inDryBulb: StatusNumber? <summary, transient>",
-    "file": "psychrometrics.xeto"
-   },
-   "inRelHumidity": {
-    "type": "StatusNumber?",
-    "line": 42,
-    "raw": "inRelHumidity: StatusNumber? <summary, transient>",
-    "file": "psychrometrics.xeto"
-   }
-  }
- },
- "BoolPulse": {
-  "file": "pulse.xeto",
-  "line": 22,
-  "base": "HxComp",
-  "slots": {
-   "width": {
-    "type": "Float",
-    "line": 24,
-    "raw": "width: Float 0.5",
-    "file": "pulse.xeto"
-   },
-   "period": {
-    "type": "Duration",
-    "line": 27,
-    "raw": "period: Duration 1min",
-    "file": "pulse.xeto"
-   },
-   "shift": {
-    "type": "Duration",
-    "line": 30,
-    "raw": "shift: Duration 0sec",
-    "file": "pulse.xeto"
-   },
-   "out": {
-    "type": "StatusBool?",
-    "line": 33,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "pulse.xeto"
-   }
-  }
- },
- "SampleTrigger": {
-  "file": "sampling.xeto",
-  "line": 24,
-  "base": "HxComp",
-  "slots": {
-   "period": {
-    "type": "Duration",
-    "line": 26,
-    "raw": "period: Duration 1min",
-    "file": "sampling.xeto"
-   },
-   "shift": {
-    "type": "Duration",
-    "line": 29,
-    "raw": "shift: Duration 0sec",
-    "file": "sampling.xeto"
-   },
-   "out": {
-    "type": "StatusBool?",
-    "line": 32,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "sampling.xeto"
-   }
-  }
- },
- "SampledComp": {
-  "file": "sampling.xeto",
-  "line": 57,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 59,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "sampling.xeto"
-   },
-   "period": {
-    "type": "Duration",
-    "line": 62,
-    "raw": "period: Duration <minVal:1ms> 1min",
-    "file": "sampling.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 65,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "sampling.xeto"
-   }
-  }
- },
- "Sampler": {
-  "file": "sampling.xeto",
-  "line": 72,
-  "base": "SampledComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 59,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "sampling.xeto"
-   },
-   "period": {
-    "type": "Duration",
-    "line": 62,
-    "raw": "period: Duration <minVal:1ms> 1min",
-    "file": "sampling.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 65,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "sampling.xeto"
-   }
-  }
- },
- "ZeroOrderHold": {
-  "file": "sampling.xeto",
-  "line": 86,
-  "base": "SampledComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 59,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "sampling.xeto"
-   },
-   "period": {
-    "type": "Duration",
-    "line": 62,
-    "raw": "period: Duration <minVal:1ms> 1min",
-    "file": "sampling.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 65,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "sampling.xeto"
-   }
-  }
- },
- "FirstOrderHold": {
-  "file": "sampling.xeto",
-  "line": 103,
-  "base": "SampledComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 59,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "sampling.xeto"
-   },
-   "period": {
-    "type": "Duration",
-    "line": 62,
-    "raw": "period: Duration <minVal:1ms> 1min",
-    "file": "sampling.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 65,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "sampling.xeto"
-   }
-  }
- },
- "UnitDelay": {
-  "file": "sampling.xeto",
-  "line": 119,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 121,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "sampling.xeto"
-   },
-   "period": {
-    "type": "Duration",
-    "line": 124,
-    "raw": "period: Duration <minVal:1ms> 1min",
-    "file": "sampling.xeto"
-   },
-   "yStart": {
-    "type": "Number",
-    "line": 127,
-    "raw": "yStart: Number 0",
-    "file": "sampling.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 130,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "sampling.xeto"
    }
   }
  },
@@ -3169,69 +2115,69 @@
     "file": "selects.xeto"
    },
    "inA": {
-    "type": "StatusBool?",
+    "type": "StatusStr?",
     "line": 63,
-    "raw": "inA: StatusBool? <summary>",
+    "raw": "inA: StatusStr? <summary>",
     "file": "selects.xeto"
    },
    "inB": {
-    "type": "StatusBool?",
+    "type": "StatusStr?",
     "line": 66,
-    "raw": "inB: StatusBool? <summary>",
+    "raw": "inB: StatusStr? <summary>",
     "file": "selects.xeto"
    },
    "inC": {
-    "type": "StatusBool?",
+    "type": "StatusStr?",
     "line": 69,
-    "raw": "inC: StatusBool? <summary>",
+    "raw": "inC: StatusStr? <summary>",
     "file": "selects.xeto"
    },
    "inD": {
-    "type": "StatusBool?",
+    "type": "StatusStr?",
     "line": 72,
-    "raw": "inD: StatusBool? <summary>",
+    "raw": "inD: StatusStr? <summary>",
     "file": "selects.xeto"
    },
    "inE": {
-    "type": "StatusBool?",
+    "type": "StatusStr?",
     "line": 75,
-    "raw": "inE: StatusBool?",
+    "raw": "inE: StatusStr?",
     "file": "selects.xeto"
    },
    "inF": {
-    "type": "StatusBool?",
+    "type": "StatusStr?",
     "line": 78,
-    "raw": "inF: StatusBool?",
+    "raw": "inF: StatusStr?",
     "file": "selects.xeto"
    },
    "inG": {
-    "type": "StatusBool?",
+    "type": "StatusStr?",
     "line": 81,
-    "raw": "inG: StatusBool?",
+    "raw": "inG: StatusStr?",
     "file": "selects.xeto"
    },
    "inH": {
-    "type": "StatusBool?",
+    "type": "StatusStr?",
     "line": 84,
-    "raw": "inH: StatusBool?",
+    "raw": "inH: StatusStr?",
     "file": "selects.xeto"
    },
    "inI": {
-    "type": "StatusBool?",
+    "type": "StatusStr?",
     "line": 87,
-    "raw": "inI: StatusBool?",
+    "raw": "inI: StatusStr?",
     "file": "selects.xeto"
    },
    "inJ": {
-    "type": "StatusBool?",
+    "type": "StatusStr?",
     "line": 90,
-    "raw": "inJ: StatusBool?",
+    "raw": "inJ: StatusStr?",
     "file": "selects.xeto"
    },
    "out": {
-    "type": "StatusBool?",
-    "line": 93,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
+    "type": "StatusVal?",
+    "line": 49,
+    "raw": "out: StatusVal? <summary, transient, readonly,output>",
     "file": "selects.xeto"
    },
    "zeroBasedSelect": {
@@ -3250,7 +2196,7 @@
  },
  "NumberSelect": {
   "file": "selects.xeto",
-  "line": 97,
+  "line": 94,
   "base": "ValSelect",
   "slots": {
    "select": {
@@ -3261,61 +2207,61 @@
    },
    "inA": {
     "type": "StatusNumber?",
-    "line": 99,
+    "line": 96,
     "raw": "inA: StatusNumber? <summary>",
     "file": "selects.xeto"
    },
    "inB": {
     "type": "StatusNumber?",
-    "line": 102,
+    "line": 99,
     "raw": "inB: StatusNumber? <summary>",
     "file": "selects.xeto"
    },
    "inC": {
     "type": "StatusNumber?",
-    "line": 105,
+    "line": 102,
     "raw": "inC: StatusNumber? <summary>",
     "file": "selects.xeto"
    },
    "inD": {
     "type": "StatusNumber?",
-    "line": 108,
+    "line": 105,
     "raw": "inD: StatusNumber? <summary>",
     "file": "selects.xeto"
    },
    "inE": {
     "type": "StatusNumber?",
-    "line": 111,
+    "line": 108,
     "raw": "inE: StatusNumber?",
     "file": "selects.xeto"
    },
    "inF": {
     "type": "StatusNumber?",
-    "line": 114,
+    "line": 111,
     "raw": "inF: StatusNumber?",
     "file": "selects.xeto"
    },
    "inG": {
     "type": "StatusNumber?",
-    "line": 117,
+    "line": 114,
     "raw": "inG: StatusNumber?",
     "file": "selects.xeto"
    },
    "inH": {
     "type": "StatusNumber?",
-    "line": 120,
+    "line": 117,
     "raw": "inH: StatusNumber?",
     "file": "selects.xeto"
    },
    "inI": {
     "type": "StatusNumber?",
-    "line": 123,
+    "line": 120,
     "raw": "inI: StatusNumber?",
     "file": "selects.xeto"
    },
    "inJ": {
     "type": "StatusNumber?",
-    "line": 126,
+    "line": 123,
     "raw": "inJ: StatusNumber?",
     "file": "selects.xeto"
    },
@@ -3341,7 +2287,7 @@
  },
  "StrSelect": {
   "file": "selects.xeto",
-  "line": 130,
+  "line": 127,
   "base": "ValSelect",
   "slots": {
    "select": {
@@ -3352,61 +2298,61 @@
    },
    "inA": {
     "type": "StatusStr?",
-    "line": 132,
+    "line": 129,
     "raw": "inA: StatusStr? <summary>",
     "file": "selects.xeto"
    },
    "inB": {
     "type": "StatusStr?",
-    "line": 135,
+    "line": 132,
     "raw": "inB: StatusStr? <summary>",
     "file": "selects.xeto"
    },
    "inC": {
     "type": "StatusStr?",
-    "line": 138,
+    "line": 135,
     "raw": "inC: StatusStr? <summary>",
     "file": "selects.xeto"
    },
    "inD": {
     "type": "StatusStr?",
-    "line": 141,
+    "line": 138,
     "raw": "inD: StatusStr? <summary>",
     "file": "selects.xeto"
    },
    "inE": {
     "type": "StatusStr?",
-    "line": 144,
+    "line": 141,
     "raw": "inE: StatusStr?",
     "file": "selects.xeto"
    },
    "inF": {
     "type": "StatusStr?",
-    "line": 147,
+    "line": 144,
     "raw": "inF: StatusStr?",
     "file": "selects.xeto"
    },
    "inG": {
     "type": "StatusStr?",
-    "line": 150,
+    "line": 147,
     "raw": "inG: StatusStr?",
     "file": "selects.xeto"
    },
    "inH": {
     "type": "StatusStr?",
-    "line": 153,
+    "line": 150,
     "raw": "inH: StatusStr?",
     "file": "selects.xeto"
    },
    "inI": {
     "type": "StatusStr?",
-    "line": 156,
+    "line": 153,
     "raw": "inI: StatusStr?",
     "file": "selects.xeto"
    },
    "inJ": {
     "type": "StatusStr?",
-    "line": 159,
+    "line": 156,
     "raw": "inJ: StatusStr?",
     "file": "selects.xeto"
    },
@@ -3427,49 +2373,6 @@
     "line": 57,
     "raw": "numInputs: Int <minVal:3, maxVal:10> 3",
     "file": "selects.xeto"
-   }
-  }
- },
- "Stage": {
-  "file": "stage.xeto",
-  "line": 30,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 32,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "stage.xeto"
-   },
-   "n": {
-    "type": "Int",
-    "line": 35,
-    "raw": "n: Int <minVal:1> 1",
-    "file": "stage.xeto"
-   },
-   "holdDuration": {
-    "type": "Duration",
-    "line": 38,
-    "raw": "holdDuration: Duration <minVal:0sec> 1min",
-    "file": "stage.xeto"
-   },
-   "h": {
-    "type": "Float?",
-    "line": 41,
-    "raw": "h: Float?",
-    "file": "stage.xeto"
-   },
-   "initVal": {
-    "type": "Int",
-    "line": 44,
-    "raw": "initVal: Int 0",
-    "file": "stage.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 47,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "stage.xeto"
    }
   }
  },
@@ -3853,42 +2756,36 @@
  },
  "BoolDelay": {
   "file": "timer.xeto",
-  "line": 19,
+  "line": 10,
   "base": "HxComp",
   "slots": {
    "in": {
     "type": "StatusBool?",
-    "line": 21,
+    "line": 12,
     "raw": "in: StatusBool? <summary, transient>",
     "file": "timer.xeto"
    },
    "onDelay": {
     "type": "Duration",
-    "line": 25,
+    "line": 16,
     "raw": "onDelay: Duration <minVal:0sec> 1sec",
     "file": "timer.xeto"
    },
    "offDelay": {
     "type": "Duration",
-    "line": 29,
+    "line": 20,
     "raw": "offDelay: Duration <minVal:0sec> 1sec",
-    "file": "timer.xeto"
-   },
-   "delayOnInit": {
-    "type": "Bool",
-    "line": 33,
-    "raw": "delayOnInit: Bool \"false\"",
     "file": "timer.xeto"
    },
    "out": {
     "type": "StatusBool?",
-    "line": 36,
+    "line": 23,
     "raw": "out: StatusBool? <summary, transient, readonly, output>",
     "file": "timer.xeto"
    },
    "outNot": {
     "type": "StatusBool?",
-    "line": 39,
+    "line": 26,
     "raw": "outNot: StatusBool? <summary, transient, readonly, output>",
     "file": "timer.xeto"
    }
@@ -3896,18 +2793,18 @@
  },
  "CurTime": {
   "file": "timer.xeto",
-  "line": 43,
+  "line": 30,
   "base": "HxComp",
   "slots": {
    "updateFreq": {
     "type": "Duration",
-    "line": 45,
+    "line": 32,
     "raw": "updateFreq: Duration <minVal:0.5sec> 0.5sec",
     "file": "timer.xeto"
    },
    "out": {
     "type": "DateTime",
-    "line": 48,
+    "line": 35,
     "raw": "out: DateTime <summary, transient, readonly, output>",
     "file": "timer.xeto"
    }
@@ -3915,237 +2812,26 @@
  },
  "TimeDiff": {
   "file": "timer.xeto",
-  "line": 53,
+  "line": 40,
   "base": "HxComp",
   "slots": {
    "in1": {
     "type": "DateTime",
-    "line": 55,
+    "line": 42,
     "raw": "in1: DateTime <summary, transient>",
     "file": "timer.xeto"
    },
    "in2": {
     "type": "DateTime",
-    "line": 58,
+    "line": 45,
     "raw": "in2: DateTime <summary, transient>",
     "file": "timer.xeto"
    },
    "out": {
     "type": "Duration",
-    "line": 61,
+    "line": 48,
     "raw": "out: Duration <summary, transient, readonly, output>",
     "file": "timer.xeto"
-   }
-  }
- },
- "BoolHold": {
-  "file": "timer.xeto",
-  "line": 73,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusBool?",
-    "line": 75,
-    "raw": "in: StatusBool? <summary, transient>",
-    "file": "timer.xeto"
-   },
-   "trueHold": {
-    "type": "Duration",
-    "line": 78,
-    "raw": "trueHold: Duration <minVal:0sec> 0sec",
-    "file": "timer.xeto"
-   },
-   "falseHold": {
-    "type": "Duration",
-    "line": 82,
-    "raw": "falseHold: Duration <minVal:0sec> 0sec",
-    "file": "timer.xeto"
-   },
-   "out": {
-    "type": "StatusBool?",
-    "line": 85,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "timer.xeto"
-   }
-  }
- },
- "Timer": {
-  "file": "timer.xeto",
-  "line": 100,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusBool?",
-    "line": 102,
-    "raw": "in: StatusBool? <summary, transient>",
-    "file": "timer.xeto"
-   },
-   "threshold": {
-    "type": "Duration",
-    "line": 105,
-    "raw": "threshold: Duration 0sec",
-    "file": "timer.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 108,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "timer.xeto"
-   },
-   "passed": {
-    "type": "StatusBool?",
-    "line": 111,
-    "raw": "passed: StatusBool? <summary, transient, readonly, output>",
-    "file": "timer.xeto"
-   }
-  }
- },
- "AccumTimer": {
-  "file": "timer.xeto",
-  "line": 134,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusBool?",
-    "line": 136,
-    "raw": "in: StatusBool? <summary, transient>",
-    "file": "timer.xeto"
-   },
-   "reset": {
-    "type": "StatusBool?",
-    "line": 140,
-    "raw": "reset: StatusBool? <summary, transient>",
-    "file": "timer.xeto"
-   },
-   "threshold": {
-    "type": "Duration",
-    "line": 143,
-    "raw": "threshold: Duration 0sec",
-    "file": "timer.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 146,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "timer.xeto"
-   },
-   "passed": {
-    "type": "StatusBool?",
-    "line": 149,
-    "raw": "passed: StatusBool? <summary, transient, readonly, output>",
-    "file": "timer.xeto"
-   }
-  }
- },
- "TriggeredComp": {
-  "file": "triggered.xeto",
-  "line": 22,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 24,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "triggered.xeto"
-   },
-   "trigger": {
-    "type": "StatusBool?",
-    "line": 27,
-    "raw": "trigger: StatusBool? <summary, transient>",
-    "file": "triggered.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 30,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "triggered.xeto"
-   }
-  }
- },
- "TriggeredSampler": {
-  "file": "triggered.xeto",
-  "line": 36,
-  "base": "TriggeredComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 24,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "triggered.xeto"
-   },
-   "trigger": {
-    "type": "StatusBool?",
-    "line": 27,
-    "raw": "trigger: StatusBool? <summary, transient>",
-    "file": "triggered.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 30,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "triggered.xeto"
-   },
-   "yStart": {
-    "type": "Number",
-    "line": 38,
-    "raw": "yStart: Number 0",
-    "file": "triggered.xeto"
-   }
-  }
- },
- "TriggeredMax": {
-  "file": "triggered.xeto",
-  "line": 45,
-  "base": "TriggeredComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 24,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "triggered.xeto"
-   },
-   "trigger": {
-    "type": "StatusBool?",
-    "line": 27,
-    "raw": "trigger: StatusBool? <summary, transient>",
-    "file": "triggered.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 30,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "triggered.xeto"
-   }
-  }
- },
- "TriggeredMovingMean": {
-  "file": "triggered.xeto",
-  "line": 53,
-  "base": "TriggeredComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 24,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "triggered.xeto"
-   },
-   "trigger": {
-    "type": "StatusBool?",
-    "line": 27,
-    "raw": "trigger: StatusBool? <summary, transient>",
-    "file": "triggered.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 30,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "triggered.xeto"
-   },
-   "n": {
-    "type": "Int",
-    "line": 55,
-    "raw": "n: Int <minVal:1> 1",
-    "file": "triggered.xeto"
    }
   }
  },
@@ -4169,7 +2855,7 @@
    "period": {
     "type": "Duration",
     "line": 19,
-    "raw": "period: Duration <minVal:1sec> 30sec",
+    "raw": "period: Duration 30sec",
     "file": "util.xeto"
    },
    "amplitude": {
@@ -4206,7 +2892,7 @@
    "period": {
     "type": "Duration",
     "line": 37,
-    "raw": "period: Duration <minVal:1sec> 30sec",
+    "raw": "period: Duration 30sec",
     "file": "util.xeto"
    },
    "amplitude": {
@@ -4397,195 +3083,6 @@
     "line": 132,
     "raw": "freq: Duration <minVal: 0sec> 1sec",
     "file": "util.xeto"
-   }
-  }
- },
- "Counter": {
-  "file": "util.xeto",
-  "line": 140,
-  "base": "HxComp",
-  "slots": {
-   "trigger": {
-    "type": "StatusBool?",
-    "line": 142,
-    "raw": "trigger: StatusBool? <summary, transient>",
-    "file": "util.xeto"
-   },
-   "reset": {
-    "type": "StatusBool?",
-    "line": 146,
-    "raw": "reset: StatusBool? <summary, transient>",
-    "file": "util.xeto"
-   },
-   "initVal": {
-    "type": "Int",
-    "line": 149,
-    "raw": "initVal: Int 0",
-    "file": "util.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 152,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "util.xeto"
-   }
-  }
- },
- "CdlPid": {
-  "file": "util.xeto",
-  "line": 183,
-  "base": "HxComp",
-  "slots": {
-   "inSetpoint": {
-    "type": "StatusNumber?",
-    "line": 185,
-    "raw": "inSetpoint: StatusNumber? <summary, transient>",
-    "file": "util.xeto"
-   },
-   "inMeasurement": {
-    "type": "StatusNumber?",
-    "line": 188,
-    "raw": "inMeasurement: StatusNumber? <summary, transient>",
-    "file": "util.xeto"
-   },
-   "inReset": {
-    "type": "StatusBool?",
-    "line": 191,
-    "raw": "inReset: StatusBool? <summary, transient>",
-    "file": "util.xeto"
-   },
-   "controllerType": {
-    "type": "PidControllerType",
-    "line": 194,
-    "raw": "controllerType: PidControllerType \"pi\"",
-    "file": "util.xeto"
-   },
-   "k": {
-    "type": "Float",
-    "line": 197,
-    "raw": "k: Float 1",
-    "file": "util.xeto"
-   },
-   "ti": {
-    "type": "Duration",
-    "line": 200,
-    "raw": "ti: Duration <minVal:0sec> 0.5sec",
-    "file": "util.xeto"
-   },
-   "td": {
-    "type": "Duration",
-    "line": 203,
-    "raw": "td: Duration <minVal:0sec> 0.1sec",
-    "file": "util.xeto"
-   },
-   "r": {
-    "type": "Float",
-    "line": 206,
-    "raw": "r: Float 1",
-    "file": "util.xeto"
-   },
-   "yMax": {
-    "type": "Float",
-    "line": 209,
-    "raw": "yMax: Float 1",
-    "file": "util.xeto"
-   },
-   "yMin": {
-    "type": "Float",
-    "line": 212,
-    "raw": "yMin: Float 0",
-    "file": "util.xeto"
-   },
-   "ni": {
-    "type": "Float",
-    "line": 215,
-    "raw": "ni: Float 0.9",
-    "file": "util.xeto"
-   },
-   "nd": {
-    "type": "Float",
-    "line": 218,
-    "raw": "nd: Float 10",
-    "file": "util.xeto"
-   },
-   "xiStart": {
-    "type": "Float",
-    "line": 221,
-    "raw": "xiStart: Float 0",
-    "file": "util.xeto"
-   },
-   "ydStart": {
-    "type": "Float",
-    "line": 224,
-    "raw": "ydStart: Float 0",
-    "file": "util.xeto"
-   },
-   "reverseActing": {
-    "type": "Bool",
-    "line": 227,
-    "raw": "reverseActing: Bool \"true\"",
-    "file": "util.xeto"
-   },
-   "yReset": {
-    "type": "Float",
-    "line": 230,
-    "raw": "yReset: Float 0",
-    "file": "util.xeto"
-   },
-   "out": {
-    "type": "StatusNumber?",
-    "line": 233,
-    "raw": "out: StatusNumber? <summary, transient, readonly, output>",
-    "file": "util.xeto"
-   }
-  }
- },
- "PidControllerType": {
-  "file": "util.xeto",
-  "line": 237,
-  "base": "Enum",
-  "slots": {},
-  "items": [
-   "p",
-   "pi",
-   "pd",
-   "pid"
-  ]
- },
- "VariablePulse": {
-  "file": "variablePulse.xeto",
-  "line": 36,
-  "base": "HxComp",
-  "slots": {
-   "in": {
-    "type": "StatusNumber?",
-    "line": 38,
-    "raw": "in: StatusNumber? <summary, transient>",
-    "file": "variablePulse.xeto"
-   },
-   "period": {
-    "type": "Duration",
-    "line": 41,
-    "raw": "period: Duration 1min",
-    "file": "variablePulse.xeto"
-   },
-   "deltaU": {
-    "type": "Float",
-    "line": 44,
-    "raw": "deltaU: Float 0.01",
-    "file": "variablePulse.xeto"
-   },
-   "minHold": {
-    "type": "Duration?",
-    "line": 47,
-    "raw": "minHold: Duration?",
-    "file": "variablePulse.xeto"
-   },
-   "out": {
-    "type": "StatusBool?",
-    "line": 50,
-    "raw": "out: StatusBool? <summary, transient, readonly, output>",
-    "file": "variablePulse.xeto"
    }
   }
  },

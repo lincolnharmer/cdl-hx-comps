@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # run.sh <work dir> all | <name>...: for each named instance (instances.txt), generate the scenario and inputs from
-# MBL, replay them through cdlResolve and hx.comps (one JVM per instance, one at a time), and compare the trace
+# MBL, replay them through cdlResolve and cdlComps (one JVM per instance, one at a time), and compare the trace
 # with MBL's reference. Then prints the totals over the instances run (summarize.py). An instance whose generated
 # inputs disagree with the reference, or whose replay or comparison fails, is reported and makes the exit status 1.
 #
 # Environment:
-#   FAN_HOME   the Fantom installation that runs your Haxall build
+#   FAN_HOME   the Haxall 4.0.7 or SkySpark 4.0.7 directory build.sh used
 #   MBL_HOME   the MBL 14.0.0 library fetch_mbl.py extracted
 #   STEP       the replay step in seconds (default 0.1, the step the published counts are for)
 #   PYTHON     the Python 3 interpreter (default python3, else python); it needs numpy

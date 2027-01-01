@@ -12,7 +12,7 @@ using haystack
 internal enum class InstKind
 {
   composite,   // a G36 composite or a composed kw.cdl class: holds children
-  comp,        // an elementary class run by one hx.comps comp
+  comp,        // an elementary class run by one comp
   array,       // an array class, expanded when its outputs are read
   wire,        // a link class (IntegerToReal, Pre): data, never a comp
   feed         // a comp the generator added beside a child
@@ -40,7 +40,7 @@ internal class Inst
   const Str cdlPath
   ** The child slot in the parent's spec (the type itself for the root)
   Spec slot
-  ** The type: a composite spec, an hx.comps comp, an array class
+  ** The type: a composite spec, a comp, an array class
   Spec type
   Inst? parent
   ** The element index of a vectorized child, from 1
@@ -50,6 +50,8 @@ internal class Inst
   Str:Obj? env := [:]
   ** The CdlClass of an elementary, array or wire child
   Dict? cls
+  ** An array's input signals that break a loop
+  Sig[] cutIns := [,]
   ** A composite's present children by name (`booToInt[2]` for elements)
   Str:Inst kids := [:]
   ** A composite's vectorized children: base name to element count
@@ -91,8 +93,7 @@ internal const class Ep
 **
 ** A resolved driver: one endpoint for a scalar, or the elements of an
 ** array in row-major order with its shape. `cut` is true when a link on
-** the way carries `loopCut`; `seed` is the starting value a Logical.Pre
-** on the way gives its target.
+** the way carries `cdlLoopCut`; `pre` is the Logical.Pre on the way, if any.
 **
 internal class Sig
 {
@@ -100,7 +101,7 @@ internal class Sig
   Ep[] eps
   Int[] shape
   Bool cut
-  Obj? seed
+  Inst? pre
   ** The SI unit and temperature kind facts of the connectors on the way
   Str[] units := [,]
   Bool[] deltas := [,]
@@ -125,9 +126,12 @@ internal class Sig
     return copyFacts(Sig(eps[(k-1)*m..<k*m], [m]))
   }
 
+  ** The link from endpoint `ep` of this signal
+  FlatLink link(Ep ep) { FlatLink(ep, cut, pre) }
+
   Sig copyFacts(Sig to)
   {
-    to.cut = cut; to.seed = seed; to.units = units.dup; to.deltas = deltas.dup
+    to.cut = cut; to.pre = pre; to.units = units.dup; to.deltas = deltas.dup
     return to
   }
 
