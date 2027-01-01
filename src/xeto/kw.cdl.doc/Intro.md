@@ -57,13 +57,13 @@ The libraries depend only on open platform libraries and Project Haystack's `ph`
 
 You need a stock Haxall 4.0.7 or SkySpark 4.0.7, and nothing else. No part of it is patched. Haxall 4.0.6 and earlier do not work.
 
-You build two Fantom pods, `cdlComps` and `cdlResolve`, and the Xeto libraries. The repo's readme gives the commands.
+To install, unzip the [release file](https://github.com/lincolnharmer/cdl-hx-comps/releases/tag/v0.8.0) over the directory of your Haxall or SkySpark. It adds two Fantom pods, `cdlComps` and `cdlResolve`, and eight Xeto libraries, and replaces no file. The [readme](https://github.com/lincolnharmer/cdl-hx-comps#installing) gives the commands for Haxall and SkySpark, for Windows too. It also says how to build them yourself.
 
 Until January 2027 the comps came from a fork of Haxall, whose pull requests were closed without being merged.
 
 # Status
 
-Version 0.8.0, alpha, not released.
+Version 0.8.0 is an alpha release, and the first one. Names, slots and behavior can change in the next. The [readme](https://github.com/lincolnharmer/cdl-hx-comps#status) says what was checked. Nothing here has run on real equipment.
 
 What is here:
 - the five generated libraries and `kw.cdl.comps`, compiled on Haxall 4.0.7;
@@ -71,6 +71,7 @@ What is here:
 - an importer for other tools' CXF (`src/gen/cxf_import.py`). See [Import](Import.md);
 - the resolver, `cdlResolve`, which turns one configured composite into a runnable comp graph. See [Resolver](Resolver.md);
 - a validation of the resolved Guideline 36 controllers, and of the plant's subsequences, against MBL's own validation results. See [Resolver](Resolver.md#validation);
+- an [example](Resolver.md#running-under-a-server) that runs a sequence under a server;
 - this documentation.
 
 What is not here yet:

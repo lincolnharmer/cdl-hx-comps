@@ -26,12 +26,12 @@ class RunTest : Test
     (0..1200).each |sec|
     {
       set := Number(sec < 300 ? 295.15f : 293.15f, Unit("K"))
-      // the zone reading is lost for a minute, and its last value stands
+      // the zone reading is lost for a minute: the output is left out, and is back with the reading
       out := g.step(t0 + 1sec * sec, sec > 500 && sec < 560 ? Etc.dict1("tSet", set) : temps(set))
       if (out["yAftSup"] != last) changes.add("$sec " + out["yAftSup"])
       last = out["yAftSup"]
     }
-    verifyEq(changes, ["0 true", "360 false", "901 true"])
+    verifyEq(changes, ["0 true", "360 false", "501 null", "560 false", "901 true"])
   }
 
   private Dict temps(Number set) { Etc.dict2("tSet", set, "tZon", Number(294.15f, Unit("K"))) }

@@ -155,7 +155,7 @@ There is no export to Modelica text.
 
 # Running a graph
 
-This program resolves one small sequence, runs it for 20 minutes of model time and prints its output. It is [examples/run_sequence.fan](https://github.com/lincolnharmer/cdl-hx-comps/blob/main/examples/run_sequence.fan) in the repo. Build the libraries first, as the readme says, then run it from the repo root with `$FAN_HOME/bin/fan examples/run_sequence.fan`.
+This program resolves one small sequence, runs it for 20 minutes of model time and prints its output. It is [examples/run_sequence.fan](https://github.com/lincolnharmer/cdl-hx-comps/blob/main/examples/run_sequence.fan) in the repo. The release has it as `cdl-hx-comps-0.8.0/run_sequence.fan`. Install the release first, or build the libraries, as the [readme](https://github.com/lincolnharmer/cdl-hx-comps#installing) says, then run it with `$FAN_HOME/bin/fan` and its path.
 
 ```
 using concurrent
@@ -221,6 +221,61 @@ The setpoint drops by 2 K at 300 s. The sequence samples it every 120 s, so it s
 A host does the same with real points: write each point's value to its input comp, move the clock, execute, and read the output comps. Two rules matter:
 - Set every input before the first execute, and never set one to null. Give it a status instead ([Comps](Comps.md#nulls)).
 - Execute at a steady rate. One second suits a building. The validation ran at 0.1 s.
+
+# Running under a server
+
+`cdlResolve` and `cdlExport` are Axon functions, so a project calls them. Running a graph is another matter. A stock Haxall 4.0.7 or SkySpark 4.0.7 has no Axon function that runs comps, and no screen or setting for it. Only Fantom code can make a `CompSpace`. So it takes:
+1. a Fantom pod with one Axon function that keeps the graph, sets its inputs, executes it and returns its outputs;
+2. a small Xeto library that declares the function;
+3. a [task](hx.task::doc) that reads your points, calls the function every second and writes the result.
+
+The repo has the first two as an example to copy, in [examples/server](https://github.com/lincolnharmer/cdl-hx-comps/tree/main/examples/server): the pod `cdlRunExample` and the library `example.cdl.run`. They are not in the release files. With the release installed and `FAN_HOME` set, build them and copy them in. Stop the server first.
+
+```
+git clone https://github.com/lincolnharmer/cdl-hx-comps
+cd cdl-hx-comps/examples/server
+touch fan.props
+$FAN_HOME/bin/fan src/fan/build.fan
+$FAN_HOME/bin/fan xeto build example.cdl.run
+cp lib/fan/cdlRunExample.pod $FAN_HOME/lib/fan/
+cp lib/xeto/example.cdl.run.xetolib $FAN_HOME/lib/xeto/
+```
+
+Start the server and enable the libraries as the readme says, then `libAdd("example.cdl.run")`. The function is `cdlRunStep(qname, params, inputs, opts)`. It works only in a task, which keeps the graph between calls. `inputs` and the result are keyed by the name of the point comp, such as `tSet`, not `TSet`.
+
+This makes three points and a task that runs the sequence of the program above, in an Axon shell:
+
+```
+do
+  commit([
+    diff(null, {dis:"Zone temp",        point, kind:"Number", unit:"K", demo:"tZon"}, {add}),
+    diff(null, {dis:"Zone setpoint",    point, kind:"Number", unit:"K", demo:"tSet"}, {add}),
+    diff(null, {dis:"Requests allowed", point, kind:"Bool",   demo:"yAftSup"},        {add})])
+  commit(diff(read(demo=="tZon"), {curVal:294.15K, curStatus:"ok"}, {transient, force}))
+  commit(diff(read(demo=="tSet"), {curVal:295.15K, curStatus:"ok"}, {transient, force}))
+  code: """(msg) => do
+             val: (n) => do
+               p: read(demo==n)
+               if (p["curStatus"] == "ok") p["curVal"] else null
+             end
+             out: cdlRunStep("kw.cdl.g36.common::GenericTimeSuppression", {maxTim: 900sec},
+                    {tSet: val("tSet"), tZon: val("tZon")})
+             y: out["yAftSup"]
+             commit(diff(read(demo=="yAftSup"),
+               if (y == null) {curStatus:"fault"} else {curVal:y, curStatus:"ok"}, {transient, force}))
+           end"""
+  commit(diff(null, {dis:"Time suppression", task, obsSchedule, obsScheduleFreq:1sec, taskExpr:code}, {add}))
+end
+```
+
+Then `commit(diff(read(demo=="tSet"), {curVal:293.15K}, {transient, force}))` lowers the setpoint, and `read(demo=="yAftSup")` shows the output turn false within two minutes and true again about nine minutes after that. `tasks()` shows the task's errors.
+
+What to know before you build on it:
+- **It starts at the time it is.** The samplers of a sequence sample at whole multiples of their period, not from the start. So the first minutes after a start can differ from a steady run. This sequence reads its first sample as a setpoint change, and can hold its output false for up to `maxTim` once.
+- **A restart forgets.** No comp saves its state. The task starts the sequence again when the server starts or when you change the task's record.
+- **Give a bad reading as null.** The function then keeps the last value with the status `fault`. An output that depends on it is left out of the result until the reading is good again.
+- **Units are checked, not converted.** An input takes the unit of its connector: SI, or the one you name in `pointUnits`. A fraction is 0.5, not 50%.
+- **The example writes to a point's `curVal` only.** Commanding equipment takes more: point writes at a level, limits, an override and a way to stop it. Read [Known issues](KnownIssues.md) first.
 
 # Why the graph is flat
 
