@@ -12,7 +12,7 @@ license:    Licensed under the Academic Free License version 3.0
 
 | Form | Classes | Where |
 |-|-|-|
-| A `CdlClass` instance naming one `hx.comps` comp | 93 | `classes.xeto` |
+| A `CdlClass` instance naming one comp | 93 | `classes.xeto` |
 | A `CdlClass` instance naming a link with no comp | 2 | `classes.xeto` |
 | An array class, an abstract spec marked `cdlExpand` | 28 | `blocks.xeto`, with a `CdlClass` instance in `classes.xeto` |
 | A small composite of comps | 4 | `blocks.xeto`, with a `CdlClass` instance in `classes.xeto` |
@@ -31,7 +31,7 @@ One `CdlClass` instance records how one CDL class runs. A composite's child is t
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Limiter"
   grade: "nativeParams"
   clause: "7.5.67.1"
-  comp: hx.comps::Limiter
+  comp: kw.cdl.comps::Limiter
   connectors: {u:"in", y:"out"}
   params: {uMax:"uMax", uMin:"uMin"}
   departures: {"Equal limits give that value. MBL rejects them.", "Limits convert to the unit of `in`, an offset included, so a °C limit fits a °F `in`.", ...}
@@ -47,7 +47,7 @@ The dict keys are CDL names with the first letter lowered. `cdlNames` restores t
 | `cdlClass` | The MBL class path |
 | `grade` | How the class runs, a `CdlGrade` (below) |
 | `clause`, `name231` | The Clause 7 number, and Clause 7's spelling where it differs from MBL's |
-| `comp` | The `hx.comps` comp, or the `kw.cdl` spec of a composite or array class |
+| `comp` | The comp, or the `kw.cdl` spec of a composite or array class |
 | `connectors` | CDL connector to comp slot |
 | `params` | CDL parameter to the comp slot it is set on |
 | `feeds` | CDL name to `{slot, via}`: the slot is linked from a comp of spec `via` the generator adds beside the child |
@@ -55,7 +55,7 @@ The dict keys are CDL names with the first letter lowered. `cdlNames` restores t
 | `fixed` | Comp slot to the value it always takes |
 | `cdlDefaults` | CDL parameter to the CDL default written when an instance leaves it unbound |
 | `linkAlways` | CDL input to the constant linked into it where CDL leaves it unconnected |
-| `loopCut` | CDL inputs whose incoming link carries `loopCut` |
+| `loopCut` | CDL inputs whose incoming link carries `cdlLoopCut` |
 | `whenNull` | CDL input to the `whenNull` of the feed that carries it |
 | `writeWhenUnit` | CDL parameters written whenever their unit group carries a unit (a PID's `r`). See [Units](Units.md). |
 | `compoundGain` | The comp an instance runs on when its gain has a unit the unit database lacks. See [Units](Units.md). |
@@ -76,7 +76,7 @@ The dict keys are CDL names with the first letter lowered. `cdlNames` restores t
 | `composite` | 4 | A `kw.cdl` composite of comps |
 | `array` | 28 | An abstract `kw.cdl` spec that expands when a sequence is instantiated |
 
-One comp can run several classes. `hx.comps::NumberSwitch` runs Reals.Switch, Integers.Switch, BooleanToReal and BooleanToInteger, each with its own instance.
+One comp can run several classes. `kw.cdl.comps::NumberSwitch` runs Reals.Switch, Integers.Switch, BooleanToReal and BooleanToInteger, each with its own instance.
 
 ## Parameters and feeds
 
@@ -92,7 +92,7 @@ In a composite, the generator adds each feed beside the child it supplies and ma
   cdlClass: "Buildings.Controls.OBC.CDL.Conversions.BooleanToInteger"
   grade: "nativeParams"
   clause: "7.5.72.1"
-  comp: hx.comps::NumberSwitch
+  comp: kw.cdl.comps::NumberSwitch
   connectors: {u:"inSwitch", y:"out"}
   feeds: {integerFalse:{slot:"inFalse", via:hx.comps::NumberConst}, integerTrue:{slot:"inTrue", via:hx.comps::NumberConst}}
   cdlDefaults: {integerFalse:"0", integerTrue:"1"}
@@ -107,7 +107,7 @@ A timer converts its CDL seconds to a Duration and fixes a slot CDL does not hav
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.TrueDelay"
   grade: "nativeParams"
   clause: "7.5.78.1"
-  comp: hx.comps::BoolDelay
+  comp: kw.cdl.comps::BoolDelay
   connectors: {u:"in", y:"out"}
   params: {delayOnInit:"delayOnInit", delayTime:"onDelay"}
   convert: {delayTime:"sec"}
@@ -118,7 +118,7 @@ A timer converts its CDL seconds to a Duration and fixes a slot CDL does not hav
 
 ## Departures
 
-`departures` lists, in plain sentences, each way the comp's behaviour differs from MBL's that a sequence can see. One applies to every `native` and `nativeParams` class: CDL values are never null and carry no status, while every `hx.comps` comp has its own null and status rule. The three `const` classes carry no departures. A sequence sees that difference only when an input point is null, stale or faulted. Others are specific, for example from `@cdl-LogicalTimer`:
+`departures` lists, in plain sentences, each way the comp's behaviour differs from MBL's that a sequence can see. One applies to every `native` and `nativeParams` class: CDL values are never null and carry no status, while every comp has its own null and status rule. The three `const` classes carry no departures. A sequence sees that difference only when an input point is null, stale or faulted. Others are specific, for example from `@cdl-LogicalTimer`:
 
 > At start-up with `t` <= 0, MBL starts `passed` true while `u` is false. The comp starts `passed` false, so the two differ until `u` first turns true.
 
@@ -127,7 +127,7 @@ A timer converts its CDL seconds to a Duration and fixes a slot CDL does not hav
 Two classes compile to a link with no comp.
 
 - **`Conversions.IntegerToReal`.** CDL Integer and Real both ride `hx.comps::StatusNumber`, so the wire carries the value unchanged.
-- **`Logical.Pre`.** The class reads the previous value of its input, MBL's way of breaking an algebraic loop. It becomes a `loopCut` link, which delivers the previous cycle's value at the end of the execute cycle.
+- **`Logical.Pre`.** The class reads the previous value of its input, MBL's way of breaking an algebraic loop. It becomes a link marked `cdlLoopCut`. The resolver puts a `BoolPre` in its place, which gives the value of the previous cycle. See [Comps](Comps.md#loops).
 
 ```
 @cdl-LogicalPre: CdlClass {
@@ -137,7 +137,7 @@ Two classes compile to a link with no comp.
   loopCut: "u"
   linkFrom: "u"
   linkTo: "y"
-  departures: {"The link reads null on the first cycle where MBL reads `pre_u_start`. From the second cycle on it reads the previous cycle value of `u`, as MBL.", ...}
+  departures: {"The target reads `u` as the previous cycle left it. The `pre(u)` of MBL settles within the same instant.", ...}
   ...
 }
 ```
@@ -145,17 +145,17 @@ Two classes compile to a link with no comp.
 In a composite, the CDL instance stays as a record typed `kw.cdl::CdlWire`, so its name and bindings survive a round trip to CXF. The link that replaces it runs from the instance's source to its target and names it in `cdlLinkVia`. From `kw.cdl.g36.common::GenericTimeSuppression`:
 
 ```
-lat: hx.comps::SetResetLatch? <cdlInstance, cdlName:"lat", cdlOf:@kw.cdl::cdl-LogicalLatch> {
-  inClear: <link:"pasSup.out", loopCut, cdlLinkVia:"pre1">
+lat: kw.cdl.comps::SetResetLatch? <cdlInstance, cdlName:"lat", cdlOf:@kw.cdl::cdl-LogicalLatch> {
+  inClear: <link:"pasSup.out", cdlLoopCut, cdlLinkVia:"pre1">
   in: <link:"greThr.out">
 }
 ...
 pre1: kw.cdl::CdlWire? <cdlInstance, cdlName:"pre1", cdlOf:@kw.cdl::cdl-LogicalPre>
 ```
 
-A Pre's `pre_u_start` stays on its record as a binding where MBL sets one (`cdlBind:{pre_u_start:"true"}`). The resolver writes it as the starting value of the target slot. See [Resolver](Resolver.md).
+A Pre's `pre_u_start` stays on its record as a binding where MBL sets one (`cdlBind:{pre_u_start:"true"}`). The resolver writes it as `initOut` on the `BoolPre`. See [Resolver](Resolver.md).
 
-`Discrete.UnitDelay` also cuts a loop. It runs on `hx.comps::UnitDelay`, and its `loopCut: "u"` marks its incoming link `loopCut`.
+`Discrete.UnitDelay` also breaks a loop. It runs on `kw.cdl.comps::UnitDelay`, and its `loopCut: "u"` marks its incoming link `cdlLoopCut`. The resolver puts a `NumberPre` there.
 
 # Array classes
 
@@ -183,7 +183,7 @@ RealsMultiSum: CdlBlock <cdlClass:"Buildings.Controls.OBC.CDL.Reals.MultiSum", a
 
 The array classes keep their state facts as meta on the spec. Their `CdlClass` instance names the spec as `comp`, with grade `array`.
 
-hx.comps has no comp for `Sort` or the three `TimeTable` classes. No Guideline 36 sequence outside Plants uses them.
+No comp runs `Sort` or the three `TimeTable` classes. No Guideline 36 sequence outside Plants uses them.
 
 # Composed classes
 
@@ -197,11 +197,11 @@ LogicalNand: CdlBlock <cdlClass:"Buildings.Controls.OBC.CDL.Logical.Nand"> {
   u2: hx.comps::StatusBool? <cdlInput, cdlName:"u2", cdlType:"Boolean">
   // Output with false if both inputs are true
   y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"not1.out">
-  and1: hx.comps::And? <cdlInstance, cdlName:"and1", cdlOf:@kw.cdl::cdl-LogicalAnd> {
+  and1: kw.cdl.comps::And? <cdlInstance, cdlName:"and1", cdlOf:@kw.cdl::cdl-LogicalAnd> {
     inA: <link:"u1">
     inB: <link:"u2">
   }
-  not1: hx.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> {
+  not1: kw.cdl.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> {
     in: <link:"and1.out">
   }
 }

@@ -8,7 +8,7 @@ using haystack
 using hxComps
 
 **
-** Expands one instance of a CDL array class onto hx.comps comps that
+** Expands one instance of a CDL array class onto comps that
 ** exist, by its rule:
 **   - reductions (MultiSum, MultiMax, MultiMin, MultiAnd, MultiOr) become a
 **     balanced tree of 4-input comps;
@@ -17,7 +17,7 @@ using hxComps
 **     column;
 **   - routing (the replicators, VectorFilter, ExtractSignal) is wiring and
 **     makes no comp; Extractor is one select comp;
-**   - Sort and the TimeTables refuse by name: no hx.comps comp runs them.
+**   - Sort and the TimeTables refuse by name: no comp runs them.
 ** Every comp it makes carries the instance's path and a `cdlPart`.
 **
 internal class ArrayExpand
@@ -43,13 +43,13 @@ internal class ArrayExpand
     {
       case "Reals.MultiSum":     return ["y": reduceSum(true)]
       case "Integers.MultiSum":  return ["y": reduceSum(false)]
-      case "Reals.MultiMax":     return ["y": reduce("hx.comps::Maximum", keepRule, null)]
-      case "Reals.MultiMin":     return ["y": reduce("hx.comps::Minimum", keepRule, null)]
-      case "Logical.MultiAnd":   return ["y": reduce("hx.comps::And", UnitRule.none, false)]
-      case "Logical.MultiOr":    return ["y": reduce("hx.comps::Or", UnitRule.none, false)]
+      case "Reals.MultiMax":     return ["y": reduce("kw.cdl.comps::Maximum", keepRule, null)]
+      case "Reals.MultiMin":     return ["y": reduce("kw.cdl.comps::Minimum", keepRule, null)]
+      case "Logical.MultiAnd":   return ["y": reduce("kw.cdl.comps::And", UnitRule.none, false)]
+      case "Logical.MultiOr":    return ["y": reduce("kw.cdl.comps::Or", UnitRule.none, false)]
       case "Reals.MatrixGain":   return ["y": matrixGain]
-      case "Reals.MatrixMax":    return ["y": matrixReduce("hx.comps::Maximum", "rowMax")]
-      case "Reals.MatrixMin":    return ["y": matrixReduce("hx.comps::Minimum", "rowMin")]
+      case "Reals.MatrixMax":    return ["y": matrixReduce("kw.cdl.comps::Maximum", "rowMax")]
+      case "Reals.MatrixMin":    return ["y": matrixReduce("kw.cdl.comps::Minimum", "rowMin")]
       case "Routing.RealScalarReplicator":
       case "Routing.IntegerScalarReplicator":
       case "Routing.BooleanScalarReplicator": return ["y": scalarReplicator]
@@ -63,10 +63,10 @@ internal class ArrayExpand
       case "Routing.IntegerExtractSignal":
       case "Routing.BooleanExtractSignal": return ["y": extractSignal]
       case "Routing.RealExtractor":
-      case "Routing.IntegerExtractor":     return ["y": extractor("hx.comps::NumberSelect")]
-      case "Routing.BooleanExtractor":     return ["y": extractor("hx.comps::BoolSelect")]
+      case "Routing.IntegerExtractor":     return ["y": extractor("kw.cdl.comps::NumberSelect")]
+      case "Routing.BooleanExtractor":     return ["y": extractor("kw.cdl.comps::BoolSelect")]
     }
-    throw CdlResolveErr("${a.path}: $cls has no expansion onto hx.comps comps (no comp runs it)")
+    throw CdlResolveErr("${a.path}: $cls has no expansion onto comps (no comp runs it)")
   }
 
   static const Str[] quadIns := ["inA", "inB", "inC", "inD"]
@@ -173,20 +173,20 @@ internal class ArrayExpand
       else if (g == 0f) return
       else if (g == -1f)
       {
-        fc := comp("${base}_neg_${i+1}", "hx.comps::Negative", "neg.${i+1}", UnitRule([["inA", "out"]], null, Str[,], null, Str:Str[:]))
+        fc := comp("${base}_neg_${i+1}", "kw.cdl.comps::Negative", "neg.${i+1}", UnitRule([["inA", "out"]], null, Str[,], null, Str:Str[:]))
         fc.links["inA"] = FlatLink(ep, false)
         leaves.add(Ep(fc.name, "out"))
       }
       else
       {
-        fc := comp("${base}_gain_${i+1}", "hx.comps::Multiply", "gain.${i+1}", UnitRule(Str[][,], "mul", ["inA", "inB"], "out", Str:Str[:]))
+        fc := comp("${base}_gain_${i+1}", "kw.cdl.comps::Multiply", "gain.${i+1}", UnitRule(Str[][,], "mul", ["inA", "inB"], "out", Str:Str[:]))
         fc.links["inA"] = FlatLink(ep, false)
         fc.links["inB"] = FlatLink(constNum("${base}_k${gainName(g)}", g, "k"), false)
         leaves.add(Ep(fc.name, "out"))
       }
     }
     if (leaves.isEmpty) return scalar(constNum("${base}_zero", 0f, "empty"))
-    return scalar(tree(leaves, "hx.comps::Add", "${base}_", "", real ? addRule : UnitRule.none))
+    return scalar(tree(leaves, "kw.cdl.comps::Add", "${base}_", "", real ? addRule : UnitRule.none))
   }
 
   private static Str gainName(Float g) { FlatGraph.flatName(Values.show(g)).replace("-", "m").replace("+", "") }
@@ -209,18 +209,18 @@ internal class ArrayExpand
         if (g == 1f) { terms.add(ep); return }
         if (g == -1f)
         {
-          fc := comp("${base}_r${i+1}_neg_${j+1}", "hx.comps::Negative", "r${i+1}.neg.${j+1}", UnitRule([["inA", "out"]], null, Str[,], null, Str:Str[:]))
+          fc := comp("${base}_r${i+1}_neg_${j+1}", "kw.cdl.comps::Negative", "r${i+1}.neg.${j+1}", UnitRule([["inA", "out"]], null, Str[,], null, Str:Str[:]))
           fc.links["inA"] = FlatLink(ep, false)
           terms.add(Ep(fc.name, "out"))
           return
         }
-        fc := comp("${base}_r${i+1}_gain_${j+1}", "hx.comps::Multiply", "r${i+1}.gain.${j+1}", UnitRule(Str[][,], "mul", ["inA", "inB"], "out", Str:Str[:]))
+        fc := comp("${base}_r${i+1}_gain_${j+1}", "kw.cdl.comps::Multiply", "r${i+1}.gain.${j+1}", UnitRule(Str[][,], "mul", ["inA", "inB"], "out", Str:Str[:]))
         fc.links["inA"] = FlatLink(ep, false)
         fc.links["inB"] = FlatLink(constNum("${base}_k${gainName(g)}", g, "k"), false)
         terms.add(Ep(fc.name, "out"))
       }
       if (terms.isEmpty) eps.add(constNum("${base}_zero", 0f, "zero"))
-      else eps.add(tree(terms, "hx.comps::Add", "${base}_r${i+1}_", "r${i+1}.", addRule))
+      else eps.add(tree(terms, "kw.cdl.comps::Add", "${base}_r${i+1}_", "r${i+1}.", addRule))
     }
     return Sig(eps, [rows.size])
   }

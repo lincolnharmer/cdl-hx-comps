@@ -9,7 +9,7 @@ using haystack
 using hxComps
 
 **
-** Shared helpers: a namespace holding hx.comps and kw.cdl, small composites
+** Shared helpers: a namespace holding the CDL libs, small composites
 ** compiled from source, and a comp space to run a resolved graph in. The
 ** tests need the kw.cdl libs, and the G36 libs for the cases that name them,
 ** on the environment's path.
@@ -19,7 +19,7 @@ abstract class ResolveTestBase : Test
   static const Str header :=
     Str<|pragma: Lib <
            version: "0.0.1"
-           depends: { { lib: "sys" }, { lib: "sys.comp" }, { lib: "hx.comps" }, { lib: "kw.cdl" } }
+           depends: { { lib: "sys" }, { lib: "sys.comp" }, { lib: "hx.comps" }, { lib: "kw.cdl.comps" }, { lib: "kw.cdl" } }
          >
          |>
 

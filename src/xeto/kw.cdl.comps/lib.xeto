@@ -1,0 +1,33 @@
+//
+// Copyright (c) 2027, kW Engineering
+// Licensed under the Academic Free License version 3.0
+//
+// kw.cdl.comps - the comps the CDL libraries need and Haxall 4.0.7 lacks, or
+// has with other behavior. They run beside hx.comps, which stays as it is, and
+// are bound to the Fantom pod cdlComps.
+//
+// Every spec but Pre, BoolPre and NumberPre is taken from a fork of Haxall,
+// github.com/lincolnharmer/haxall, branch hxcomps/08b-proof-varpulse at commit
+// 411b33e5, and the selects from branch hxcomps/fix-select-out-types at commit
+// 20057b14. Those files keep SkyFoundry's copyright and license lines. A spec
+// keeps its hx.comps name there, so a graph moves back to hx.comps by its lib
+// name alone if a Haxall release ever carries the comp.
+//
+// Two rules differ from the fork, because the 4.0.7 engine does:
+//  - Where a doc says a null input sets an output to null, that holds for an
+//    output no link reads. A linked output keeps its value and status, or takes
+//    0 or false with status ok when it has none.
+//  - A loop is broken by a BoolPre or NumberPre, not by a mark on a link.
+// Timer, AccumTimer and FirstOrderHold also follow every cycle, where the fork's
+// refresh once a second. kw.cdl.doc::Comps says more.
+
+pragma: Lib <
+  doc: "The comps the CDL libraries need beside hx.comps, bound to the cdlComps pod"
+  version: "0.8.0"
+  depends: {
+    { lib: "sys" }
+    { lib: "sys.comp" }
+    { lib: "hx.comps" }
+    { lib: "pi" }
+  }
+>

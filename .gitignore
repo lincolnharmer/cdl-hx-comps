@@ -4,3 +4,7 @@ docs/
 # Python bytecode and pytest state from running the generator and its tests.
 __pycache__/
 .pytest_cache/
+
+# A build into the repo, as the readme describes.
+/fan.props
+/lib/

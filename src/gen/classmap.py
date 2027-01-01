@@ -8,10 +8,10 @@
   python -X utf8 src/gen/classmap.py              # check the table and rewrite src/gen/class-map.json
   python -X utf8 src/gen/classmap.py --out DIR    # write class-map.json to DIR
 
-The table is hand-entered in classmap_table.py. Each of kw.cdl's 132 elementary classes is graded against the hx.comps
-comp that runs it. The CDL side is read from the pinned CXF through generate.load_classes. The hx.comps side is read
-from hx_comps_index.json, which hx_comps_index.py writes from the hx.comps Xeto source. The check refuses the table
-unless every connector and parameter is mapped and every named slot exists. Nothing is written when a check fails.
+The table is hand-entered in classmap_table.py. Each of kw.cdl's 132 elementary classes is graded against the comp that
+runs it, of kw.cdl.comps or hx.comps. The CDL side is read from the pinned CXF through generate.load_classes. The comp
+side is read from this repo's src/xeto/kw.cdl.comps and from hx_comps_index.json, which hx_comps_index.py writes from
+the hx.comps Xeto source of Haxall 4.0.7. The check refuses the table unless every connector and parameter is mapped and every named slot exists. Nothing is written when a check fails.
 """
 import argparse
 import json
@@ -24,33 +24,35 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cxf  # noqa: E402
 import generate  # noqa: E402
+import hx_comps_index  # noqa: E402
 from classmap_table import T  # noqa: E402
 
 HX_INDEX = HERE / "hx_comps_index.json"
+CDL_COMPS = HERE.parents[1] / "src/xeto/kw.cdl.comps"
 CLASS_MAP = HERE / "class-map.json"
-BRANCH = 'haxall with pull requests #138 to #152 applied, src/xeto/hx.comps/'
+COMPS_SOURCE = 'src/xeto/kw.cdl.comps of this repo, and src/xeto/hx.comps of haxall v4.0.7'
 COMMON = OrderedDict([
- ('null', 'CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted.'),
+ ('null', 'CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none (NullOut.fan).'),
  ('unary', 'UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out` (UnaryMath.fan onExecute).'),
  ('binary', 'BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault (BinaryMath.fan onExecute).'),
- ('quad', 'QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says (QuadMath.fan:55-60, a bitwise OR in Status.fan:264; math.xeto:83-85). A unit error adds fault.'),
- ('quadLogic', 'QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says (QuadLogic.fan:53-58, a bitwise OR in Status.fan:264; logic.xeto:20-22).'),
+ ('quad', 'QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says (QuadMath.fan:58-63, a bitwise OR in Status.fan:264; math.xeto:74-76). A unit error adds fault.'),
+ ('quadLogic', 'QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says (QuadLogic.fan:56-61, a bitwise OR in Status.fan:264; logic.xeto:21-23).'),
  ('compare', 'Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault (Comparison.fan onExecute).'),
  ('equalUnit', 'Equal is false when the two inputs carry different non-null units (Comparison.fan Equal.eq). CDL Integers carry none, so an Integer that picked up a unit upstream compares unequal.'),
  ('switch', 'ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out` (Switch.fan ValSwitch.onExecute).'),
- ('transientFeed', 'The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved (logic.xeto:75-76).'),
+ ('transientFeed', 'The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved (logic.xeto:73-74).'),
  ('nullHold', 'A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).'),
  ('ownClock', 'Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.'),
- ('sampleGrid', 'Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight (sampling.xeto:10-13). A period shorter than the cycle cannot be met.'),
- ('noDefaultPeriod', 'CDL `samplePeriod` has no default. The comp defaults `period` to 1min (sampling.xeto:62, 124).'),
- ('triggered', 'TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample (triggered.xeto:9-21).'),
- ('pulseOneExecute', 'CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle (logic.xeto:132-135).'),
+ ('sampleGrid', 'Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight (sampling.xeto:11-14). A period shorter than the cycle cannot be met.'),
+ ('noDefaultPeriod', 'CDL `samplePeriod` has no default. The comp defaults `period` to 1min (sampling.xeto:56, 113).'),
+ ('triggered', 'TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample (triggered.xeto:10-22).'),
+ ('pulseOneExecute', 'CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle (logic.xeto:130-133).'),
  ('stall', 'The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.'),
- ('roundRules', 'Round: a null `in` gives null `out` and an invalid `in` gives NaN with its status (math.xeto:187-188).'),
+ ('roundRules', 'Round: a null `in` gives null `out` and an invalid `in` gives NaN with its status (math.xeto:178-179).'),
 ])
 NULL_IS_CDL_DEFAULT = {('RealsLimitSlewRate', 'fallingSlewRate'), ('RealsLimitSlewRate', 'Td'), ('RealsRamp', 'fallingSlewRate'),
                        ('IntegersStage', 'h'), ('LogicalVariablePulse', 'minTruFalHol')}
-NULL_READS = {('RealsRamp', 'Td'): 'raisingSlewRate*10 (continuous.xeto:104-105)'}
+NULL_READS = {('RealsRamp', 'Td'): 'raisingSlewRate*10 (continuous.xeto:105-106)'}
 GRADES = ['native', 'nativeParams', 'const', 'link', 'composite', 'compileTime', 'array', 'none']
 # Every conversion label the table may write, with the code the generator acts on. None: the value rides unchanged
 # (a CDL Integer on a StatusNumber is a whole Number). A label outside this table refuses, so a misspelt conversion
@@ -93,7 +95,7 @@ def slot_fits(cdl_type, kind, slot_type, feed=None, via=None, code=None, enum_sl
     elif feed is not None and feed != 'set':
         types, slots = FEED.get(feed, ()), ('StatusNumber?', 'StatusNumber') if feed == 'hx.comps::NumberConst' else ('StatusBool?', 'StatusBool')
     elif code is not None and code.startswith('enum'):
-        return None if (cdl_type not in generate.XETO_TYPE and enum_slot) else 'an enum conversion needs a CDL enum and an hx.comps enum slot'
+        return None if (cdl_type not in generate.XETO_TYPE and enum_slot) else 'an enum conversion needs a CDL enum and an enum slot'
     elif code in SET:
         types, slots = SET[code] if code is not None else (tuple(SET[None]), SET[None].get(cdl_type, ()))
     else:
@@ -247,11 +249,11 @@ def requires_violations(name, t, c, cslots, hx):
             out.append('%s: requires.writeWhenUnit names %s, which is no parameter set on a slot' % (name, k))
     cg = req.get('compoundGain')
     if cg is not None:
-        comp = hx.get(cg.get('comp', '').split('::')[-1])
+        comp = hx.get(cg.get('comp', ''))
         names = list(cg.get('connectors', {}).values()) + [cg.get('gain'), cg.get('per')] + list(cg.get('zero', [])) \
             + list(cg.get('fixed', {}))
         if comp is None:
-            out.append('%s: requires.compoundGain.comp %s is no hx.comps comp' % (name, cg.get('comp')))
+            out.append('%s: requires.compoundGain.comp %s is no comp' % (name, cg.get('comp')))
         else:
             for s in names:
                 if s not in comp['slots']:
@@ -268,10 +270,10 @@ def requires_violations(name, t, c, cslots, hx):
         via = m.get('via') if isinstance(m, dict) else None
         if k not in inputs or via is None:
             out.append('%s: requires.whenNull.%s names no CDL input reached through a feed' % (name, k))
-        elif 'whenNull' not in hx[via.split('::')[1]]['slots']:
+        elif 'whenNull' not in hx[via]['slots']:
             out.append('%s: requires.whenNull.%s: the feed %s has no whenNull slot' % (name, k, via))
-        elif fixed_fits(v, hx[via.split('::')[1]]['slots']['whenNull']['type'], None):
-            out.append('%s: requires.whenNull.%s: %s' % (name, k, fixed_fits(v, hx[via.split('::')[1]]['slots']['whenNull']['type'], None)))
+        elif fixed_fits(v, hx[via]['slots']['whenNull']['type'], None):
+            out.append('%s: requires.whenNull.%s: %s' % (name, k, fixed_fits(v, hx[via]['slots']['whenNull']['type'], None)))
     return out
 
 
@@ -328,7 +330,15 @@ def g36_counts(classes):
 
 
 def hx_index():
-    return json.loads(HX_INDEX.read_text(encoding="utf-8"))
+    """Every comp spec by qname: hx.comps as the committed index holds it, kw.cdl.comps read from its source here."""
+    libs = {"hx.comps": json.loads(HX_INDEX.read_text(encoding="utf-8")),
+            "kw.cdl.comps": hx_comps_index.index(str(CDL_COMPS))}
+    return {lib + "::" + n: s for lib, specs in libs.items() for n, s in specs.items()}
+
+
+def items_of(hx, comp, slot_type):
+    """The items of an enum a comp's slot is typed with, which its own lib declares; None for any other type."""
+    return hx.get(comp.split("::")[0] + "::" + slot_type.rstrip("?"), {}).get("items")
 
 
 def build(classes, table=None, hx=None):
@@ -339,16 +349,16 @@ def build(classes, table=None, hx=None):
     counts = g36_counts(classes)
 
     def hx_type(comp, slot):
-        return hx[comp.split('::')[1]]['slots'][slot]['type']
+        return hx[comp]['slots'][slot]['type']
 
     def hx_default(comp, slot):
-        raw = hx[comp.split('::')[1]]['slots'][slot]['raw']
+        raw = hx[comp]['slots'][slot]['raw']
         rest = re.sub(r'^\w+:\s*[\w:?]+\s*', '', raw)
         rest = re.sub(r'^<[^>]*>\s*', '', rest).strip()
         return rest.strip('"') if rest else None
 
     def hx_loc(comp, slot=None):
-        c = hx[comp.split('::')[1]]
+        c = hx[comp]
         if slot is None:
             return '%s:%d' % (c['file'], c['line'])
         s = c['slots'][slot]
@@ -375,10 +385,10 @@ def build(classes, table=None, hx=None):
         defaultsToWrite = OrderedDict()
         if g in ('native', 'nativeParams', 'const'):
             comp = t['comp']
-            if comp.split('::')[1] not in hx:
+            if comp not in hx:
                 errors.append('%s: no comp %s' % (name, comp))
                 continue
-            cslots = hx[comp.split('::')[1]]['slots']
+            cslots = hx[comp]['slots']
             cdl_conn = {k for k, s in c['slots'].items() if s['kind'] in ('input', 'output')}
             cdl_par = {k for k, s in c['slots'].items() if s['kind'] == 'param'}
             if set(t['connectors']) != cdl_conn:
@@ -394,9 +404,8 @@ def build(classes, table=None, hx=None):
                 if why:
                     errors.append('%s: connector %s -> %s: %s' % (name, k, slot, why))
                 if isinstance(v, dict):
-                    via = v['via'].split('::')[1]
-                    if via not in hx:
-                        errors.append('%s: no via comp %s' % (name, via))
+                    if v['via'] not in hx:
+                        errors.append('%s: no via comp %s' % (name, v['via']))
                     conns[k] = OrderedDict([('slot', slot), ('via', v['via']), ('slotType', hx_type(comp, slot)), ('at', hx_loc(comp, slot))])
                 else:
                     conns[k] = slot
@@ -406,7 +415,7 @@ def build(classes, table=None, hx=None):
                 if slot not in cslots:
                     errors.append('%s: comp %s has no slot %s' % (name, comp, slot)); continue
                 feed = v['feed']
-                if feed != 'set' and feed.split('::')[1] not in hx:
+                if feed != 'set' and feed not in hx:
                     errors.append('%s: no feed comp %s' % (name, feed))
                 cdef = s['default'] if s['default'] is not None else s['cdlDefault']
                 hdef = hx_default(comp, slot) if feed == 'set' else None
@@ -418,7 +427,7 @@ def build(classes, table=None, hx=None):
                 code = CONVERT.get(v.get('convert'))
                 stype = hx_type(comp, slot)
                 why = slot_fits(s['cdlType'], 'param', stype, feed=feed, code=code,
-                                enum_slot='items' in hx.get(stype.rstrip('?'), {}), const=g == 'const')
+                                enum_slot=items_of(hx, comp, stype) is not None, const=g == 'const')
                 if why:
                     errors.append('%s: param %s -> %s: %s' % (name, k, slot, why))
                 p['cdlDefault'] = cdef
@@ -446,7 +455,7 @@ def build(classes, table=None, hx=None):
                     errors.append('%s: no fixed slot %s' % (name, fs))
                     continue
                 ftype = hx_type(comp, fs)
-                why = fixed_fits(fv, ftype, hx.get(ftype.rstrip('?'), {}).get('items'))
+                why = fixed_fits(fv, ftype, items_of(hx, comp, ftype))
                 if why:
                     errors.append('%s: fixed %s: %s' % (name, fs, why))
             for us in t['unused']:
@@ -519,8 +528,8 @@ def build(classes, table=None, hx=None):
                 e[f] = t[f]
         e['g36TextRefs'] = counts.get(c['cdlClass'], 0)
         ev = []
-        if t['comp'] and t['comp'].startswith('hx.comps::'):
-            ev.append('hx.comps ' + hx_loc(t['comp']))
+        if t['comp'] in hx:
+            ev.append(t['comp'].split('::')[0] + ' ' + hx_loc(t['comp']))
         ev += t['ev']
         e['evidence'] = ev
         classes_out[name] = e
@@ -528,7 +537,7 @@ def build(classes, table=None, hx=None):
         return None, errors
     doc = OrderedDict()
     doc['schema'] = 'kw.cdl class-to-comp table. classmap.py checks classmap_table.py and writes this file.'
-    doc['hxCompsSource'] = BRANCH
+    doc['compsSource'] = COMPS_SOURCE
     doc['kwCdlSource'] = 'the pinned CXF, MBL 14.0.0 (ad48324b) via modelica-json 5460add3'
     doc['commonNotes'] = COMMON
     doc['counts'] = OrderedDict((g, sum(1 for e in classes_out.values() if e['grade'] == g)) for g in GRADES)

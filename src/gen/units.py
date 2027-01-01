@@ -19,7 +19,7 @@ conflict: two different units joined into one group make a conflict, and a confl
 input groups to its output group, and a conflict in gives a conflict out, so the fixpoint does not depend on order.
 
 Beyond the forward rules, an op of two inputs also solves backward where the arithmetic fixes the answer: Add and
-Subtract need one unit on both inputs (hx.comps faults otherwise), so a literal added to a temperature is a
+Subtract need one unit on both inputs (the comps fault otherwise), so a literal added to a temperature is a
 temperature difference; and a Multiply or Divide whose output and one input are known gives the other input's unit,
 so a gain between two values of one unit is dimensionless. Only a kelvin has an offset, so only a temperature's
 absolute or difference matters to a conversion; two units that differ only in that, for any other symbol, join as a
@@ -239,25 +239,25 @@ class Model:
         return v, None
 
 
-# What each comp wants, read from the hx.comps source hx_comps_index.json was written from:
+# What each comp wants, read from src/xeto/kw.cdl.comps and src/fan/cdlComps:
 #   - Number arithmetic (src/core/haystack/fan/Number.fan:319-327 plusUnit, :335-345 minusUnit): K plus K is K, K
 #     minus K is K, and K plus ΔK throws UnitErr. Only °F and °C have a delta unit there (Δ°F, Δ°C). So a temperature
 #     difference meeting a K signal must itself be written K.
-#   - The comparator deadband, CDL h (src/ext/hxComps/fan/logic/ComparisonHys.fan:81-88 isFault): it fits when its
+#   - The comparator deadband, CDL h (src/fan/cdlComps/fan/logic/ComparisonHys.fan:85-92 isFault): it fits when its
 #     unit equals inB's or Number.minusUnit(inB, inB), which is K for K. A ΔK deadband against a K threshold faults,
 #     so the deadband is written K and recorded as a difference.
-#   - Hysteresis uLow and uHigh (src/ext/hxComps/fan/logic/Hysteresis.fan:70-73 fits): equal units or unitless, no
+#   - Hysteresis uLow and uHigh (src/fan/cdlComps/fan/logic/Hysteresis.fan:74-77 fits): equal units or unitless, no
 #     conversion. They are absolute values in the unit of `in`, written K for a temperature, so a °F `in` faults.
-#   - Limiter uMax and uMin, and Line's axes (src/xeto/hx.comps/math.xeto:120-160): converted to the unit of `in`,
+#   - Limiter uMax and uMin, and Line's axes (src/xeto/kw.cdl.comps/math.xeto:111-151): converted to the unit of `in`,
 #     an offset included. An absolute K literal there is right against any temperature unit. A difference would be
 #     converted with the offset too, and so come out wrong; none of the 72 Limiter and Line children of the G36 libs
 #     at MBL 14.0.0 carries one.
-#   - CdlPid k, r, yMax, yMin, xiStart, ydStart and yReset (src/xeto/hx.comps/util.xeto:197-218): Float slots, which
+#   - CdlPid k, r, yMax, yMin, xiStart, ydStart and yReset (src/xeto/kw.cdl.comps/util.xeto:72-93): Float slots, which
 #     carry no unit. r is the error scale, a difference in the unit of u_s; it is recorded in cdlLiteralUnits and
 #     cdlLiteralDelta only, and a missed conversion is a departure the comp cannot catch (the RealsPid rows say so).
 def written_symbol(unit):
-    """The unit suffix a literal is written with on an hx.comps slot, or None for a dimensionless value. A
-    temperature is written in K whether it is absolute or a difference: hx.comps takes K minus K as K
+    """The unit suffix a literal is written with on a comp slot, or None for a dimensionless value. A
+    temperature is written in K whether it is absolute or a difference: the comps take K minus K as K
     (haystack Number.minusUnit) and refuses K plus ΔK, so a ΔK literal would fault in Add, Subtract and the
     comparator deadbands. Whether it is a difference is recorded beside it in cdlLiteralDelta."""
     if unit is None or unit[0] == "1":

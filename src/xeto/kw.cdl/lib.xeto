@@ -3,7 +3,7 @@
 // Licensed under the Academic Free License version 3.0
 //
 // kw.cdl - the Control Description Language block set of ANSI/ASHRAE 231-2026,
-// Clause 7, on hx.comps. A CDL elementary class is the hx.comps comp that
+// Clause 7, on the comps of hx.comps and kw.cdl.comps. A CDL elementary class is the comp that
 // runs it. The CdlClass instance named @cdl-<class> records which comp that
 // is and what CDL calls its connectors and parameters (classes.xeto). The lib
 // also holds the CDL meta, the CDL enumerations, the block base CdlBlock, the
@@ -16,7 +16,7 @@
 // Library, its reference implementation, through modelica-json. CXF carries
 // no MBL version, so the version is pinned (MBL 14.0.0, commit ad48324b,
 // through modelica-json 5460add3) and named in every generated header. The
-// comps are hx.comps with the additions of haxall pull requests #138 to #152.
+// comps are those of hx.comps in Haxall 4.0.7 and of kw.cdl.comps.
 // MBL's names, descriptions and defaults are redistributed under MBL's
 // license, reproduced in NOTICE.
 //
@@ -24,12 +24,13 @@
 // project-scope enable of an hxSysOnly lib.
 
 pragma: Lib <
-  doc: "The ANSI/ASHRAE 231-2026 Clause 7 elementary block set on hx.comps: the CDL meta, the CDL enumerations, the block base, and one CdlClass instance per class naming the comp that runs it"
+  doc: "The ANSI/ASHRAE 231-2026 Clause 7 elementary block set on hx.comps and kw.cdl.comps: the CDL meta, the CDL enumerations, the block base, and one CdlClass instance per class naming the comp that runs it"
   version: "0.8.0"
   depends: {
     { lib: "sys" }
     { lib: "sys.comp" }
     { lib: "hx.comps" }
+    { lib: "kw.cdl.comps" }
   }
   publish: {"/NOTICE"}
 >

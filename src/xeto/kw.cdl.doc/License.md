@@ -21,4 +21,6 @@ The specs carry Clause 7 numbers and, where Clause 7 spells a class differently 
 
 # Project Haystack and Haxall
 
-The libraries name Project Haystack point specs and `hx.comps` comps by qname. They copy no text from either. Project Haystack's Xeto libraries and Haxall are themselves licensed under the Academic Free License version 3.0.
+`kw.cdl.comps` and its pod `cdlComps` hold files taken from a fork of Haxall. Each one keeps SkyFoundry's copyright line and the AFL 3.0 notice. [Comps](Comps.md#where-they-come-from) names the fork and the commits.
+
+The other libraries name Project Haystack point specs and `hx.comps` comps by qname, and copy no text from either. Project Haystack's Xeto libraries and Haxall are themselves licensed under the Academic Free License version 3.0.

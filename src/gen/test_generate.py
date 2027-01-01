@@ -284,7 +284,7 @@ def _kw_cdl_specs():
 def _generated_classes():
     # The round trip covers every generated class: each CDL elementary class kw.cdl carries a spec for
     # (the 28 array classes and the 4 composed ones) and every G36 composite the three G36 libs carry (116 on MBL
-    # 14.0.0), read from the checked-in files. The other elementary classes have no spec since they run as hx.comps
+    # 14.0.0), read from the checked-in files. The other elementary classes have no spec since they run as
     # comps; test_classmap.py covers them.
     return _kw_cdl_specs() + _g36_generated("composite")
 
@@ -786,7 +786,7 @@ def test_a_connector_or_parameter_with_no_cdl_unit_carries_no_unit_meta(regen):
 @pytest.mark.inputs
 def test_reals_add_connectors_stay_unit_free():
     """The named case of the test above. Red when RealsAdd's u1, u2 or y (one block for every quantity) carries
-    unit or unitless. The class runs as hx.comps::Add and has no kw.cdl spec, so this renders the CDL model of it
+    unit or unitless. The class runs as kw.cdl.comps::Add and has no kw.cdl spec, so this renders the CDL model of it
     on its own."""
     out = generate.render(generate.load_classes(SRC), [OBC + "CDL.Reals.Add"],
                           json.loads((HERE / "stamp.json").read_text(encoding="utf-8")), "t")
@@ -2443,7 +2443,7 @@ def test_a_link_into_one_element_of_a_vectorized_instance_unrolls_it_in_both_for
     for i, a in ((1, "a1"), (2, "a2"), (3, "a3")):
         assert re.search(r'(?m)^  mul_%d: \S+ <cdlInstance, cdlName:"mul\[%d\]"> \{\n    u1: <link:"%s">\n'
                          r'    u2: <link:"v\[%d\]">\n  \}' % (i, i, a, i), p), p
-        assert re.search(r'(?m)^  mul_%d: hx\.comps::Multiply\? <cdlInstance, cdlName:"mul\[%d\]", '
+        assert re.search(r'(?m)^  mul_%d: kw\.cdl\.comps::Multiply\? <cdlInstance, cdlName:"mul\[%d\]", '
                          r'cdlOf:@kw\.cdl::cdl-RealsMultiply> \{\n    inA: <link:"%s">\n    inB: <link:"v\[%d\]">\n  \}'
                          % (i, i, a, i), h), h
     assert re.search(r'^  y1: .*link:"mul_1\.y"', p, re.M) and re.search(r'^  y1: .*link:"mul_1\.out"', h, re.M)
@@ -2764,7 +2764,7 @@ def test_a_vectorized_instance_a_whole_vector_connect_joins_to_an_unrolled_one_u
     for i in (1, 2):
         assert re.search(r'(?m)^  gai_%d: \S+ <cdlInstance, cdlName:"gai\[%d\]", cdlBind:\{k:"%s"\}> \{\n'
                          r'    u: <link:"sub1_%d\.y">' % (i, i, ("1.5", "2")[i - 1], i), plain), plain
-        assert re.search(r'(?ms)^  gai_%d: hx\.comps::Multiply\? .*?\n  \}' % i, hx) and \
+        assert re.search(r'(?ms)^  gai_%d: kw\.cdl\.comps::Multiply\? .*?\n  \}' % i, hx) and \
             '<link:"sub1_%d.out">' % i in re.search(r'(?ms)^  gai_%d: .*?\n  \}' % i, hx).group(0), hx
 
 
@@ -2843,7 +2843,7 @@ def test_an_element_source_of_an_unrolled_instance_moves_and_a_source_only_insta
     assert re.search(r'^  y1: .*link:"sub1_1\.y"', plain, re.M) and re.search(r'^  y1: .*link:"sub1_1\.out"', hx, re.M)
     assert re.search(r'^  y2: .*link:"gai\[2\]\.y"', plain, re.M)
     assert re.search(r'^  y2: .*link:"gai\[2\]\.out"', hx, re.M)
-    assert re.search(r'(?m)^  gai: hx\.comps::Multiply\? <[^\n]*cdlArraySize', hx), hx
+    assert re.search(r'(?m)^  gai: kw\.cdl\.comps::Multiply\? <[^\n]*cdlArraySize', hx), hx
 
 
 @pytest.mark.parametrize("k,size,extra,why", [

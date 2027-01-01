@@ -3,14 +3,14 @@
 // Licensed under the Academic Free License version 3.0
 //
 // A semantic anchor for the class-to-comp table that does not share the table's own reading of the comps: for one
-// representative class of each family, set the CDL inputs and parameters on the hx.comps comp through the mapping
+// representative class of each family, set the CDL inputs and parameters on the comp through the mapping
 // in class-map.json, execute it, read the CDL outputs back through the mapping, and compare them with the value the
 // CDL equation gives. The expected values are written here from the CDL equations, not from the table, so a swapped
 // u1 and u2 on Subtract, or inTrue and inFalse on a switch, fails.
 //
 //   fan src/gen/comp_semantics.fan <class-map.json>
 //
-// Needs a Haxall whose hx.comps carries the comps the table names (haxall pull requests #138 to #152). Prints one
+// Needs Haxall 4.0.7 with kw.cdl.comps and its pod cdlComps on the path. Prints one
 // line per case and "SEMANTICS PASS" or "SEMANTICS FAIL n"; exits 1 on any failure.
 //
 using concurrent
@@ -18,6 +18,7 @@ using util
 using xeto
 using haystack
 using hxComps
+using cdlComps::PidControllerType
 
 class SemCx : CompContext
 {
@@ -87,7 +88,7 @@ class CompSemantics
   {
     map := JsonInStream(File.os(args.first).in).readJson as Str:Obj?
     rows := map["classes"] as Str:Obj?
-    ns := XetoEnv.cur.resolveNamespace(["hx.comps"])
+    ns := XetoEnv.cur.resolveNamespace(["kw.cdl.comps"])
     cs := CompSpace(ns).install.load(Folder()).start
     cx := SemCx(DateTime.fromIso("2026-10-31T12:00:00Z"))
     Actor.locals[ActorContext.actorLocalsKey] = cx

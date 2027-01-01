@@ -31,9 +31,9 @@ def test_the_repo_has_no_lib_violation():
 
 def test_the_g36_libs_depend_on_hx_comps_kw_cdl_and_the_ph_point_libs():
     # Wrong behavior caught: a dependency set other than the intended one, so a G36 lib that names a ph point spec or
-    # an hx.comps comp fails to load, or kw.cdl reaches past hx.comps.
-    assert generate.OPEN_DEPENDS["kw.cdl"] == ("sys", "sys.comp", "hx.comps")
-    want = ("sys", "sys.comp", "hx.comps", "kw.cdl", "ph", "ph.points", "ph.points.x")
+    # a comp fails to load, or kw.cdl reaches past hx.comps and kw.cdl.comps.
+    assert generate.OPEN_DEPENDS["kw.cdl"] == ("sys", "sys.comp", "hx.comps", "kw.cdl.comps")
+    want = ("sys", "sys.comp", "hx.comps", "kw.cdl.comps", "kw.cdl", "ph", "ph.points", "ph.points.x")
     assert generate.OPEN_DEPENDS["kw.cdl.g36.common"] == want
     for lib in ("kw.cdl.g36.ahu", "kw.cdl.g36.terminal"):
         assert generate.OPEN_DEPENDS[lib] == want + ("kw.cdl.g36.common",)
@@ -267,11 +267,11 @@ def test_an_unclosed_spec_mixin_is_refused(tree):
 
 # The generated libs' vocabulary, frozen. The plants use a synthetic name: the freeze refuses any tag it does not list.
 
-def test_the_generated_vocabulary_is_kw_cdls_64_tags_and_none_in_g36():
+def test_the_generated_vocabulary_is_kw_cdls_65_tags_and_none_in_g36():
     # Wrong behavior caught: the freeze covering fewer libs than the generator writes, or pinned to other tags than
     # the ones kw.cdl/meta.xeto declares today.
     assert set(check_open_libs.OPEN_META) == set(generate.OPEN_LIBS)
-    assert len(check_open_libs.OPEN_META["kw.cdl"]) == 64 == len(set(check_open_libs.OPEN_META["kw.cdl"]))
+    assert len(check_open_libs.OPEN_META["kw.cdl"]) == 65 == len(set(check_open_libs.OPEN_META["kw.cdl"]))
     assert check_open_libs.meta_tags(LIBS / "kw.cdl", "kw.cdl")[0] == set(check_open_libs.OPEN_META["kw.cdl"])
     for lib in generate.G36_LIBS:
         assert check_open_libs.OPEN_META[lib] == ()
@@ -297,6 +297,8 @@ def test_a_dropped_generated_tag_is_refused(tree):
 
 @pytest.mark.parametrize("plant, want", [
     ("hx.comps::NoSuchComp", "names hx.comps::NoSuchComp, which hx.comps does not declare"),
+    ("hx.comps::CdlPid", "names hx.comps::CdlPid, which hx.comps does not declare"),
+    ("kw.cdl.comps::NoSuchComp", "names kw.cdl.comps::NoSuchComp, which kw.cdl.comps does not declare"),
     ("ph.points.x::OutsideAirTempSensr", "names ph.points.x::OutsideAirTempSensr, which ph.points.x does not declare"),
     ("sys.comp::NoSuchSpec", "names sys.comp::NoSuchSpec, which sys.comp does not declare"),
     ("acme.ontology::Ahu", "names acme.ontology::Ahu, and acme.ontology is outside its depends"),
@@ -309,6 +311,17 @@ def test_a_qualified_name_its_depends_do_not_declare_is_refused(tree, plant, wan
     f.write_text(f.read_text(encoding="utf-8") + "\nAcmeProbe: kw.cdl::CdlBlock <cdlClass:\"Buildings.X\"> {\n  p: %s?\n}\n"
                  % plant, encoding="utf-8", newline="\n")
     assert any(want in b for b in check_open_libs.violations(tree))
+
+
+def test_a_comps_file_without_its_license_lines_is_refused(tree):
+    # Wrong behavior caught: a file taken from Haxall that lost SkyFoundry's copyright and license lines.
+    f = tree / "kw.cdl.comps" / "timer.xeto"
+    text = f.read_text(encoding="utf-8")
+    line = "// Copyright (c) 2025, SkyFoundry LLC\n"
+    assert line in text
+    f.write_text(text.replace(line, "", 1), encoding="utf-8", newline="\n")
+    assert ("kw.cdl.comps/timer.xeto: no AFL-3.0 licensing notice under a copyright line"
+            in check_open_libs.violations(tree))
 
 
 @pytest.mark.skipif(not os.environ.get("HAYSTACK_XETO_SRC"),

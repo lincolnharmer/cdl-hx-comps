@@ -162,7 +162,7 @@ def test_the_requirements_of_the_class_map_are_applied(mapped):
     cou = spec_block(text.replace("TestRequirements:", "X:"), "X")
     assert '  cou_reset: hx.comps::BoolConst? <cdlFeed:"cou.reset"> {\n    out: hx.comps::StatusBool { val: "false" }' in cou
     assert '    reset: <link:"cou_reset.out">' in cou
-    assert '    in: <link:"u", loopCut>' in cou                       # the UnitDelay's input
+    assert '    in: <link:"u", cdlLoopCut>' in cou                       # the UnitDelay's input
     assert '  der_k: hx.comps::StatusNumberToNumber? <cdlFeed:"der.k"> {\n    in: <link:"u">\n    whenNull: 1' in cou
     assert '  der_T: hx.comps::StatusNumberToNumber? <cdlFeed:"der.T"> {\n    in: <link:"u">\n    whenNull: 1' in cou
     assert '    timeConst: <link:"der_T.out">' in cou
@@ -182,7 +182,7 @@ def test_seconds_and_fixed_slots_are_written_with_their_unit_and_value():
     # both back unchanged, so `onDelay: 180` or a TrueDelay with no `offDelay` (a 1sec delay on every fall) shipped.
     text = g36_text()
     assert re.search(r'(?m)^    onDelay: 180sec$', text)
-    delays = re.findall(r'(?ms)^  \w+: hx\.comps::BoolDelay\? <.*?^  \}$', text)
+    delays = re.findall(r'(?ms)^  \w+: kw\.cdl\.comps::BoolDelay\? <.*?^  \}$', text)
     assert delays and all("    offDelay: 0sec" in d for d in delays)
     with pytest.raises(cxf.CxfError, match="without its unit"):
         hxemit._unconvert("180", "sec", "Real")
@@ -201,12 +201,12 @@ def test_the_round_trip_refuses_a_dropped_fixed_slot(mapped):
 
 
 def test_pre_becomes_a_loop_cut_link_through_a_wire_record():
-    # Wrong behavior caught: Logical.Pre emitted as a comp, dropped with its link, or linked without loopCut, so
+    # Wrong behavior caught: Logical.Pre emitted as a comp, dropped with its link, or linked without cdlLoopCut, so
     # ReliefFanGroup's feedback loop reads this cycle's value or sorts by creation order.
     block = spec_block((LIBS / "kw.cdl.g36.ahu/g36.xeto").read_text(encoding="utf-8"),
                        "AhusMultiZoneVavSetPointsReliefFanGroup")
     assert 'pre: kw.cdl::CdlWire? <cdlInstance, cdlName:"pre", cdlOf:@kw.cdl::cdl-LogicalPre, cdlBind:{pre_u_start:"true"}, cdlFinalBind:"pre_u_start">' in block
-    assert '    inB: <link:"not1.out", loopCut, cdlLinkVia:"pre">' in block
+    assert '    inB: <link:"not1.out", cdlLoopCut, cdlLinkVia:"pre">' in block
 
 
 def test_integer_to_real_is_a_plain_link_through_a_wire_record():
@@ -262,7 +262,7 @@ def test_every_vectorized_instance_carries_its_size():
     sized = re.findall(r'(?m)^  \w+: \S+ <cdlInstance, [^\n]*cdlArraySize:"([^"]+)"', text)
     assert len(sized) == 113
     block = spec_block(text, "ZoneGroupsGroupStatus")
-    assert re.search(r'(?m)^  booToInt: hx\.comps::NumberSwitch\? <cdlInstance, cdlName:"booToInt", [^\n]*cdlArraySize:"\(nGroZon\)"', block)
+    assert re.search(r'(?m)^  booToInt: kw\.cdl\.comps::NumberSwitch\? <cdlInstance, cdlName:"booToInt", [^\n]*cdlArraySize:"\(nGroZon\)"', block)
 
 
 # ---- point meta ----
@@ -332,12 +332,12 @@ def test_the_refused_classes_are_the_five_with_no_comp_and_no_g36_use(mapped):
 def test_the_four_composed_classes_wire_comps_as_their_compositions_say():
     blocks = (LIBS / "kw.cdl/blocks.xeto").read_text(encoding="utf-8")
     nand = spec_block(blocks, "LogicalNand")
-    assert 'and1: hx.comps::And? <cdlInstance, cdlName:"and1", cdlOf:@kw.cdl::cdl-LogicalAnd> {\n    inA: <link:"u1">\n    inB: <link:"u2">' in nand
-    assert 'not1: hx.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> {\n    in: <link:"and1.out">' in nand
+    assert 'and1: kw.cdl.comps::And? <cdlInstance, cdlName:"and1", cdlOf:@kw.cdl::cdl-LogicalAnd> {\n    inA: <link:"u1">\n    inB: <link:"u2">' in nand
+    assert 'not1: kw.cdl.comps::Not? <cdlInstance, cdlName:"not1", cdlOf:@kw.cdl::cdl-LogicalNot> {\n    in: <link:"and1.out">' in nand
     assert 'y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"not1.out">' in nand
     pulse = spec_block(blocks, "RealsSourcesPulse")
-    assert 'booTo: hx.comps::NumberSwitch? <cdlInstance, cdlName:"booTo", cdlOf:@kw.cdl::cdl-ConversionsBooleanToReal, cdlBind:{realFalse:"offset", realTrue:"offset+amplitude"}>' in pulse
-    assert 'pul: hx.comps::BoolPulse? <cdlInstance, cdlName:"pul", cdlOf:@kw.cdl::cdl-LogicalSourcesPulse, cdlBind:{period:"period", shift:"shift", width:"width"}>' in pulse
+    assert 'booTo: kw.cdl.comps::NumberSwitch? <cdlInstance, cdlName:"booTo", cdlOf:@kw.cdl::cdl-ConversionsBooleanToReal, cdlBind:{realFalse:"offset", realTrue:"offset+amplitude"}>' in pulse
+    assert 'pul: kw.cdl.comps::BoolPulse? <cdlInstance, cdlName:"pul", cdlOf:@kw.cdl::cdl-LogicalSourcesPulse, cdlBind:{period:"period", shift:"shift", width:"width"}>' in pulse
     assert '    inSwitch: <link:"pul.out">' in pulse
     g36 = g36_text()
     assert re.search(r'(?m)^  \w+: kw\.cdl::LogicalNor\? <cdlInstance, [^\n]*cdlOf:@kw\.cdl::cdl-LogicalNor', g36)
@@ -351,7 +351,7 @@ def test_the_timer_departure_and_the_requirements_reach_the_cdlclass_instances()
     assert 'loopCut: "u"' in instance(text, "cdl-DiscreteUnitDelay")
     assert "whenNull: {k:1, t:1}" in instance(text, "cdl-RealsDerivative")
     pre = instance(text, "cdl-LogicalPre")
-    assert 'grade: "link"' in pre and 'loopCut: "u"' in pre and "first cycle" in pre
+    assert 'grade: "link"' in pre and 'loopCut: "u"' in pre and "previous cycle" in pre
 
 
 # Words a generated or published comment must not carry: process citations and the generator's own paths. MBL's
@@ -422,7 +422,7 @@ def test_with_no_guard_holding_at_the_defaults_no_driver_is_primary(mapped):
 
 DEPARTURES = {   # differences the class map's notes record, which the published departures must carry
     "RealsPid": "response depends on the cycle length",
-    "LogicalTimer": "refreshes once a second",
+    "LogicalTimer": "refreshes every cycle",
     "RealsLine": "where MBL warns",
     "DiscreteFirstOrderHold": "off CDL by up to one cycle",
     "RealsMovingAverage": "first seconds differ slightly",
@@ -433,7 +433,7 @@ DEPARTURES = {   # differences the class map's notes record, which the published
 @pytest.mark.parametrize("cls, phrase", sorted(DEPARTURES.items()))
 def test_every_recorded_difference_reaches_the_published_departures(cls, phrase):
     # Wrong behavior caught: departures claimed complete while listing only Pre and Timer, so a reader of the
-    # library missed the cycle-dependent PID, the stepping Timer, the faulting Line and the rest.
+    # library missed the cycle-dependent PID, the cycle-stepped Timer, the faulting Line and the rest.
     block = instance(classes_text(), "cdl-" + cls)
     deps = re.search(r"(?m)^  departures: \{(.*)\}$", block)
     assert deps is not None and phrase in deps.group(1), cls
@@ -466,7 +466,7 @@ def test_a_gain_in_a_unit_the_database_lacks_runs_on_a_line_whose_output_carries
     text = (LIBS / "kw.cdl.g36.common/g36.xeto").read_text(encoding="utf-8")
     block = re.search(r"(?ms)^GenericTimeSuppression: .*?^\}$", text).group(0)
     gai = re.search(r"(?ms)^  gai: (\S+)\? <([^\n]*)> \{\n(.*?)\n  \}", block)
-    assert gai.group(1) == "hx.comps::Line", gai.group(0)
+    assert gai.group(1) == "kw.cdl.comps::Line", gai.group(0)
     assert 'cdlCompoundGain:{unit:"s/K", gain:"inF2", per:"inX2", perGroup:"u"}' in gai.group(2), gai.group(2)
     body = gai.group(3)
     for line in ('    inF2: <link:"gai_k.out">', '    in: <link:"abs2.out">', '    inX2: <link:"gai_inX2.out">',

@@ -100,10 +100,10 @@ G36_LIBS = {"kw.cdl.g36.common": ("Generic", "Types", "ThermalZones", "Ventilati
 OPEN_LIBS = ("kw.cdl",) + tuple(G36_LIBS)
 # What each open lib may depend on: the CDL model, and common for ahu and terminal. Nothing else.
 # test_open_libs.py reads every lib.xeto in the repo against this.
-# kw.cdl depends on hx.comps, since a CDL elementary class is an hx.comps comp. The G36 libs also name Project
+# kw.cdl depends on hx.comps and kw.cdl.comps, which hold the comps that run CDL. The G36 libs also name Project
 # Haystack point specs, so they depend on ph, ph.points and ph.points.x.
-G36_DEPENDS = ("sys", "sys.comp", "hx.comps", "kw.cdl", "ph", "ph.points", "ph.points.x")
-OPEN_DEPENDS = {"kw.cdl": ("sys", "sys.comp", "hx.comps"),
+G36_DEPENDS = ("sys", "sys.comp", "hx.comps", "kw.cdl.comps", "kw.cdl", "ph", "ph.points", "ph.points.x")
+OPEN_DEPENDS = {"kw.cdl": ("sys", "sys.comp", "hx.comps", "kw.cdl.comps"),
                 "kw.cdl.g36.common": G36_DEPENDS,
                 "kw.cdl.g36.ahu": G36_DEPENDS + ("kw.cdl.g36.common",),
                 "kw.cdl.g36.terminal": G36_DEPENDS + ("kw.cdl.g36.common",)}
@@ -2206,15 +2206,15 @@ AFL_NOTICE = "// Licensed under the Academic Free License version 3.0"
 # Each open lib's pragma: its doc and version. Its depends are OPEN_DEPENDS[lib]. render_pragma is the one writer of
 # the pragma, so check_open_libs.py can accept a lib.xeto only in exactly this form.
 LIB_PRAGMAS = {
-    "kw.cdl": ("The ANSI/ASHRAE 231-2026 Clause 7 elementary block set on hx.comps: the CDL meta, the CDL "
+    "kw.cdl": ("The ANSI/ASHRAE 231-2026 Clause 7 elementary block set on hx.comps and kw.cdl.comps: the CDL meta, the CDL "
                "enumerations, the block base, and one CdlClass instance per class naming the comp that runs it", "0.8.0"),
     "kw.cdl.g36.common": ("The Generic, Types, ThermalZones, VentilationZones and ZoneGroups packages of LBNL's "
                           "Guideline 36 sample library, generated from the Modelica Buildings Library and wired from "
-                          "hx.comps comps", "0.8.0"),
+                          "hx.comps and kw.cdl.comps comps", "0.8.0"),
     "kw.cdl.g36.ahu": ("The AHUs and FanCoilUnits packages of LBNL's Guideline 36 sample library, generated from the "
-                       "Modelica Buildings Library and wired from hx.comps comps", "0.8.0"),
+                       "Modelica Buildings Library and wired from hx.comps and kw.cdl.comps comps", "0.8.0"),
     "kw.cdl.g36.terminal": ("The TerminalUnits package of LBNL's Guideline 36 sample library, generated from the "
-                            "Modelica Buildings Library and wired from hx.comps comps", "0.8.0"),
+                            "Modelica Buildings Library and wired from hx.comps and kw.cdl.comps comps", "0.8.0"),
 }
 PRAGMA_LINE = "pragma: Lib <"
 

@@ -6,7 +6,7 @@ under the Academic Free License version 3.0. That license does not change MBL's 
 from it.
 
 hx_comps_index.json, xeto_names.json, ph_tags.json and ph_point_units.json record spec names, tag names and units
-from Haxall's hx.comps library and Project Haystack's xeto libraries, both licensed under the Academic Free License
+from Haxall's hx.comps library, version 4.0.7, and Project Haystack's xeto libraries, both licensed under the Academic Free License
 version 3.0.
 
 License

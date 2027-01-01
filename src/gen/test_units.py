@@ -203,7 +203,7 @@ def test_every_pid_whose_setpoint_carries_a_unit_records_its_error_scale():
                 continue
             checked += 1
             block = spec_block(text, generate.spec_name(p, generate.G36_PREFIX))
-            line = re.search(r"(?ms)^  %s: hx\.comps::CdlPid\? <([^\n]*)> \{\n(.*?)^  \}" % inst.name, block)
+            line = re.search(r"(?ms)^  %s: kw\.cdl\.comps::CdlPid\? <([^\n]*)> \{\n(.*?)^  \}" % inst.name, block)
             assert line, (p, inst.name)
             assert 'r:"%s"' % us[0] in line.group(1), (p, inst.name, us)
             assert re.search(r'cdlLiteralDelta:"(?:[^"]*,)?r[,"]', line.group(1)), (p, inst.name)

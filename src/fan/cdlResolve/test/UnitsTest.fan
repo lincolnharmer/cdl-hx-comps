@@ -22,19 +22,19 @@ class UnitsTest : ResolveTestBase
            y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"lesThr.out">
            yGre: hx.comps::StatusBool? <cdlOutput, cdlName:"yGre", cdlType:"Boolean", transient, readonly, link:"gre.out">
            yPid: hx.comps::StatusNumber? <cdlOutput, cdlName:"yPid", cdlType:"Real", cdlUnit:"1", transient, readonly, link:"conPid.out">
-           lesThr: hx.comps::LessThanHys? <cdlInstance, cdlName:"lesThr", cdlOf:@kw.cdl::cdl-RealsLessThreshold, cdlBind:{h:"dTHys"}> {
+           lesThr: kw.cdl.comps::LessThanHys? <cdlInstance, cdlName:"lesThr", cdlOf:@kw.cdl::cdl-RealsLessThreshold, cdlBind:{h:"dTHys"}> {
              inB: <link:"lesThr_t.out">
              inA: <link:"tSup">
            }
-           dif: hx.comps::Subtract? <cdlInstance, cdlName:"dif", cdlOf:@kw.cdl::cdl-RealsSubtract> {
+           dif: kw.cdl.comps::Subtract? <cdlInstance, cdlName:"dif", cdlOf:@kw.cdl::cdl-RealsSubtract> {
              inA: <link:"tSup">
              inB: <link:"tSet">
            }
-           gre: hx.comps::GreaterThanHys? <cdlInstance, cdlName:"gre", cdlOf:@kw.cdl::cdl-RealsGreaterThreshold, cdlBind:{h:"dTHys"}> {
+           gre: kw.cdl.comps::GreaterThanHys? <cdlInstance, cdlName:"gre", cdlOf:@kw.cdl::cdl-RealsGreaterThreshold, cdlBind:{h:"dTHys"}> {
              inB: <link:"gre_t.out">
              inA: <link:"dif.out">
            }
-           conPid: hx.comps::CdlPid? <cdlInstance, cdlName:"conPid", cdlOf:@kw.cdl::cdl-RealsPid, cdlBind:{k:"0.2"}> {
+           conPid: kw.cdl.comps::CdlPid? <cdlInstance, cdlName:"conPid", cdlOf:@kw.cdl::cdl-RealsPid, cdlBind:{k:"0.2"}> {
              inSetpoint: <link:"tSet">
              inMeasurement: <link:"tSup">
            }
@@ -44,27 +44,27 @@ class UnitsTest : ResolveTestBase
          U2: kw.cdl::CdlBlock {
            uDam: hx.comps::StatusNumber? <cdlInput, cdlName:"uDam", cdlType:"Real", cdlUnit:"1", unitless, cdlPointUnit:"%", cdlPointScale:"0.01">
            yDam: hx.comps::StatusNumber? <cdlOutput, cdlName:"yDam", cdlType:"Real", cdlUnit:"1", unitless, cdlPointUnit:"%", cdlPointScale:"0.01", transient, readonly, link:"lim.out">
-           lim: hx.comps::Limiter? <cdlInstance, cdlName:"lim", cdlOf:@kw.cdl::cdl-RealsLimiter, cdlBind:{uMax:"0.95", uMin:"0.05"}> { in: <link:"uDam"> }
-           pid: hx.comps::CdlPid? <cdlInstance, cdlName:"pid", cdlOf:@kw.cdl::cdl-RealsPid> {
+           lim: kw.cdl.comps::Limiter? <cdlInstance, cdlName:"lim", cdlOf:@kw.cdl::cdl-RealsLimiter, cdlBind:{uMax:"0.95", uMin:"0.05"}> { in: <link:"uDam"> }
+           pid: kw.cdl.comps::CdlPid? <cdlInstance, cdlName:"pid", cdlOf:@kw.cdl::cdl-RealsPid> {
              inSetpoint: <link:"uDam">
              inMeasurement: <link:"lim.out">
            }
-           gre: hx.comps::GreaterThanHys? <cdlInstance, cdlName:"gre", cdlOf:@kw.cdl::cdl-RealsGreaterThreshold> { inB: <link:"gre_t.out">, inA: <link:"uDam"> }
+           gre: kw.cdl.comps::GreaterThanHys? <cdlInstance, cdlName:"gre", cdlOf:@kw.cdl::cdl-RealsGreaterThreshold> { inB: <link:"gre_t.out">, inA: <link:"uDam"> }
            gre_t: hx.comps::NumberConst? <cdlFeed:"gre.t", cdlLiteralUnits:{out:"1"}> { out: hx.comps::StatusNumber { val: 0.98 } }
          }
          U3: kw.cdl::CdlBlock {
            v1: hx.comps::StatusNumber? <cdlInput, cdlName:"V1", cdlType:"Real", cdlUnit:"m³/s", quantity:"volumetricFlow">
            v2: hx.comps::StatusNumber? <cdlInput, cdlName:"V2", cdlType:"Real", cdlUnit:"m³/s", quantity:"volumetricFlow">
            y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", cdlUnit:"1", transient, readonly, link:"div.out">
-           div: hx.comps::Divide? <cdlInstance, cdlName:"div", cdlOf:@kw.cdl::cdl-RealsDivide> { inA: <link:"v1">, inB: <link:"v2"> }
+           div: kw.cdl.comps::Divide? <cdlInstance, cdlName:"div", cdlOf:@kw.cdl::cdl-RealsDivide> { inA: <link:"v1">, inB: <link:"v2"> }
          }
          U4: kw.cdl::CdlBlock {
            tA: hx.comps::StatusNumber? <cdlInput, cdlName:"TA", cdlType:"Real", cdlUnit:"K", quantity:"temperature">
            tB: hx.comps::StatusNumber? <cdlInput, cdlName:"TB", cdlType:"Real", cdlUnit:"K", quantity:"temperature">
            y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", cdlUnit:"K", cdlDelta, transient, readonly, link:"div.out">
-           dif: hx.comps::Subtract? <cdlInstance, cdlName:"dif", cdlOf:@kw.cdl::cdl-RealsSubtract> { inA: <link:"tA">, inB: <link:"tB"> }
+           dif: kw.cdl.comps::Subtract? <cdlInstance, cdlName:"dif", cdlOf:@kw.cdl::cdl-RealsSubtract> { inA: <link:"tA">, inB: <link:"tB"> }
            cnt: hx.comps::NumberConst? <cdlInstance, cdlName:"cnt", cdlOf:@kw.cdl::cdl-IntegersSourcesConstant> { out: hx.comps::StatusNumber { val: 4 } }
-           div: hx.comps::Divide? <cdlInstance, cdlName:"div", cdlOf:@kw.cdl::cdl-RealsDivide> { inA: <link:"dif.out">, inB: <link:"cnt.out", cdlLinkVia:"i2r"> }
+           div: kw.cdl.comps::Divide? <cdlInstance, cdlName:"div", cdlOf:@kw.cdl::cdl-RealsDivide> { inA: <link:"dif.out">, inB: <link:"cnt.out", cdlLinkVia:"i2r"> }
            i2r: kw.cdl::CdlWire? <cdlInstance, cdlName:"i2r", cdlOf:@kw.cdl::cdl-ConversionsIntegerToReal>
          }
          |>
@@ -187,7 +187,7 @@ class UnitsTest : ResolveTestBase
     verifyNum(valOf(f, "gai", "inF2"), 540f, "sec")
     verifyNum(valOf(si, "gai", "inX2"), 1f, "K")
     verifyNum(valOf(f, "gai", "inX2"), 1.8f, "Δ°F")
-    verifyEq(comp(f, "gai")["spec"], Ref("hx.comps::Line"))
+    verifyEq(comp(f, "gai")["spec"], Ref("kw.cdl.comps::Line"))
   }
 
   ** Wrong behaviour caught: a parameter left at the comp's unitless

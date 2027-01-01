@@ -3,18 +3,18 @@
 //
 // kw.cdl: the CdlClass instance of each CDL elementary class, and the classes refused by name
 // GENERATED from MBL 14.0.0 (ad48324b) via modelica-json 5460add3 and the class-to-comp table. Do not edit.
-// The comps are hx.comps with the additions of haxall pull requests #138 to #152.
+// The comps are those of kw.cdl.comps and of hx.comps, as Haxall 4.0.7 ships it.
 // MBL's class names and defaults are redistributed under MBL's license: see NOTICE.
 
 @cdl-ConversionsBooleanToInteger: CdlClass {
   cdlClass: "Buildings.Controls.OBC.CDL.Conversions.BooleanToInteger"
   grade: "nativeParams"
   clause: "7.5.72.1"
-  comp: hx.comps::NumberSwitch
+  comp: kw.cdl.comps::NumberSwitch
   connectors: {u:"inSwitch", y:"out"}
   feeds: {integerFalse:{slot:"inFalse", via:hx.comps::NumberConst}, integerTrue:{slot:"inTrue", via:hx.comps::NumberConst}}
   cdlDefaults: {integerFalse:"0", integerTrue:"1"}
-  departures: {"`inTrue` and `inFalse` are not transient, so a direct set would also be saved. The NumberConst feed follows the existing binding.", "ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`inTrue` and `inFalse` are not transient, so a direct set would also be saved. The NumberConst feed follows the existing binding.", "ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -23,11 +23,11 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Conversions.BooleanToReal"
   grade: "nativeParams"
   clause: "7.5.73.1"
-  comp: hx.comps::NumberSwitch
+  comp: kw.cdl.comps::NumberSwitch
   connectors: {u:"inSwitch", y:"out"}
   feeds: {realFalse:{slot:"inFalse", via:hx.comps::NumberConst}, realTrue:{slot:"inTrue", via:hx.comps::NumberConst}}
   cdlDefaults: {realFalse:"0", realTrue:"1"}
-  departures: {"`inTrue` and `inFalse` are not transient, so a direct set would also be saved. The NumberConst feed follows the existing binding.", "ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`inTrue` and `inFalse` are not transient, so a direct set would also be saved. The NumberConst feed follows the existing binding.", "ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"realTrue,realFalse,y"}
   state: "stateless"
 }
@@ -47,10 +47,10 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Conversions.RealToInteger"
   grade: "native"
   clause: "7.5.75.1"
-  comp: hx.comps::Round
+  comp: kw.cdl.comps::Round
   connectors: {u:"in", y:"out"}
   fixed: {n:0}
-  departures: {"`n` must be 0. That is its default, so nothing is written unless a default changes.", "`out` is a whole Number that keeps the unit of `in`. CDL Integer has no unit, and `Equal` downstream compares units.", "Round: a null `in` gives null `out` and an invalid `in` gives NaN with its status.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`n` must be 0. That is its default, so nothing is written unless a default changes.", "`out` is a whole Number that keeps the unit of `in`. CDL Integer has no unit, and `Equal` downstream compares units.", "Round: a null `in` gives null `out` and an invalid `in` gives NaN with its status.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -59,12 +59,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Discrete.FirstOrderHold"
   grade: "nativeParams"
   clause: "7.5.88.1"
-  comp: hx.comps::FirstOrderHold
+  comp: kw.cdl.comps::FirstOrderHold
   connectors: {u:"in", y:"out"}
   params: {samplePeriod:"period"}
   convert: {samplePeriod:"sec"}
   required: "samplePeriod"
-  departures: {"Until the first instant `out` is the first `in`.", "Between instants `out` updates every second, not continuously.", "Cut in a loop, the line starts from 0 and is off CDL by up to one cycle of slope.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Until the first instant `out` is the first `in`.", "Between instants `out` updates every cycle, not continuously.", "In a loop through a `NumberPre`, it is off CDL by up to one cycle of slope.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y"}
   bounds: {samplePeriod:{minVal:"0.001"}}
   state: "stateful"
@@ -76,12 +76,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Discrete.Sampler"
   grade: "nativeParams"
   clause: "7.5.89.1"
-  comp: hx.comps::Sampler
+  comp: kw.cdl.comps::Sampler
   connectors: {u:"in", y:"out"}
   params: {samplePeriod:"period"}
   convert: {samplePeriod:"sec"}
   required: "samplePeriod"
-  departures: {"Direct feedthrough. Never cut a loop at it.", "An instant takes the value of `in` on the first execute at or after it.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Direct feedthrough. Never cut a loop at it.", "An instant takes the value of `in` on the first execute at or after it.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y"}
   bounds: {samplePeriod:{minVal:"0.001"}}
   state: "stateful"
@@ -93,9 +93,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Discrete.TriggeredMax"
   grade: "native"
   clause: "7.5.90.1"
-  comp: hx.comps::TriggeredMax
+  comp: kw.cdl.comps::TriggeredMax
   connectors: {trigger:"trigger", u:"in", y:"out"}
-  departures: {"The first execute sets `out` to `in`, not its absolute value, as MBL `y = u` at initialization.", "TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"The first execute sets `out` to `in`, not its absolute value, as MBL `y = u` at initialization.", "TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y"}
   state: "stateful"
   stateInit: "readsInput"
@@ -106,12 +106,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Discrete.TriggeredMovingMean"
   grade: "nativeParams"
   clause: "7.5.91.1"
-  comp: hx.comps::TriggeredMovingMean
+  comp: kw.cdl.comps::TriggeredMovingMean
   connectors: {trigger:"trigger", u:"in", y:"out"}
   params: {n:"n"}
   convert: {n:"int"}
   required: "n"
-  departures: {"The first execute takes a sample, and until `n` samples the mean is over those taken.", "A change of `n` starts the mean again.", "CDL `n` has no default. The comp defaults it to 1.", "TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"The first execute takes a sample, and until `n` samples the mean is over those taken.", "A change of `n` starts the mean again.", "CDL `n` has no default. The comp defaults it to 1.", "TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y"}
   bounds: {n:{minVal:"1"}}
   state: "stateful"
@@ -123,10 +123,10 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Discrete.TriggeredSampler"
   grade: "nativeParams"
   clause: "7.5.92.1"
-  comp: hx.comps::TriggeredSampler
+  comp: kw.cdl.comps::TriggeredSampler
   connectors: {trigger:"trigger", u:"in", y:"out"}
   params: {y_start:"yStart"}
-  departures: {"TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"TriggeredComp reads the rise of `trigger` on execute. A `trigger` true on consecutive executes is one rise. A null input gives null `out` and an invalid input holds `out`. A rise while `in` is null, invalid or NaN takes no sample.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y,y_start"}
   state: "stateful"
   stateInit: "noInput"
@@ -138,13 +138,13 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Discrete.UnitDelay"
   grade: "nativeParams"
   clause: "7.5.93.1"
-  comp: hx.comps::UnitDelay
+  comp: kw.cdl.comps::UnitDelay
   connectors: {u:"in", y:"out"}
   params: {samplePeriod:"period", y_start:"yStart"}
   convert: {samplePeriod:"sec"}
   required: "samplePeriod"
   loopCut: "u"
-  departures: {"It captures `in` on the cycle after an instant and emits it at the next.", "A null, invalid or NaN `in` keeps the last capture and `out` stays ok.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"It captures `in` on the cycle after an instant and emits it at the next.", "A null, invalid or NaN `in` keeps the last capture and `out` stays ok.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y,y_start"}
   bounds: {samplePeriod:{minVal:"0.001"}}
   state: "stateful"
@@ -157,12 +157,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Discrete.ZeroOrderHold"
   grade: "nativeParams"
   clause: "7.5.94.1"
-  comp: hx.comps::ZeroOrderHold
+  comp: kw.cdl.comps::ZeroOrderHold
   connectors: {u:"in", y:"out"}
   params: {samplePeriod:"period"}
   convert: {samplePeriod:"sec"}
   required: "samplePeriod"
-  departures: {"A loop may be cut at it with a `loopCut` marker on the link into `in`. The spec carries `loopBreak`.", "Uncut, `out` is null before the first sample. CDL holds `y = pre(ySample)` from the start.", "Cut, a null, invalid or NaN `in` takes no sample and `out` is 0 and ok until the first valid `in`.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"A loop may be broken at it by reading `in` through a `NumberPre`.", "`out` is null before the first sample. CDL holds `y = pre(ySample)` from the start.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL `samplePeriod` has no default. The comp defaults `period` to 1min.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y"}
   bounds: {samplePeriod:{minVal:"0.001"}}
   state: "stateful"
@@ -175,9 +175,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.Abs"
   grade: "native"
   clause: "7.5.1.2"
-  comp: hx.comps::AbsValue
+  comp: kw.cdl.comps::AbsValue
   connectors: {u:"inA", y:"out"}
-  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -186,9 +186,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.Add"
   grade: "native"
   clause: "7.5.2.2"
-  comp: hx.comps::Add
+  comp: kw.cdl.comps::Add
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -197,11 +197,11 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.AddParameter"
   grade: "nativeParams"
   clause: "7.5.3.2"
-  comp: hx.comps::Add
+  comp: kw.cdl.comps::Add
   connectors: {u:"inA", y:"out"}
   feeds: {p:{slot:"inB", via:hx.comps::NumberConst}}
   required: "p"
-  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -211,10 +211,10 @@
   grade: "nativeParams"
   clause: "7.5.39.2"
   name231: "CDL.Integer.Change"
-  comp: hx.comps::NumberChange
+  comp: kw.cdl.comps::NumberChange
   connectors: {u:"in", down:"down", up:"up", y:"out"}
   params: {pre_u_start:"initPrev"}
-  departures: {"The values compare as floats and the unit is ignored.", "A NaN `in` with a valid status, or a NaN `initPrev`, is a fault.", "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"The values compare as floats and the unit is ignored.", "A NaN `in` with a valid status, or a NaN `initPrev`, is a fault.", "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -225,9 +225,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.Equal"
   grade: "native"
   clause: "7.5.57.1"
-  comp: hx.comps::Equal
+  comp: kw.cdl.comps::Equal
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "Equal is false when the two inputs carry different non-null units. CDL Integers carry none, so an Integer that picked up a unit upstream compares unequal.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "Equal is false when the two inputs carry different non-null units. CDL Integers carry none, so an Integer that picked up a unit upstream compares unequal.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -236,9 +236,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.Greater"
   grade: "native"
   clause: "7.5.58.2"
-  comp: hx.comps::GreaterThan
+  comp: kw.cdl.comps::GreaterThan
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -247,9 +247,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.GreaterEqual"
   grade: "native"
   clause: "7.5.59.1"
-  comp: hx.comps::GreaterThanEqual
+  comp: kw.cdl.comps::GreaterThanEqual
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -258,11 +258,11 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.GreaterEqualThreshold"
   grade: "nativeParams"
   clause: "7.5.60.1"
-  comp: hx.comps::GreaterThanEqual
+  comp: kw.cdl.comps::GreaterThanEqual
   connectors: {u:"inA", y:"out"}
   feeds: {t:{slot:"inB", via:hx.comps::NumberConst}}
   cdlDefaults: {t:"0"}
-  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -271,11 +271,11 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.GreaterThreshold"
   grade: "nativeParams"
   clause: "7.5.61.2"
-  comp: hx.comps::GreaterThan
+  comp: kw.cdl.comps::GreaterThan
   connectors: {u:"inA", y:"out"}
   feeds: {t:{slot:"inB", via:hx.comps::NumberConst}}
   cdlDefaults: {t:"0"}
-  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -284,9 +284,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.Less"
   grade: "native"
   clause: "7.5.63.2"
-  comp: hx.comps::LessThan
+  comp: kw.cdl.comps::LessThan
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -295,9 +295,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.LessEqual"
   grade: "native"
   clause: "7.5.64.1"
-  comp: hx.comps::LessThanEqual
+  comp: kw.cdl.comps::LessThanEqual
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -307,11 +307,11 @@
   grade: "nativeParams"
   clause: "7.5.65.1"
   name231: "7CDL.Integers.LessEqualThreshold"
-  comp: hx.comps::LessThanEqual
+  comp: kw.cdl.comps::LessThanEqual
   connectors: {u:"inA", y:"out"}
   feeds: {t:{slot:"inB", via:hx.comps::NumberConst}}
   cdlDefaults: {t:"0"}
-  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -321,11 +321,11 @@
   grade: "nativeParams"
   clause: "7.5.66.2"
   name231: "CDL.Integers.LessEqualThreshold"
-  comp: hx.comps::LessThan
+  comp: kw.cdl.comps::LessThan
   connectors: {u:"inA", y:"out"}
   feeds: {t:{slot:"inB", via:hx.comps::NumberConst}}
   cdlDefaults: {t:"0"}
-  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Comparison: a null input gives null `out`. An invalid input gives false with the merged status. Mismatched units give false with fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -334,9 +334,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.Max"
   grade: "native"
   clause: "7.5.21.2"
-  comp: hx.comps::Maximum
+  comp: kw.cdl.comps::Maximum
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -345,9 +345,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.Min"
   grade: "native"
   clause: "7.5.22.2"
-  comp: hx.comps::Minimum
+  comp: kw.cdl.comps::Minimum
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -366,9 +366,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.Multiply"
   grade: "native"
   clause: "7.5.27.2"
-  comp: hx.comps::Multiply
+  comp: kw.cdl.comps::Multiply
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -377,12 +377,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.OnCounter"
   grade: "nativeParams"
   clause: "7.5.68.1"
-  comp: hx.comps::Counter
+  comp: kw.cdl.comps::Counter
   connectors: {reset:"reset", trigger:"trigger", y:"out"}
   params: {y_start:"initVal"}
   convert: {y_start:"int"}
   linkAlways: {reset:"false"}
-  departures: {"A null input sets `out` null and an invalid one holds it, both keeping the count.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"A null input sets `out` null and an invalid one holds it, both keeping the count.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateful"
   stateInit: "noInput"
@@ -431,12 +431,12 @@
   grade: "nativeParams"
   clause: "7.5.71.1"
   name231: "CDL.Reals.Stage"
-  comp: hx.comps::Stage
+  comp: kw.cdl.comps::Stage
   connectors: {u:"in", y:"out"}
   params: {h:"h", holdDuration:"holdDuration", n:"n", pre_y_start:"initVal"}
   convert: {h:"float", holdDuration:"sec", n:"int", pre_y_start:"int"}
   required: "holdDuration,n"
-  departures: {"A null `h` is 0.02/n, the CDL default.", "It fires on the level of its condition, not its rise. At a hold of 0 MBL can stick and this comp does not.", "CDL `holdDuration` and `n` have no default. The comp defaults them to 1min and 1.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"A null `h` is 0.02/n, the CDL default.", "It fires on the level of its condition, not its rise. At a hold of 0 MBL can stick and this comp does not.", "CDL `holdDuration` and `n` have no default. The comp defaults them to 1min and 1.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   bounds: {h:{cdlMinExpr:"0.001/n", cdlMaxExpr:"0.5/n"}, holdDuration:{minVal:"0"}, n:{minVal:"1"}, u:{cdlMin:"0", cdlMax:"1"}, y:{cdlMin:"1", cdlMaxExpr:"n"}}
   state: "stateful"
@@ -449,9 +449,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.Subtract"
   grade: "native"
   clause: "7.5.36.2"
-  comp: hx.comps::Subtract
+  comp: kw.cdl.comps::Subtract
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -460,9 +460,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Integers.Switch"
   grade: "native"
   clause: "7.5.50.2"
-  comp: hx.comps::NumberSwitch
+  comp: kw.cdl.comps::NumberSwitch
   connectors: {u1:"inTrue", u2:"inSwitch", u3:"inFalse", y:"out"}
-  departures: {"ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"E", note:"Integers carry no unit"}
   state: "stateless"
 }
@@ -471,9 +471,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.And"
   grade: "native"
   clause: "7.5.38.1"
-  comp: hx.comps::And
+  comp: kw.cdl.comps::And
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateless"
 }
@@ -482,11 +482,11 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Change"
   grade: "nativeParams"
   clause: "7.5.39.1"
-  comp: hx.comps::BoolEdge
+  comp: kw.cdl.comps::BoolEdge
   connectors: {u:"in", y:"out"}
   params: {pre_u_start:"initPrev"}
   fixed: {edge:"change"}
-  departures: {"`edge` must be `change`, not the default `rising`.", "After a restart the first valid execute compares `in` with `initPrev` again.", "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`edge` must be `change`, not the default `rising`.", "After a restart the first valid execute compares `in` with `initPrev` again.", "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -497,11 +497,11 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Edge"
   grade: "nativeParams"
   clause: "7.5.40.1"
-  comp: hx.comps::BoolEdge
+  comp: kw.cdl.comps::BoolEdge
   connectors: {u:"in", y:"out"}
   params: {pre_u_start:"initPrev"}
   fixed: {edge:"rising"}
-  departures: {"`edge` must be `rising`, its default.", "After a restart the first valid execute compares `in` with `initPrev` again.", "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`edge` must be `rising`, its default.", "After a restart the first valid execute compares `in` with `initPrev` again.", "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -512,11 +512,11 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.FallingEdge"
   grade: "nativeParams"
   clause: "7.5.41.1"
-  comp: hx.comps::BoolEdge
+  comp: kw.cdl.comps::BoolEdge
   connectors: {u:"in", y:"out"}
   params: {pre_u_start:"initPrev"}
   fixed: {edge:"falling"}
-  departures: {"`edge` must be `falling`, not the default `rising`.", "After a restart the first valid execute compares `in` with `initPrev` again.", "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`edge` must be `falling`, not the default `rising`.", "After a restart the first valid execute compares `in` with `initPrev` again.", "CDL gives a true output at the event instant only. The comp holds it true for one execute and clears it on the next cycle.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -527,9 +527,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Latch"
   grade: "native"
   clause: "7.5.42.1"
-  comp: hx.comps::SetResetLatch
+  comp: kw.cdl.comps::SetResetLatch
   connectors: {clr:"inClear", u:"in", y:"out"}
-  departures: {"A rise of `inClear` wins over a rise of `in` on one execute.", "The first valid execute sets `out` to `in` and not `inClear`, as MBL initializes `y`.", "A rise of a valid `inClear` clears even while `in` is null or invalid.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"A rise of `inClear` wins over a rise of `in` on one execute.", "The first valid execute sets `out` to `in` and not `inClear`, as MBL initializes `y`.", "A rise of a valid `inClear` clears even while `in` is null or invalid.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -576,9 +576,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Not"
   grade: "native"
   clause: "7.5.47.1"
-  comp: hx.comps::Not
+  comp: kw.cdl.comps::Not
   connectors: {u:"in", y:"out"}
-  departures: {"An invalid `in` gives false with its status, not the negation.", "A null `in` gives null `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"An invalid `in` gives false with its status, not the negation.", "A null `in` gives null `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateless"
 }
@@ -587,9 +587,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Or"
   grade: "native"
   clause: "7.5.48.1"
-  comp: hx.comps::Or
+  comp: kw.cdl.comps::Or
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateless"
 }
@@ -602,7 +602,7 @@
   loopCut: "u"
   linkFrom: "u"
   linkTo: "y"
-  departures: {"The link reads null on the first cycle where MBL reads `pre_u_start`. From the second cycle on it reads the previous cycle value of `u`, as MBL.", "A `loopCut` link delivers the previous cycle value at the end of the execute cycle, in any order."}
+  departures: {"The target reads `u` as the previous cycle left it. The `pre(u)` of MBL settles within the same instant.", "A resolver adds one `BoolPre` per source, which reads it at the start of each cycle, in any order."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "noInput"
@@ -614,12 +614,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Proof"
   grade: "nativeParams"
   clause: "7.5.49.1"
-  comp: hx.comps::Proof
+  comp: kw.cdl.comps::Proof
   connectors: {u_m:"inMeas", u_s:"inSet", yLocFal:"lockedFalse", yLocTru:"lockedTrue"}
   params: {debounce:"debounce", feedbackDelay:"feedbackDelay"}
   convert: {debounce:"sec", feedbackDelay:"sec"}
   required: "debounce,feedbackDelay"
-  departures: {"CDL `debounce` and `feedbackDelay` have no default. The comp defaults them to 10sec and 1min.", "A change of `debounce` or `feedbackDelay` restarts the comp.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL `debounce` and `feedbackDelay` have no default. The comp defaults them to 10sec and 1min.", "A change of `debounce` or `feedbackDelay` restarts the comp.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -644,12 +644,12 @@
   grade: "nativeParams"
   clause: "7.5.83.3"
   name231: "CDL.Logicals.Sources.Pulse"
-  comp: hx.comps::BoolPulse
+  comp: kw.cdl.comps::BoolPulse
   connectors: {y:"out"}
   params: {period:"period", shift:"shift", width:"width"}
   convert: {period:"sec", shift:"sec", width:"float"}
   required: "period"
-  departures: {"Rises sit at `shift` plus each whole `period` from 1 Jan 1970 UTC. MBL aligns `t0` to `integer(time/period)*period + mod(shift, period)`, the same grid when `time` is epoch seconds.", "Each execute sets `out` from where the clock falls, so a pulse or gap shorter than the cycle can be missed.", "CDL `period` has no default. The comp defaults it to 1min.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Rises sit at `shift` plus each whole `period` from 1 Jan 1970 UTC. MBL aligns `t0` to `integer(time/period)*period + mod(shift, period)`, the same grid when `time` is epoch seconds.", "Each execute sets `out` from where the clock falls, so a pulse or gap shorter than the cycle can be missed.", "CDL `period` has no default. The comp defaults it to 1min.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   bounds: {period:{minVal:"1e-37", cdlMinConst:"Constants.small"}, width:{minVal:"1e-37", maxVal:"1", cdlMinConst:"Constants.small"}}
   state: "stateful"
@@ -662,12 +662,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Sources.SampleTrigger"
   grade: "nativeParams"
   clause: "7.5.85.1"
-  comp: hx.comps::SampleTrigger
+  comp: kw.cdl.comps::SampleTrigger
   connectors: {y:"out"}
   params: {period:"period", shift:"shift"}
   convert: {period:"sec", shift:"sec"}
   required: "period"
-  departures: {"`out` is true for one execute at each instant.", "Instants on consecutive cycles keep `out` true, so a rise-triggered consumer sees one rise.", "A late cycle that passes several instants pulses once.", "CDL `period` has no default. The comp defaults it to 1min.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`out` is true for one execute at each instant.", "Instants on consecutive cycles keep `out` true, so a rise-triggered consumer sees one rise.", "A late cycle that passes several instants pulses once.", "CDL `period` has no default. The comp defaults it to 1min.", "Instants sit on a grid of whole periods from 1 Jan 1970 UTC, so a period of 1day aligns to 00:00 UTC, not local midnight. A period shorter than the cycle cannot be met.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   bounds: {period:{minVal:"1e-37", cdlMinConst:"Constants.small"}}
   state: "stateful"
@@ -692,9 +692,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Switch"
   grade: "native"
   clause: "7.5.50.3"
-  comp: hx.comps::BoolSwitch
+  comp: kw.cdl.comps::BoolSwitch
   connectors: {u1:"inTrue", u2:"inSwitch", u3:"inFalse", y:"out"}
-  departures: {"ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateless"
 }
@@ -704,11 +704,11 @@
   grade: "nativeParams"
   clause: "7.5.76.1"
   name231: "7CDL.Logical.Timer"
-  comp: hx.comps::Timer
+  comp: kw.cdl.comps::Timer
   connectors: {u:"in", passed:"passed", y:"out"}
   params: {t:"threshold"}
   convert: {t:"sec"}
-  departures: {"At start-up with `t` <= 0, MBL starts `passed` true while `u` is false. The comp starts `passed` false, so the two differ until `u` first turns true.", "While `in` is true, `out` refreshes once a second, so `y` steps rather than ramps.", "With a threshold of 0, `passed` stays false until `in` turns true, and a negative threshold acts as 0.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"At start-up with `t` <= 0, MBL starts `passed` true while `u` is false. The comp starts `passed` false, so the two differ until `u` first turns true.", "While `in` is true, `out` refreshes every cycle, so `y` steps at the cycle rather than ramps.", "With a threshold of 0, `passed` stays false until `in` turns true, and a negative threshold acts as 0.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -719,12 +719,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.TimerAccumulating"
   grade: "nativeParams"
   clause: "7.5.77.1"
-  comp: hx.comps::AccumTimer
+  comp: kw.cdl.comps::AccumTimer
   connectors: {reset:"reset", u:"in", passed:"passed", y:"out"}
   params: {t:"threshold"}
   convert: {t:"sec"}
   linkAlways: {reset:"false"}
-  departures: {"With a threshold of 0 or less, `passed` is true from the start and right after each reset.", "The total starts from 0 on the first valid execute and does not survive a restart.", "`out` carries the unit `s`.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"With a threshold of 0 or less, `passed` is true from the start and right after each reset.", "The total starts from 0 on the first valid execute and does not survive a restart.", "`out` carries the unit `s`.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -735,9 +735,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Toggle"
   grade: "native"
   clause: "7.5.51.1"
-  comp: hx.comps::Toggle
+  comp: kw.cdl.comps::Toggle
   connectors: {clr:"inClear", u:"in", y:"out"}
-  departures: {"A rise of `inClear` sets `out` false and wins over a rise of `in`.", "The first valid execute sets `out` to `in` and not `inClear`, as MBL `y = if clr then false else u` at initial().", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"A rise of `inClear` sets `out` false and wins over a rise of `in`.", "The first valid execute sets `out` to `in` and not `inClear`, as MBL `y = if clr then false else u` at initial().", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -748,13 +748,13 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.TrueDelay"
   grade: "nativeParams"
   clause: "7.5.78.1"
-  comp: hx.comps::BoolDelay
+  comp: kw.cdl.comps::BoolDelay
   connectors: {u:"in", y:"out"}
   params: {delayOnInit:"delayOnInit", delayTime:"onDelay"}
   convert: {delayTime:"sec"}
   required: "delayTime"
   fixed: {offDelay:0sec}
-  departures: {"`offDelay` must be set to 0sec. Its default is 1sec, which would delay every fall by a second.", "CDL `delayTime` has no default. `onDelay` defaults to 1sec.", "A change to a delay applies to a pending timer.", "A null `in` sets `out` null and an invalid `in` holds it, keeping the timer state.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`offDelay` must be set to 0sec. Its default is 1sec, which would delay every fall by a second.", "CDL `delayTime` has no default. `onDelay` defaults to 1sec.", "A change to a delay applies to a pending timer.", "A null `in` sets `out` null and an invalid `in` holds it, keeping the timer state.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -765,13 +765,13 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.TrueFalseHold"
   grade: "nativeParams"
   clause: "7.5.79.1"
-  comp: hx.comps::BoolHold
+  comp: kw.cdl.comps::BoolHold
   connectors: {u:"in", y:"out"}
   params: {falseHoldDuration:"falseHold", trueHoldDuration:"trueHold"}
   convert: {falseHoldDuration:"sec", trueHoldDuration:"sec"}
   required: "trueHoldDuration"
   cdlDefaults: {falseHoldDuration:"trueHoldDuration"}
-  departures: {"A change of `in` passes at once unless a hold is running.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"A change of `in` passes at once unless a hold is running.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "A null input gives null outputs and an invalid input holds them with the merged status, keeping the state (cited in the comp doc).", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateful"
   stateInit: "readsInput"
@@ -782,12 +782,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.VariablePulse"
   grade: "nativeParams"
   clause: "7.5.52.1"
-  comp: hx.comps::VariablePulse
+  comp: kw.cdl.comps::VariablePulse
   connectors: {u:"in", y:"out"}
   params: {deltaU:"deltaU", minTruFalHol:"minHold", period:"period"}
   convert: {deltaU:"float", minTruFalHol:"sec", period:"sec"}
   required: "period"
-  departures: {"A null `minHold` is 0.01 times `period`, the CDL default.", "The run period is the larger of `period` and 2.02 times `minHold`.", "CDL `period` has no default. The comp defaults it to 1min.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"A null `minHold` is 0.01 times `period`, the CDL default.", "The run period is the larger of `period` and 2.02 times `minHold`.", "CDL `period` has no default. The comp defaults it to 1min.", "Timed comps see time only at executes, so an event resolves on the first execute at or after it. A step of the clock backward counts as no time. State is not persisted and restarts from initial values after a task rebuild.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   bounds: {deltaU:{minVal:"0.001", maxVal:"0.5"}, minTruFalHol:{minVal:"1e-37", cdlMinConst:"Constants.small"}, u:{cdlMin:"0", cdlMax:"1"}}
   state: "stateful"
@@ -799,9 +799,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Logical.Xor"
   grade: "native"
   clause: "7.5.53.1"
-  comp: hx.comps::Xor
+  comp: kw.cdl.comps::Xor
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"Xor needs 2 non-null inputs (`minInputs := 2`), so one null input gives null `out`, where And and Or compute from the other input.", "QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Xor needs 2 non-null inputs (`minInputs := 2`), so one null input gives null `out`, where And and Or compute from the other input.", "QuadLogic computes from the valid inputs and skips a null or invalid one. Fewer non-null inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, so an invalid status propagates as the spec doc says.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateless"
 }
@@ -810,9 +810,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Psychrometrics.DewPoint_TDryBulPhi"
   grade: "native"
   clause: "7.5.54.1"
-  comp: hx.comps::DewPoint
+  comp: kw.cdl.comps::DewPoint
   connectors: {phi:"inRelHumidity", tDryBul:"inDryBulb", tDewPoi:"out"}
-  departures: {"Below the triple point `out` is the frost point over ice, where MBL gives a dew point over liquid water.", "A dew point below 100 K gives NaN with fault.", "`out` is in the unit of `inDryBulb`.", "`inDryBulb` is in kelvin when unitless, and K, °C and °F convert. `inRelHumidity` is a fraction when unitless, and % converts.", "An out of range or non-finite input gives NaN with no fault.", "It computes with the 2025 ASHRAE Handbook and IAPWS-IF97, not the 2009 equations named in ASHRAE 231 7.5.54 and 7.5.55.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Below the triple point `out` is the frost point over ice, where MBL gives a dew point over liquid water.", "A dew point below 100 K gives NaN with fault.", "`out` is in the unit of `inDryBulb`.", "`inDryBulb` is in kelvin when unitless, and K, °C and °F convert. `inRelHumidity` is a fraction when unitless, and % converts.", "An out of range or non-finite input gives NaN with no fault.", "It computes with the 2025 ASHRAE Handbook and IAPWS-IF97, not the 2009 equations named in ASHRAE 231 7.5.54 and 7.5.55.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"TDryBul,TDewPoi"}
   cdlNames: {tDryBul:"TDryBul", tDewPoi:"TDewPoi"}
   bounds: {phi:{cdlMin:"0", cdlMax:"1"}, tDryBul:{cdlMin:"100"}, tDewPoi:{cdlMin:"100"}}
@@ -823,10 +823,10 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Psychrometrics.SpecificEnthalpy_TDryBulPhi"
   grade: "nativeParams"
   clause: "7.5.55.1"
-  comp: hx.comps::SpecificEnthalpy
+  comp: kw.cdl.comps::SpecificEnthalpy
   connectors: {phi:"inRelHumidity", tDryBul:"inDryBulb", h:"out"}
   params: {pAtm:"pAtm"}
-  departures: {"Below 0 °C p_ws is over liquid water, where MBL takes it over ice. `out` is 247 J/kg higher at -5 °C and 80 %.", "`out` carries `J/kg` only when `inDryBulb` has a unit.", "`inDryBulb` is in kelvin when unitless, and K, °C and °F convert. `inRelHumidity` is a fraction when unitless, and % converts.", "An out of range or non-finite input gives NaN with no fault.", "It computes with the 2025 ASHRAE Handbook and IAPWS-IF97, not the 2009 equations named in ASHRAE 231 7.5.54 and 7.5.55.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Below 0 °C p_ws is over liquid water, where MBL takes it over ice. `out` is 247 J/kg higher at -5 °C and 80 %.", "`out` carries `J/kg` only when `inDryBulb` has a unit.", "`inDryBulb` is in kelvin when unitless, and K, °C and °F convert. `inRelHumidity` is a fraction when unitless, and % converts.", "An out of range or non-finite input gives NaN with no fault.", "It computes with the 2025 ASHRAE Handbook and IAPWS-IF97, not the 2009 equations named in ASHRAE 231 7.5.54 and 7.5.55.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"every connector and pAtm declare their unit"}
   cdlNames: {tDryBul:"TDryBul"}
   bounds: {phi:{cdlMin:"0", cdlMax:"1"}, tDryBul:{cdlMin:"100"}}
@@ -837,9 +837,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Psychrometrics.WetBulb_TDryBulPhi"
   grade: "native"
   clause: "7.5.56.1"
-  comp: hx.comps::WetBulb
+  comp: kw.cdl.comps::WetBulb
   connectors: {phi:"inRelHumidity", tDryBul:"inDryBulb", tWetBul:"out"}
-  departures: {"It uses the Stull (2011) approximation, valid for 5 % to 99 % and -20 °C to 50 °C within -1 K to +0.65 K.", "`out` is in the unit of `inDryBulb`.", "`inDryBulb` is in kelvin when unitless, and K, °C and °F convert. `inRelHumidity` is a fraction when unitless, and % converts.", "An out of range or non-finite input gives NaN with no fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"It uses the Stull (2011) approximation, valid for 5 % to 99 % and -20 °C to 50 °C within -1 K to +0.65 K.", "`out` is in the unit of `inDryBulb`.", "`inDryBulb` is in kelvin when unitless, and K, °C and °F convert. `inRelHumidity` is a fraction when unitless, and % converts.", "An out of range or non-finite input gives NaN with no fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"TDryBul,TWetBul"}
   cdlNames: {tDryBul:"TDryBul", tWetBul:"TWetBul"}
   bounds: {phi:{cdlMin:"0", cdlMax:"1"}, tDryBul:{cdlMin:"100"}, tWetBul:{cdlMin:"100"}}
@@ -850,9 +850,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Abs"
   grade: "native"
   clause: "7.5.1.1"
-  comp: hx.comps::AbsValue
+  comp: kw.cdl.comps::AbsValue
   connectors: {u:"inA", y:"out"}
-  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y"}
   state: "stateless"
 }
@@ -861,9 +861,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Acos"
   grade: "native"
   clause: "7.5.4.1"
-  comp: hx.comps::ArcCosine
+  comp: kw.cdl.comps::ArcCosine
   connectors: {u:"inA", y:"out"}
-  departures: {"CDL `y` is in rad. The comp writes a unitless Number.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL `y` is in rad. The comp writes a unitless Number.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"math on dimensionless numbers; the comp ignores the input unit"}
   state: "stateless"
 }
@@ -872,9 +872,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Add"
   grade: "native"
   clause: "7.5.2.1"
-  comp: hx.comps::Add
+  comp: kw.cdl.comps::Add
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"C", op:"add", ins:"u1,u2", out:"y"}
   state: "stateless"
 }
@@ -883,11 +883,11 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.AddParameter"
   grade: "nativeParams"
   clause: "7.5.3.1"
-  comp: hx.comps::Add
+  comp: kw.cdl.comps::Add
   connectors: {u:"inA", y:"out"}
   feeds: {p:{slot:"inB", via:hx.comps::NumberConst}}
   required: "p"
-  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"C", op:"add", ins:"u,p", out:"y"}
   state: "stateless"
 }
@@ -896,9 +896,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Asin"
   grade: "native"
   clause: "7.5.5.1"
-  comp: hx.comps::ArcSine
+  comp: kw.cdl.comps::ArcSine
   connectors: {u:"inA", y:"out"}
-  departures: {"CDL `y` is in rad. The comp writes a unitless Number.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL `y` is in rad. The comp writes a unitless Number.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"math on dimensionless numbers; the comp ignores the input unit"}
   state: "stateless"
 }
@@ -907,9 +907,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Atan"
   grade: "native"
   clause: "7.5.6.1"
-  comp: hx.comps::ArcTangent
+  comp: kw.cdl.comps::ArcTangent
   connectors: {u:"inA", y:"out"}
-  departures: {"CDL `y` is in rad. The comp writes a unitless Number.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL `y` is in rad. The comp writes a unitless Number.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"math on dimensionless numbers; the comp ignores the input unit"}
   state: "stateless"
 }
@@ -918,9 +918,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Atan2"
   grade: "native"
   clause: "7.5.7.1"
-  comp: hx.comps::ArcTangent2
+  comp: kw.cdl.comps::ArcTangent2
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"`out` is unitless where CDL `y` is in rad, and 0 at the origin.", "`inB` converts to the unit of `inA` by scale only. A temperature difference against a temperature faults.", "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`out` is unitless where CDL `y` is in rad, and 0 at the origin.", "`inB` converts to the unit of `inA` by scale only. A temperature difference against a temperature faults.", "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u1,u2", seeds:{y:"1"}, note:"the comp writes an unitless angle"}
   state: "stateless"
 }
@@ -929,9 +929,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Average"
   grade: "native"
   clause: "7.5.8.1"
-  comp: hx.comps::Average
+  comp: kw.cdl.comps::Average
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"CDL Average is (u1+u2)/2. With one input skipped, `out` is the other input, not half of it.", "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL Average is (u1+u2)/2. With one input skipped, `out` is the other input, not half of it.", "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u1,u2,y"}
   state: "stateless"
 }
@@ -940,9 +940,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Cos"
   grade: "native"
   clause: "7.5.9.1"
-  comp: hx.comps::Cosine
+  comp: kw.cdl.comps::Cosine
   connectors: {u:"inA", y:"out"}
-  departures: {"CDL `u` is in rad. UnaryMath ignores the input unit, so an input in degrees is not converted.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL `u` is in rad. UnaryMath ignores the input unit, so an input in degrees is not converted.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"math on dimensionless numbers; the comp ignores the input unit"}
   state: "stateless"
 }
@@ -951,12 +951,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Derivative"
   grade: "nativeParams"
   clause: "7.5.10.1"
-  comp: hx.comps::Derivative
+  comp: kw.cdl.comps::Derivative
   connectors: {u:"in", y:"out"}
   params: {y_start:"yStart"}
   feeds: {k:{slot:"k", via:hx.comps::StatusNumberToNumber}, t:{slot:"timeConst", via:hx.comps::StatusNumberToNumber}}
   whenNull: {k:1, t:1}
-  departures: {"CDL `k` and `T` are input connectors. On the comp they are plain Number slots.", "`timeConst` is in seconds unless it carries a time unit. A `timeConst` below 0 faults. CDL requires `T` at least 1E-13.", "`out` has no unit.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL `k` and `T` are input connectors. On the comp they are plain Number slots.", "`timeConst` is in seconds unless it carries a time unit. A `timeConst` below 0 faults. CDL requires `T` at least 1E-13.", "`out` has no unit.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"y is k times the derivative of u, a compound unit"}
   cdlNames: {t:"T"}
   bounds: {t:{cdlMin:"1e-13", cdlMinConst:"100*Buildings.Controls.OBC.CDL.Constants.eps"}}
@@ -969,9 +969,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Divide"
   grade: "native"
   clause: "7.5.11.1"
-  comp: hx.comps::Divide
+  comp: kw.cdl.comps::Divide
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"A zero `inB` gives the Fantom float result (INF or NaN) with no fault. MBL Divide has no guard either.", "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"A zero `inB` gives the Fantom float result (INF or NaN) with no fault. MBL Divide has no guard either.", "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"C", op:"div", ins:"u1,u2", out:"y"}
   state: "stateless"
 }
@@ -980,9 +980,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Exp"
   grade: "native"
   clause: "7.5.12.1"
-  comp: hx.comps::Exponential
+  comp: kw.cdl.comps::Exponential
   connectors: {u:"inA", y:"out"}
-  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"math on dimensionless numbers; the comp ignores the input unit"}
   state: "stateless"
 }
@@ -991,10 +991,10 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Greater"
   grade: "nativeParams"
   clause: "7.5.58.1"
-  comp: hx.comps::GreaterThanHys
+  comp: kw.cdl.comps::GreaterThanHys
   connectors: {u1:"inA", u2:"inB", y:"out"}
   params: {h:"deadband", pre_y_start:"initOut"}
-  departures: {"An invalid input holds the state and `out` with the merged status, where `Comparison` writes false.", "Mismatched `inA` and `inB` units fault and hold `out`.", "`deadband` is read in the unit of `inB` or its delta unit.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"An invalid input holds the state and `out` with the merged status, where `Comparison` writes false.", "Mismatched `inA` and `inB` units fault and hold `out`.", "`deadband` is read in the unit of `inB` or its delta unit.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"B", keep:"u1,u2", op:"delta", ins:"u1", out:"h"}
   bounds: {h:{minVal:"0"}}
   state: "stateful"
@@ -1006,12 +1006,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.GreaterThreshold"
   grade: "nativeParams"
   clause: "7.5.61.1"
-  comp: hx.comps::GreaterThanHys
+  comp: kw.cdl.comps::GreaterThanHys
   connectors: {u:"inA", y:"out"}
   params: {h:"deadband", pre_y_start:"initOut"}
   feeds: {t:{slot:"inB", via:hx.comps::NumberConst}}
   cdlDefaults: {t:"0"}
-  departures: {"The threshold arrives on `inB` from a linked NumberConst.", "An invalid input holds the state and `out` with the merged status, where `Comparison` writes false.", "Mismatched `inA` and `inB` units fault and hold `out`.", "`deadband` is read in the unit of `inB` or its delta unit.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"The threshold arrives on `inB` from a linked NumberConst.", "An invalid input holds the state and `out` with the merged status, where `Comparison` writes false.", "Mismatched `inA` and `inB` units fault and hold `out`.", "`deadband` is read in the unit of `inB` or its delta unit.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"B", keep:"u,t", op:"delta", ins:"u", out:"h"}
   bounds: {h:{minVal:"0"}}
   state: "stateful"
@@ -1023,11 +1023,11 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Hysteresis"
   grade: "nativeParams"
   clause: "7.5.62.1"
-  comp: hx.comps::Hysteresis
+  comp: kw.cdl.comps::Hysteresis
   connectors: {u:"in", y:"out"}
   params: {pre_y_start:"initOut", uHigh:"high", uLow:"low"}
   required: "uHigh,uLow"
-  departures: {"`high` not above `low` is a fault. MBL asserts uHigh > uLow at translation.", "Limits whose units differ from each other or from `in` fault, where a unitless value fits any unit.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`high` not above `low` is a fault. MBL asserts uHigh > uLow at translation.", "Limits whose units differ from each other or from `in` fault, where a unitless value fits any unit.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,uLow,uHigh"}
   state: "stateful"
   stateInit: "readsInput"
@@ -1038,10 +1038,10 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.IntegratorWithReset"
   grade: "nativeParams"
   clause: "7.5.13.1"
-  comp: hx.comps::Integrator
+  comp: kw.cdl.comps::Integrator
   connectors: {trigger:"inReset", u:"in", y_reset_in:"inResetVal", y:"out"}
   params: {k:"k", y_start:"yStart"}
-  departures: {"Each step is a trapezoid to the current `in`, so `out` has direct feedthrough from `in` where CDL has none. A loop through it needs a `loopCut` link.", "A reset while `inResetVal` is invalid or not finite waits until it is usable. A null `inResetVal` resets to `yStart`.", "`out` has no unit.", "After a restart `out` starts again from `yStart`.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Each step is a trapezoid to the current `in`, so `out` has direct feedthrough from `in` where CDL has none. A loop through it is broken by a `NumberPre`.", "A reset while `inResetVal` is invalid or not finite waits until it is usable. A null `inResetVal` resets to `yStart`.", "`out` has no unit.", "After a restart `out` starts again from `yStart`.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"y,y_reset_in,y_start", note:"y is k times the integral of u, a compound unit"}
   state: "stateful"
   stateInit: "noInput"
@@ -1053,10 +1053,10 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Less"
   grade: "nativeParams"
   clause: "7.5.63.1"
-  comp: hx.comps::LessThanHys
+  comp: kw.cdl.comps::LessThanHys
   connectors: {u1:"inA", u2:"inB", y:"out"}
   params: {h:"deadband", pre_y_start:"initOut"}
-  departures: {"An invalid input holds the state and `out` with the merged status, where `Comparison` writes false.", "Mismatched `inA` and `inB` units fault and hold `out`.", "`deadband` is read in the unit of `inB` or its delta unit.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"An invalid input holds the state and `out` with the merged status, where `Comparison` writes false.", "Mismatched `inA` and `inB` units fault and hold `out`.", "`deadband` is read in the unit of `inB` or its delta unit.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"B", keep:"u1,u2", op:"delta", ins:"u1", out:"h"}
   bounds: {h:{minVal:"0"}}
   state: "stateful"
@@ -1068,12 +1068,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.LessThreshold"
   grade: "nativeParams"
   clause: "7.5.66.1"
-  comp: hx.comps::LessThanHys
+  comp: kw.cdl.comps::LessThanHys
   connectors: {u:"inA", y:"out"}
   params: {h:"deadband", pre_y_start:"initOut"}
   feeds: {t:{slot:"inB", via:hx.comps::NumberConst}}
   cdlDefaults: {t:"0"}
-  departures: {"The threshold arrives on `inB` from a linked NumberConst.", "An invalid input holds the state and `out` with the merged status, where `Comparison` writes false.", "Mismatched `inA` and `inB` units fault and hold `out`.", "`deadband` is read in the unit of `inB` or its delta unit.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"The threshold arrives on `inB` from a linked NumberConst.", "An invalid input holds the state and `out` with the merged status, where `Comparison` writes false.", "Mismatched `inA` and `inB` units fault and hold `out`.", "`deadband` is read in the unit of `inB` or its delta unit.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"B", keep:"u,t", op:"delta", ins:"u", out:"h"}
   bounds: {h:{minVal:"0"}}
   state: "stateful"
@@ -1085,12 +1085,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.LimitSlewRate"
   grade: "nativeParams"
   clause: "7.5.14.1"
-  comp: hx.comps::SlewRateLimit
+  comp: kw.cdl.comps::SlewRateLimit
   connectors: {u:"in", y:"out"}
   params: {enable:"enable", fallingSlewRate:"fallingSlewRate", raisingSlewRate:"raisingSlewRate", td:"timeConst"}
   convert: {td:"sec"}
   required: "raisingSlewRate"
-  departures: {"A null `fallingSlewRate` is minus `raisingSlewRate` and a null `timeConst` is `raisingSlewRate` times 10 s, the CDL defaults.", "Rates are in units of `in` per second unless they carry a time unit, matching CDL `1/s` on a unitless `u`.", "Each step is backward Euler to the current `in`, so `out` has direct feedthrough.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"A null `fallingSlewRate` is minus `raisingSlewRate` and a null `timeConst` is `raisingSlewRate` times 10 s, the CDL defaults.", "Rates are in units of `in` per second unless they carry a time unit, matching CDL `1/s` on a unitless `u`.", "Each step is backward Euler to the current `in`, so `out` has direct feedthrough.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y", note:"a slew rate is the unit of u per second, a compound with no symbol"}
   cdlNames: {td:"Td"}
   bounds: {fallingSlewRate:{maxVal:"-1e-37", cdlMaxConst:"-Constants.small"}, raisingSlewRate:{minVal:"1e-37", cdlMinConst:"Constants.small"}, td:{minVal:"1e-15", cdlMinConst:"Constants.eps"}}
@@ -1103,11 +1103,11 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Limiter"
   grade: "nativeParams"
   clause: "7.5.67.1"
-  comp: hx.comps::Limiter
+  comp: kw.cdl.comps::Limiter
   connectors: {u:"in", y:"out"}
   params: {uMax:"uMax", uMin:"uMin"}
   required: "uMax,uMin"
-  departures: {"Equal limits give that value. MBL rejects them.", "Limits convert to the unit of `in`, an offset included, so a °C limit fits a °F `in`.", "`uMax` and `uMin` have no default and `out` is NaN with fault until both are set.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Equal limits give that value. MBL rejects them.", "Limits convert to the unit of `in`, an offset included, so a °C limit fits a °F `in`.", "`uMax` and `uMin` have no default and `out` is NaN with fault until both are set.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,uMin,uMax,y"}
   state: "stateless"
 }
@@ -1116,10 +1116,10 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Line"
   grade: "nativeParams"
   clause: "7.5.15.1"
-  comp: hx.comps::Line
+  comp: kw.cdl.comps::Line
   connectors: {f1:"inF1", f2:"inF2", u:"in", x1:"inX1", x2:"inX2", y:"out"}
   params: {limitAbove:"limitAbove", limitBelow:"limitBelow"}
-  departures: {"An `inX2` not above `inX1` while a limit is on gives NaN with fault, where MBL warns.", "Each axis converts to the unit of its first input with a unit.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"An `inX2` not above `inX1` while a limit is on gives NaN with fault, where MBL warns.", "Each axis converts to the unit of its first input with a unit.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"f1,f2,y;u,x1,x2"}
   state: "stateless"
 }
@@ -1128,9 +1128,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Log"
   grade: "native"
   clause: "7.5.16.1"
-  comp: hx.comps::LogNatural
+  comp: kw.cdl.comps::LogNatural
   connectors: {u:"inA", y:"out"}
-  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"math on dimensionless numbers; the comp ignores the input unit"}
   state: "stateless"
 }
@@ -1139,9 +1139,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Log10"
   grade: "native"
   clause: "7.5.17.1"
-  comp: hx.comps::LogBase10
+  comp: kw.cdl.comps::LogBase10
   connectors: {u:"inA", y:"out"}
-  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"math on dimensionless numbers; the comp ignores the input unit"}
   state: "stateless"
 }
@@ -1177,9 +1177,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Max"
   grade: "native"
   clause: "7.5.21.1"
-  comp: hx.comps::Maximum
+  comp: kw.cdl.comps::Maximum
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u1,u2,y"}
   state: "stateless"
 }
@@ -1188,9 +1188,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Min"
   grade: "native"
   clause: "7.5.22.1"
-  comp: hx.comps::Minimum
+  comp: kw.cdl.comps::Minimum
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u1,u2,y"}
   state: "stateless"
 }
@@ -1199,9 +1199,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Modulo"
   grade: "native"
   clause: "7.5.23.1"
-  comp: hx.comps::FlooredModulus
+  comp: kw.cdl.comps::FlooredModulus
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"A zero `inB` or an infinite input gives NaN.", "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"A zero `inB` or an infinite input gives NaN.", "BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u1,u2,y"}
   state: "stateless"
 }
@@ -1210,12 +1210,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.MovingAverage"
   grade: "nativeParams"
   clause: "7.5.24.1"
-  comp: hx.comps::MovingAverage
+  comp: kw.cdl.comps::MovingAverage
   connectors: {u:"in", y:"out"}
   params: {delta:"window"}
   convert: {delta:"sec"}
   required: "delta"
-  departures: {"Before a full window the elapsed time is guarded by 1E-10 s, as ASHRAE 231 7.5.24. MBL adds 1E-3 s, so the first seconds differ slightly.", "The comp keeps one entry per execute in the window. A long window at a short cycle holds many entries.", "CDL `delta` has no default. `window` defaults to 1min.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"Before a full window the elapsed time is guarded by 1E-10 s, as ASHRAE 231 7.5.24. MBL adds 1E-3 s, so the first seconds differ slightly.", "The comp keeps one entry per execute in the window. A long window at a short cycle holds many entries.", "CDL `delta` has no default. `window` defaults to 1min.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y"}
   bounds: {delta:{minVal:"1e-05"}}
   state: "stateful"
@@ -1256,9 +1256,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Multiply"
   grade: "native"
   clause: "7.5.27.1"
-  comp: hx.comps::Multiply
+  comp: kw.cdl.comps::Multiply
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"C", op:"mul", ins:"u1,u2", out:"y"}
   state: "stateless"
 }
@@ -1267,12 +1267,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.MultiplyByParameter"
   grade: "nativeParams"
   clause: "7.5.28.1"
-  comp: hx.comps::Multiply
+  comp: kw.cdl.comps::Multiply
   connectors: {u:"inA", y:"out"}
   feeds: {k:{slot:"inB", via:hx.comps::NumberConst}}
   required: "k"
-  compoundGain: {comp:"hx.comps::Line", gain:"inF2", per:"inX2", perGroup:"u", zero:"inX1,inF1", fixed:{limitBelow:"false", limitAbove:"false"}}
-  departures: {"A gain bound to a unit the unit database lacks (s/K, the change rate chaRat of Generic.TimeSuppression) runs on `Line` instead, through (0, 0) and (1 K, chaRat s). Multiply would give the product the unit of `u`, K, and a K value then meets seconds in a comparison and faults. Line gives `out` the unit of its second axis, seconds. Its first axis takes the unit of `u`, and Line does not convert a difference against an absolute value, so the resolver converts the point 1 K with the unit group of `u`, as a difference (1.8 Fahrenheit degrees on a Fahrenheit building), and writes chaRat in seconds unconverted. 540 s per kelvin then acts as 300 s per Fahrenheit degree.", "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  compoundGain: {comp:"kw.cdl.comps::Line", gain:"inF2", per:"inX2", perGroup:"u", zero:"inX1,inF1", fixed:{limitBelow:"false", limitAbove:"false"}}
+  departures: {"A gain bound to a unit the unit database lacks (s/K, the change rate chaRat of Generic.TimeSuppression) runs on `Line` instead, through (0, 0) and (1 K, chaRat s). Multiply would give the product the unit of `u`, K, and a K value then meets seconds in a comparison and faults. Line gives `out` the unit of its second axis, seconds. Its first axis takes the unit of `u`, and Line does not convert a difference against an absolute value, so the resolver converts the point 1 K with the unit group of `u`, as a difference (1.8 Fahrenheit degrees on a Fahrenheit building), and writes chaRat in seconds unconverted. 540 s per kelvin then acts as 300 s per Fahrenheit degree.", "QuadMath computes from the valid inputs and skips a null or invalid one. Fewer valid inputs than the comp needs give null `out`. Otherwise `out` merges the status of every input, valid or not, so an invalid status propagates as the spec doc says. A unit error adds fault.", "The target slot is transient, so a fixed value must arrive on a linked NumberConst. A value set on a transient slot is not saved.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"C", op:"mul", ins:"u,k", out:"y"}
   state: "stateless"
 }
@@ -1281,13 +1281,13 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.PID"
   grade: "nativeParams"
   clause: "7.5.30.1"
-  comp: hx.comps::CdlPid
+  comp: kw.cdl.comps::CdlPid
   connectors: {u_m:"inMeasurement", u_s:"inSetpoint", y:"out"}
   params: {controllerType:"controllerType", k:"k", nd:"nd", ni:"ni", r:"r", reverseActing:"reverseActing", td:"td", ti:"ti", xi_start:"xiStart", yd_start:"ydStart", yMax:"yMax", yMin:"yMin"}
   convert: {controllerType:"enum P=p PI=pi PD=pd PID=pid", k:"float", nd:"float", ni:"float", r:"float", td:"sec", ti:"sec", xi_start:"float", yd_start:"float", yMax:"float", yMin:"float"}
   paramTypes: {controllerType:"Buildings.Controls.OBC.CDL.Types.SimpleController"}
   writeWhenUnit: "r"
-  departures: {"`k`, `r`, `yMax`, `yMin`, `xi_start`, `yd_start` and `y_reset` are Float slots, which carry no unit. `r` scales the control error, so on points that are not SI it must be converted into their difference unit (5 K is 9 Fahrenheit degrees), and the comp cannot catch a conversion that was missed. `r` is written on every loop whose setpoint carries a unit. Any `1/K` is provenance only and is never converted (in G36 every one is the `k` of a PID): converting `r` alone converts the loop.", "Equal `yMin` and `yMax` give that value. MBL rejects them.", "Parameters are checked only for the terms the controller type uses.", "The comp executes every cycle with backward Euler steps and an implicit anti-windup, so its response depends on the cycle length.", "An invalid input holds the state and `out` and propagates the status. A non-finite input faults.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`k`, `r`, `yMax`, `yMin`, `xi_start`, `yd_start` and `y_reset` are Float slots, which carry no unit. `r` scales the control error, so on points that are not SI it must be converted into their difference unit (5 K is 9 Fahrenheit degrees), and the comp cannot catch a conversion that was missed. `r` is written on every loop whose setpoint carries a unit. Any `1/K` is provenance only and is never converted (in G36 every one is the `k` of a PID): converting `r` alone converts the loop.", "Equal `yMin` and `yMax` give that value. MBL rejects them.", "Parameters are checked only for the terms the controller type uses.", "The comp executes every cycle with backward Euler steps and an implicit anti-windup, so its response depends on the cycle length.", "An invalid input holds the state and `out` and propagates the status. A non-finite input faults.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"B", keep:"u_s,u_m", op:"delta", ins:"u_s", out:"r", seeds:{xi_start:"1", y:"1", yMax:"1", yMin:"1", yd_start:"1"}, note:"r scales the control error, so it is a difference in the unit of u_s"}
   cdlNames: {nd:"Nd", ni:"Ni", td:"Td", ti:"Ti"}
   bounds: {k:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}, nd:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}, ni:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}, r:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}, td:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}, ti:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}}
@@ -1300,14 +1300,14 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.PIDWithReset"
   grade: "nativeParams"
   clause: "7.5.31.1"
-  comp: hx.comps::CdlPid
+  comp: kw.cdl.comps::CdlPid
   connectors: {trigger:"inReset", u_m:"inMeasurement", u_s:"inSetpoint", y:"out"}
   params: {controllerType:"controllerType", k:"k", nd:"nd", ni:"ni", r:"r", reverseActing:"reverseActing", td:"td", ti:"ti", xi_start:"xiStart", y_reset:"yReset", yd_start:"ydStart", yMax:"yMax", yMin:"yMin"}
   convert: {controllerType:"enum P=p PI=pi PD=pd PID=pid", k:"float", nd:"float", ni:"float", r:"float", td:"sec", ti:"sec", xi_start:"float", y_reset:"float", yd_start:"float", yMax:"float", yMin:"float"}
   paramTypes: {controllerType:"Buildings.Controls.OBC.CDL.Types.SimpleController"}
   cdlDefaults: {y_reset:"xi_start"}
   writeWhenUnit: "r"
-  departures: {"`k`, `r`, `yMax`, `yMin`, `xi_start`, `yd_start` and `y_reset` are Float slots, which carry no unit. `r` scales the control error, so on points that are not SI it must be converted into their difference unit (5 K is 9 Fahrenheit degrees), and the comp cannot catch a conversion that was missed. `r` is written on every loop whose setpoint carries a unit. Any `1/K` is provenance only and is never converted (in G36 every one is the `k` of a PID): converting `r` alone converts the loop.", "On a rise of `inReset`, PI and PID set the integrator so the output before the limits is `yReset`. With P or PD, `inReset` does nothing.", "Equal `yMin` and `yMax` give that value. MBL rejects them.", "Parameters are checked only for the terms the controller type uses.", "The comp executes every cycle with backward Euler steps and an implicit anti-windup, so its response depends on the cycle length.", "An invalid input holds the state and `out` and propagates the status. A non-finite input faults.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"`k`, `r`, `yMax`, `yMin`, `xi_start`, `yd_start` and `y_reset` are Float slots, which carry no unit. `r` scales the control error, so on points that are not SI it must be converted into their difference unit (5 K is 9 Fahrenheit degrees), and the comp cannot catch a conversion that was missed. `r` is written on every loop whose setpoint carries a unit. Any `1/K` is provenance only and is never converted (in G36 every one is the `k` of a PID): converting `r` alone converts the loop.", "On a rise of `inReset`, PI and PID set the integrator so the output before the limits is `yReset`. With P or PD, `inReset` does nothing.", "Equal `yMin` and `yMax` give that value. MBL rejects them.", "Parameters are checked only for the terms the controller type uses.", "The comp executes every cycle with backward Euler steps and an implicit anti-windup, so its response depends on the cycle length.", "An invalid input holds the state and `out` and propagates the status. A non-finite input faults.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"B", keep:"u_s,u_m", op:"delta", ins:"u_s", out:"r", seeds:{xi_start:"1", y:"1", yMax:"1", yMin:"1", y_reset:"1", yd_start:"1"}, note:"r scales the control error, so it is a difference in the unit of u_s"}
   cdlNames: {nd:"Nd", ni:"Ni", td:"Td", ti:"Ti"}
   bounds: {k:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}, nd:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}, ni:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}, r:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}, td:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}, ti:{minVal:"1e-13", cdlMinConst:"100*Constants.eps"}}
@@ -1320,14 +1320,14 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Ramp"
   grade: "nativeParams"
   clause: "7.5.70.1"
-  comp: hx.comps::SlewRateLimit
+  comp: kw.cdl.comps::SlewRateLimit
   connectors: {u:"in", y:"out"}
   params: {fallingSlewRate:"fallingSlewRate", raisingSlewRate:"raisingSlewRate", td:"timeConst"}
   feeds: {active:{slot:"enable", via:hx.comps::StatusBoolToBool}}
   convert: {td:"sec"}
   required: "raisingSlewRate"
   cdlDefaults: {td:"raisingSlewRate*0.001"}
-  departures: {"CDL `active` is an input. The comp `enable` is a plain Bool slot, reached through a StatusBoolToBool feed. A null `active` then reads `whenNull`, false by default, so `out` follows `in`.", "MBL Ramp reinitializes the ramp to `u` on a rise of `active` and outputs `u` while inactive. The comp gives `out = in` while disabled, so it starts from `in` on enable too.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL `active` is an input. The comp `enable` is a plain Bool slot, reached through a StatusBoolToBool feed. A null `active` then reads `whenNull`, false by default, so `out` follows `in`.", "MBL Ramp reinitializes the ramp to `u` on a rise of `active` and outputs `u` while inactive. The comp gives `out = in` while disabled, so it starts from `in` on enable too.", "The comp executes every cycle and steps on its own CycleClock. A step longer than both 1min and 10 times the longest of the last 8 steps is a stall or a gap. Results depend on the cycle length.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y", note:"a slew rate is the unit of u per second, a compound with no symbol"}
   cdlNames: {td:"Td"}
   bounds: {fallingSlewRate:{maxVal:"-1e-37", cdlMaxConst:"-Constants.small"}, raisingSlewRate:{minVal:"1e-37", cdlMinConst:"Constants.small"}, td:{minVal:"1e-15", cdlMinConst:"Constants.eps"}}
@@ -1340,12 +1340,12 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Round"
   grade: "nativeParams"
   clause: "7.5.32.1"
-  comp: hx.comps::Round
+  comp: kw.cdl.comps::Round
   connectors: {u:"in", y:"out"}
   params: {n:"n"}
   convert: {n:"int"}
   required: "n"
-  departures: {"CDL `n` has no default. The comp defaults it to 0.", "A zero result is positive zero.", "Round: a null `in` gives null `out` and an invalid `in` gives NaN with its status.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL `n` has no default. The comp defaults it to 0.", "A zero result is positive zero.", "Round: a null `in` gives null `out` and an invalid `in` gives NaN with its status.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u,y"}
   state: "stateless"
 }
@@ -1354,9 +1354,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Sin"
   grade: "native"
   clause: "7.5.33.1"
-  comp: hx.comps::Sine
+  comp: kw.cdl.comps::Sine
   connectors: {u:"inA", y:"out"}
-  departures: {"CDL `u` is in rad. UnaryMath ignores the input unit, so an input in degrees is not converted.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL `u` is in rad. UnaryMath ignores the input unit, so an input in degrees is not converted.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"math on dimensionless numbers; the comp ignores the input unit"}
   state: "stateless"
 }
@@ -1410,9 +1410,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Sqrt"
   grade: "native"
   clause: "7.5.35.1"
-  comp: hx.comps::SquareRoot
+  comp: kw.cdl.comps::SquareRoot
   connectors: {u:"inA", y:"out"}
-  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"math on dimensionless numbers; the comp ignores the input unit"}
   state: "stateless"
 }
@@ -1421,9 +1421,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Subtract"
   grade: "native"
   clause: "7.5.36.1"
-  comp: hx.comps::Subtract
+  comp: kw.cdl.comps::Subtract
   connectors: {u1:"inA", u2:"inB", y:"out"}
-  departures: {"BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"BinaryMath: a null input gives null `out`. An invalid input gives NaN with the merged status. A unit error gives NaN with fault.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"C", op:"sub", ins:"u1,u2", out:"y"}
   state: "stateless"
 }
@@ -1432,9 +1432,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Switch"
   grade: "native"
   clause: "7.5.50.1"
-  comp: hx.comps::NumberSwitch
+  comp: kw.cdl.comps::NumberSwitch
   connectors: {u1:"inTrue", u2:"inSwitch", u3:"inFalse", y:"out"}
-  departures: {"ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"ValSwitch: a null `inSwitch` gives null `out`. An invalid `inSwitch` holds the last `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"A", keep:"u1,u3,y"}
   state: "stateless"
 }
@@ -1443,9 +1443,9 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Reals.Tan"
   grade: "native"
   clause: "7.5.37.1"
-  comp: hx.comps::Tangent
+  comp: kw.cdl.comps::Tangent
   connectors: {u:"inA", y:"out"}
-  departures: {"CDL `u` is in rad. UnaryMath ignores the input unit, so an input in degrees is not converted.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"CDL `u` is in rad. UnaryMath ignores the input unit, so an input in degrees is not converted.", "UnaryMath: a null `inA` gives null `out`. An invalid `inA` is still computed and its status is copied to `out`.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"D", note:"math on dimensionless numbers; the comp ignores the input unit"}
   state: "stateless"
 }
@@ -1589,16 +1589,16 @@
   cdlClass: "Buildings.Controls.OBC.CDL.Utilities.Assert"
   grade: "nativeParams"
   clause: "7.5.100.1"
-  comp: hx.comps::Assert
+  comp: kw.cdl.comps::Assert
   connectors: {u:"in"}
   params: {message:"message"}
   required: "message"
-  departures: {"When `in` turns false the comp logs a warning to the `hxComps` log, at most hourly. It never throws or faults.", "An invalid `in` is not checked.", "CDL values are never null and carry no status. Every hx.comps comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted."}
+  departures: {"When `in` turns false the comp logs a warning to the `hxComps` log, at most hourly. It never throws or faults.", "An invalid `in` is not checked.", "CDL values are never null and carry no status. Every comp has its own null and status rule, given among its departures. A G36 sequence sees the difference only when an input point is null, stale or faulted. Where a note says `out` goes null, an `out` that a link reads keeps its value and status instead, or takes 0 or false with status ok when it has none."}
   unitRule: {family:"F", note:"Booleans; a time parameter declares its unit"}
   state: "stateless"
 }
 
-// The CDL elementary classes no hx.comps comp or composition runs, and no G36 sequence uses.
+// The CDL elementary classes no comp or composition runs, and no G36 sequence uses.
 @cdl-refused: CdlRefused {
   classes: {
     CdlRefusal {name:"RealsSourcesCalendarTime", cdlClass:"Buildings.Controls.OBC.CDL.Reals.Sources.CalendarTime", clause:"7.5.80.1", reason:"No comp outputs year, month, day, hour, minute and weekday as numbers", state:"stateful", stateInit:"noInput", stateInitBasis:"noInputConnector", stateBasis:"discrete; unread: instance calTim is of Buildings.Utilities.Time.CalendarTime, which the pinned source does not hold"}
