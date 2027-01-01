@@ -2,7 +2,7 @@
 
 These libraries copy the Guideline 36 sequences of the Modelica Buildings Library (MBL) as MBL wrote them: the air side from 14.0.0, the chiller plant from a later commit. Where MBL has a bug, the copy has it too. Nothing here is corrected, so that a replay against MBL's reference results stays a fair test.
 
-Check this page before you run a sequence on equipment. Both issues below were checked in this repo's libraries and in MBL's master branch on 2027-01-01, by reading the code. Both were open on that date.
+Check this page before you run a sequence on equipment. The two air-side issues were checked in this repo's libraries and in MBL's master branch on 2027-01-01, by reading the code. The plant's were checked in MBL's master on that date, in OpenModelica. All were open then.
 
 ## The economizer high limit works backwards
 
@@ -30,7 +30,13 @@ MBL issue [#4972](https://github.com/lbl-srg/modelica-buildings/issues/4972)
 
 ## The chiller plant
 
-No open MBL issue about the plant classes is listed here. That does not mean there are none. The plant is newer than the air side and is not in a release yet. [Sequences](Sequences.md#arrangements) lists the arrangements it does not cover.
+Three issues are known. None makes a plant that resolves run wrongly.
+
+- **Two-position chilled water isolation valves do not work** ([#4998](https://github.com/lbl-srg/modelica-buildings/issues/4998)). The valve type does not reach every block that needs it. Use `chiIsoValTyp` of `Modulating`.
+- **An air-cooled plant needs `have_WSE` set to `false`** ([#4999](https://github.com/lbl-srg/modelica-buildings/issues/4999)). The default is `true`, which leaves two economizer outputs with no source.
+- **The minimum flow bypass loop's `Td` defaults to 0** ([#5000](https://github.com/lbl-srg/modelica-buildings/issues/5000)), below its own minimum. It does nothing with the default PI loop. Give `TdMinFloBypCon` a value, such as 0.1 s, before you choose PID.
+
+There may be more. The plant is newer than the air side. [Sequences](Sequences.md#arrangements) lists the arrangements it does not cover.
 
 ## Before you correct one
 

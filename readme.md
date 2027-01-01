@@ -82,7 +82,7 @@ Unzip it over the directory of your Haxall or SkySpark, the one that holds `bin`
    901 s  TSet 293.15 K  yAftSup true
    ```
 
-On Windows, in PowerShell, with your own paths. These commands were not tried on Windows:
+On Windows, in PowerShell, with your own paths:
 
 ```
 $env:FAN_HOME = "C:\haxall-4.0.7"
@@ -144,9 +144,9 @@ What was checked:
 
 What was not:
 - Nothing here ran on real equipment or a real building. Every check is a replay, a simulation or a server with points set by hand.
-- The Windows commands above.
+- A server on Windows, or anything on a Mac. On Windows, the commands above installed the release into a SkySpark 4.0.7 and ran the example.
 - The chiller plant is for primary-only plants. LBNL has not written the secondary pumps, rotation of lead and lag equipment, or the handling of a chiller that fails. It comes from MBL's master branch and not from a release. [Sequences](src/xeto/kw.cdl.doc/Sequences.md#the-chiller-plant) says what it covers.
-- MBL's own bugs are copied, not fixed. [Known issues](src/xeto/kw.cdl.doc/KnownIssues.md) lists the two known to matter.
+- MBL's own bugs are copied, not fixed. [Known issues](src/xeto/kw.cdl.doc/KnownIssues.md) lists those known.
 
 Until January 2027 the comps came from a fork of Haxall, whose pull requests were closed without being merged.
 
