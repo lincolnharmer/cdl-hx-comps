@@ -26,7 +26,7 @@ import generate as g  # noqa: E402
 import hxemit  # noqa: E402
 import mo_reader  # noqa: E402
 import plant  # noqa: E402
-from test_generate import _legal_lines  # noqa: E402
+from test_generate import _legal_lines, bounds_lost  # noqa: E402
 
 LIB = ROOT / "src" / "xeto" / g.PLANT_LIB
 TEXT = (LIB / "g36.xeto").read_text(encoding="utf-8")
@@ -71,6 +71,16 @@ def test_the_lib_holds_every_class_of_the_package_and_every_count_is_mbls(loaded
             n[k] += len(r[k])
         n["conditions"] += sum(c["cond"] is not None for c in r["components"].values())
     assert n == {"connects": 3050, "components": 1597, "params": 840, "inputs": 469, "outputs": 237, "conditions": 361}
+
+
+@pytest.mark.plant_inputs
+def test_every_parameter_bound_reaches_the_lib(loaded):
+    # Wrong behavior caught: a bound MBL declares on a plant parameter dropped without a word.
+    classes, mine, _ = loaded
+    with plant.carried():
+        missing, exprs = bounds_lost({c: classes[c] for c in mine}, {g.PLANT_LIB + "/g36.xeto": TEXT})
+    bounds = sum(r is not None for c in mine for p in classes[c].params for r in getattr(p, "raw_bounds", (None, None)))
+    assert missing == [] and (bounds, exprs) == (51, 6)
 
 
 @pytest.mark.plant_inputs

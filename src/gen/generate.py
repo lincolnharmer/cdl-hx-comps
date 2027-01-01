@@ -1984,6 +1984,7 @@ def emit_param(p, slot, classes, cls):
                           bool(getattr(p, "uinferred", None)), getattr(p, "uvia", None),
                           quantity_mbl=getattr(p, "quantity_mbl", None))
         meta += ["cdlProtected"] * p.protected + ["cdlFinal"] * p.final
+        meta += bound_meta(p)
         if p.expr is not None:
             meta.append("cdlDefault:" + xs(p.expr))
         meta += dialog_meta(p)

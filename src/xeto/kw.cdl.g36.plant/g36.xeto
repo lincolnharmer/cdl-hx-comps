@@ -4643,7 +4643,7 @@ PlantsChillersSetPointsChilledWaterPlantReset: kw.cdl::CdlBlock <cdlClass:"Build
 // GENERATED from Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.SetPoints.ChilledWaterSupply, MBL master (a81f60ac). Do not edit.
 PlantsChillersSetPointsChilledWaterSupply: kw.cdl::CdlBlock <cdlClass:"Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.SetPoints.ChilledWaterSupply", cdlExpand> {
   // Maximum chilled water differential pressure setpoint
-  dpChiWatMax: List? <cdlParam, cdlName:"dpChiWatMax", cdlType:"Real", cdlArraySize:"(nRemDpSen)", cdlUnit:"Pa", cdlQuantityKind:"PressureDifference", quantity:"pressure">
+  dpChiWatMax: List? <cdlParam, cdlName:"dpChiWatMax", cdlType:"Real", cdlArraySize:"(nRemDpSen)", cdlUnit:"Pa", cdlQuantityKind:"PressureDifference", quantity:"pressure", cdlMinExpr:"dpChiWatMin">
   // Minimum chilled water differential pressure setpoint
   dpChiWatMin: List? <cdlParam, cdlName:"dpChiWatMin", cdlType:"Real", cdlArraySize:"(nRemDpSen)", cdlUnit:"Pa", cdlQuantityKind:"PressureDifference", quantity:"pressure", cdlDefault:"fill(34473.8,nRemDpSen)">
   // Half plant reset value

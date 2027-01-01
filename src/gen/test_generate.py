@@ -1599,7 +1599,16 @@ def test_every_parameter_bound_in_the_cxf_reaches_the_spec_as_a_number_or_an_exp
     # Wrong behavior caught: any parameter bound MBL declares and CXF carries that reaches neither minVal/maxVal nor
     # cdlMinExpr/cdlMaxExpr: the silent drop before 0.6.0, in any form a later generator change might reintroduce.
     classes = generate.load_classes(SRC)
-    texts = {rel[len(generate.LIBS) + 1:]: (bounds_regen / rel).read_text(encoding="utf-8") for rel in generate.generated_files()}
+    texts = {rel[len(generate.LIBS) + 1:]: (bounds_regen / rel).read_text(encoding="utf-8") for rel in AIR_FILES if not rel.endswith("lib.xeto")}
+    missing, exprs = bounds_lost(classes, texts)
+    assert missing == [], missing
+    # 19 G36 bounds on 10 parameters name a parameter; kw.cdl adds Stage.h's 0.001/n and 0.5/n.
+    assert exprs == 21, exprs
+
+
+def bounds_lost(classes, texts):
+    """(each parameter bound of the classes that reaches no meta, how many go out as an expression), for the
+    generated files `texts` holds."""
     missing, exprs = [], 0
     for path, ci in sorted(classes.items()):
         if ci.kind == "enum":
@@ -1607,6 +1616,8 @@ def test_every_parameter_bound_in_the_cxf_reaches_the_spec_as_a_number_or_an_exp
         rel = "kw.cdl/blocks.xeto" if path.startswith(generate.CDL_PREFIX) else generate.g36_lib(path) + "/g36.xeto"
         names = generate.slot_names([p.name for p in ci.params] + [c.name for c in ci.conns] +
                                     [i.name for i in ci.insts], path)
+        if rel not in texts:
+            continue
         on_class = 'cdlClass:"%s"' % path not in texts[rel]
         if on_class and ('  cdlClass: "%s"\n' % path) in texts["kw.cdl/classes.xeto"]:
             # an elementary class that runs as a comp: its bounds ride its CdlClass instance
@@ -1631,9 +1642,7 @@ def test_every_parameter_bound_in_the_cxf_reaches_the_spec_as_a_number_or_an_exp
                     exprs += 1
                 elif num not in meta and "cdlSi" + side.capitalize() not in meta:
                     missing.append("%s.%s %s" % (path, p.name, side))
-    assert missing == [], missing
-    # 19 G36 bounds on 10 parameters name a parameter; kw.cdl adds Stage.h's 0.001/n and 0.5/n.
-    assert exprs == 21, exprs
+    return missing, exprs
 
 
 @pytest.mark.inputs
