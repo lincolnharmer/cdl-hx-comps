@@ -9,6 +9,8 @@ using build
 **
 ** Build: cdlRunExample
 **
+** See "Running under a server" in src/xeto/kw.cdl.doc/Resolver.md.
+**
 class Build : BuildPod
 {
   new make()

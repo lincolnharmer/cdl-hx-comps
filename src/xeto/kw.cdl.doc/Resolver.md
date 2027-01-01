@@ -224,7 +224,7 @@ A host does the same with real points: write each point's value to its input com
 
 # Running under a server
 
-`cdlResolve` and `cdlExport` are Axon functions, so a project calls them. Running a graph is another matter. A stock Haxall 4.0.7 or SkySpark 4.0.7 has no Axon function that runs comps, and no screen or setting for it. Only Fantom code can make a `CompSpace`. So it takes:
+`cdlResolve` and `cdlExport` are Axon functions, so a project calls them. Running a graph is another matter. A stock Haxall 4.0.7 has no Axon function that runs comps, and no setting for it. Only Fantom code can make a `CompSpace`. SkySpark's manual says that a current rule can run a program of comps. We could not get a resolved graph to run that way on 4.0.7: it refused the function with `Undefined meta tag 'compTree'`. So on both it takes:
 1. a Fantom pod with one Axon function that keeps the graph, sets its inputs, executes it and returns its outputs;
 2. a small Xeto library that declares the function;
 3. a [task](hx.task::doc) that reads your points, calls the function every second and writes the result.
@@ -268,10 +268,18 @@ do
 end
 ```
 
-Then `commit(diff(read(demo=="tSet"), {curVal:293.15K}, {transient, force}))` lowers the setpoint, and `read(demo=="yAftSup")` shows the output turn false within two minutes and true again about nine minutes after that. `tasks()` shows the task's errors.
+`read(demo=="yAftSup")` shows the output, and `tasks()` shows the task's runs and errors. The output starts true, turns false within four minutes and is true again by the 15th. That is the sequence starting, as the first point below explains. After that, lower the setpoint:
+
+```
+commit(diff(read(demo=="tSet"), {curVal:293.15K}, {transient, force}))
+```
+
+The output turns false within two minutes, and true again about nine minutes later. To stop, add the marker `disabled` to the task's record.
+
+For another sequence, `cdlResolve` shows the names: each `NumberPointInput` and `BoolPointInput` is an input. A call that misses one, or names one that is not there, raises an error that says so.
 
 What to know before you build on it:
-- **It starts at the time it is.** The samplers of a sequence sample at whole multiples of their period, not from the start. So the first minutes after a start can differ from a steady run. This sequence reads its first sample as a setpoint change, and can hold its output false for up to `maxTim` once.
+- **It starts at the time it is.** The samplers of a sequence sample at whole multiples of their period, not from the start. So the first minutes after a start can differ from a steady run. This sequence reads its first sample as a setpoint change, and holds its output false for up to `maxTim` once. Do not act on the outputs of the first minutes.
 - **A restart forgets.** No comp saves its state. The task starts the sequence again when the server starts or when you change the task's record.
 - **Give a bad reading as null.** The function then keeps the last value with the status `fault`. An output that depends on it is left out of the result until the reading is good again.
 - **Units are checked, not converted.** An input takes the unit of its connector: SI, or the one you name in `pointUnits`. A fraction is 0.5, not 50%.

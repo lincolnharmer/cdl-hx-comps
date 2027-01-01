@@ -104,7 +104,7 @@ libAdd(["hx.comps", "ph.points", "ph.points.x", "kw.cdl.comps", "kw.cdl", "kw.cd
 
 After that, `cdlResolve("kw.cdl.g36.common::GenericTimeSuppression", {})` returns a sequence as a graph, and `cdlExport("kw.cdl.g36.common::GenericTimeSuppression")` returns it as CXF.
 
-To run a graph under the server takes one Fantom function, because Axon cannot run comps. The repo has an example to copy: see [Running under a server](src/xeto/kw.cdl.doc/Resolver.md#running-under-a-server).
+To run a graph under the server takes one Fantom function. The repo has an example to copy: see [Running under a server](src/xeto/kw.cdl.doc/Resolver.md#running-under-a-server).
 
 The CXF importer is not in the zip. It is a Python tool in this repo: see [Import](src/xeto/kw.cdl.doc/Import.md).
 
