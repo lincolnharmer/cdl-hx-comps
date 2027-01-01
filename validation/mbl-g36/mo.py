@@ -160,6 +160,9 @@ def parse(model):
 # ---- expressions -------------------------------------------------------------------------------------------------
 
 def to_py(expr):
+    # if a then b else c (Reheat Controller's heaCoi)
+    m = re.match(r"^\s*if\b(.+?)\bthen\b(.+?)\belse\b(.+)$", expr, re.S)
+    if m: return "((%s) if (%s) else (%s))" % tuple(to_py(x.strip()) for x in (m.group(2), m.group(1), m.group(3)))
     e = expr
     # a G36 type value is an Integer constant of a Types package (OperationModes, ZoneStates, ...), read from MBL, or
     # an enumeration value, kept as its name
