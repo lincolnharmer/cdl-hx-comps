@@ -64,6 +64,8 @@ NOT_KEPT = {"S231:" + p for p in (
     "cdlLineNumStart", "cdlLineNumEnd", "generatePointlist", "controlledDevice", "quantity", "hasQuantityKind", "unit",
     "hasUnit", "isFinal", "numberDimensions", "sizeOfDimensions")} | {"qudt:hasQuantityKind", "qudt:hasUnit",
                                                                      "qudt:isDeltaQuantity"}
+UNIT_PROPS = ("qudt:hasUnit", "S231:hasUnit", "S231:unit")
+QUANTITY_PROPS = ("qudt:hasQuantityKind", "S231:hasQuantityKind", "S231:quantity")
 IDENT = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 LIB_NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:_[a-z0-9]+)*)*")
 # The libs a lib of this name would hide or be taken for, and the names Windows keeps for devices
@@ -76,7 +78,7 @@ TAKEN_SPECS = {"Number", "Bool", "Int", "Str", "List", "Dict", "Obj", "Ref", "En
                "Duration", "Scalar", "Date", "Time", "DateTime", "Uri", "Comp", "Link", "Links", "None", "Self", "Unit", "Func",
                "Query", "Pragma", "CdlBoundWhen", "CdlBlock", "CdlWire", "CdlClass"}
 # qudt's names for the units generate.UNITS lists under modelica-json's
-QUDT_UNITS = {"PER-SEC": "1/s", "PER-K": "1/K", "NUM": "UNITLESS", "M3-PER-SEC": "M3-PER-SEC"}
+QUDT_UNITS = {"PER-SEC": "1/s", "PER-K": "1/K", "NUM": "UNITLESS"}
 UNIT_KEYS = {v: k for k, v in g.UNITS.items()}
 INTS = {"integer", "int", "long", "short", "byte", "nonNegativeInteger", "positiveInteger", "unsignedInt", "unsignedLong",
         "nonPositiveInteger", "negativeInteger"}
@@ -120,8 +122,7 @@ def tail(iri):
     return urllib.parse.unquote(iri)
 
 
-def num_text(v):
-    return g.fmt_num(v)
+num_text = g.fmt_num
 
 
 def flatten(v):
@@ -354,9 +355,9 @@ class Importer:
             return None
         return v
 
-    def leave(self, nid, prop, why=None):
-        """Put a property that is read but not carried back among the unread ones, for the report to list."""
-        self.src.used.discard((nid, prop))
+    def leave(self, nid, *props):
+        """Put properties that are read but not carried back among the unread ones, for the report to list."""
+        self.src.used -= {(nid, p) for p in props}
 
     # ---- names ----
 
@@ -614,7 +615,7 @@ class Importer:
         has = self.class_members(k)
         got = OrderedDict()
         for (nid, prop) in k.members:
-            cands = [n for n in self.names(k.id, nid)]
+            cands = self.names(k.id, nid)
             raw = {s: f for f, s in (k.sub.renamed if k.sub else {}).items()}
             hits = [n for n in has if n in cands or raw.get(n) in cands]
             cls = k.cls if k.sub is None else k.sub.id
@@ -1024,7 +1025,7 @@ class Importer:
     def units_of(self, seq, nid):
         """(symbol, quantity, whether it is marked a difference) a node declares, however it is spelled."""
         syms = {}
-        for prop in ("qudt:hasUnit", "S231:hasUnit", "S231:unit"):
+        for prop in UNIT_PROPS:
             s = self.unit_symbol(seq, nid, prop)
             if s is not None:
                 syms.setdefault(s, prop)
@@ -1035,7 +1036,7 @@ class Importer:
         if len(syms) > 1:
             self.refuse(nid, "has two units, %s" % " and ".join(sorted(syms)), seq)
         kinds = []
-        for prop in ("qudt:hasQuantityKind", "S231:hasQuantityKind", "S231:quantity"):
+        for prop in QUANTITY_PROPS:
             v = self.one(nid, prop, seq)
             if v is None or v == "":
                 continue
@@ -1360,8 +1361,7 @@ class Importer:
                 self.refuse(nid, "has a condition of its own, which only its class can give", seq)
                 break
         sym, kind, _ = self.units_of(seq, nid)
-        for p in ("qudt:hasQuantityKind", "S231:hasQuantityKind", "S231:quantity", "qudt:isDeltaQuantity"):
-            self.leave(nid, p)
+        self.leave(nid, *QUANTITY_PROPS, "qudt:isDeltaQuantity")
         if sym is None:
             return
         if what[3] is not None and what[3] != sym:
@@ -1369,8 +1369,7 @@ class Importer:
         elif what[3] is None and what[1] == "Real" and k.sub is None:
             m["qudt:hasUnit"] = {"@id": "http://qudt.org/vocab/unit#" + UNIT_KEYS[sym]}
         elif what[3] is None:
-            for p in ("qudt:hasUnit", "S231:hasUnit", "S231:unit", "LBL:unit"):
-                self.leave(nid, p)
+            self.leave(nid, *UNIT_PROPS, "LBL:unit")
 
     def kid_param(self, seq, k, n, nid, what, m, where, vector):
         self.agree(seq, k, n, nid, what)
@@ -1378,16 +1377,14 @@ class Importer:
         if sym is not None and what[3] is not None and what[3] != sym:
             self.refuse(nid, "has the unit %s, and its class gives %s the unit %s" % (sym, n, what[3]), seq)
         if sym is None or what[3] is None:
-            for p in ("qudt:hasUnit", "S231:hasUnit", "S231:unit", "LBL:unit"):
-                self.leave(nid, p)
-        for p in ("qudt:hasQuantityKind", "S231:hasQuantityKind", "S231:quantity", "qudt:isDeltaQuantity"):
-            self.leave(nid, p)
+            self.leave(nid, *UNIT_PROPS, "LBL:unit")
+        self.leave(nid, *QUANTITY_PROPS, "qudt:isDeltaQuantity")
         for p in ("S231:isConditionalComponent", "S231:conditionalExpression"):
             if self.src.get(nid, p) not in ([], [False]):
                 self.refuse(nid, "is a parameter with a condition", seq)
                 break
         v = self.value(seq, nid, "S231:value", what[1], "%s.%s" % (where, n),
-                       "each" if vector else what[2]) 
+                       "each" if vector else what[2])
         if v is not None:
             fixed = self.fixed(k, n)
             if (what[0] == "const" or fixed) and self.same_as_class(k, n, v):
@@ -1451,7 +1448,7 @@ class Importer:
         """A node no class of the files holds. A definition this repo already has is noted; a block, connector or
         parameter on its own is refused; anything else goes on to the report property by property. Answers the nodes
         that are dealt with."""
-        types = [t for t in props.get("@type", [])]
+        types = props.get("@type", [])
         name = tail(nid)
         word = re.split(r"[./#:]", name)[-1]
 
@@ -1657,12 +1654,7 @@ class Importer:
 
     def truth(self, cond, env):
         """Whether a condition holds at a set of values: True, False, or None when they do not settle it."""
-        if not cond:
-            return True
-        try:
-            v = cxf.evaluate(cond, env, self.item)
-        except CxfError:
-            return None
+        v = self.settle(cond, env) if cond else True
         return v if isinstance(v, bool) else None
 
     def inner(self, i, sub, env, e=None):
@@ -1674,9 +1666,8 @@ class Importer:
             if p.name not in i.binds:
                 todo.append(p)
                 continue
-            try:
-                v = val if val is not None else cxf.evaluate(expr, env, self.item)
-            except CxfError:
+            v = val if val is not None else self.settle(expr, env)
+            if v is None:
                 continue
             if e is not None and isinstance(v, list) and len(shape_of(v)) > (len(p.size) if isinstance(p.size, tuple) else p.size is not None):
                 v = v[e] if e < len(v) else None
@@ -1705,14 +1696,8 @@ class Importer:
 
     def extent(self, size, env):
         """An array's size in each dimension at a set of values, each None when they do not settle it; () for a scalar."""
-        out = []
-        for d in size if isinstance(size, tuple) else () if size is None else (size,):
-            try:
-                v = cxf.evaluate(str(d), env, self.item)
-            except CxfError:
-                v = None
-            out.append(v if isinstance(v, float) else None)
-        return tuple(out)
+        out = [self.settle(str(d), env) for d in (size if isinstance(size, tuple) else () if size is None else (size,))]
+        return tuple(v if isinstance(v, float) else None for v in out)
 
     def span(self, ci, ep, env, subs, allc):
         """The size of what one end of a wire names, after its element indexes. An index past the end raises."""
@@ -1901,7 +1886,7 @@ class Importer:
         mine = g.header(s.ci.path, stamp)[0]
         lines[lines.index(mine)] = "// GENERATED from %s in %s by cxf_import.py" % (plain(s.id), plain(s.file))
         self.verify(s, lines, allc)
-        for comp, inst, name, unit, why, _f in hxemit.LITERALS[before:]:
+        for _comp, inst, name, unit, why, _f in hxemit.LITERALS[before:]:
             if unit is None:
                 self.unitless.append({"at": "%s.%s.%s" % (s.spec, inst, name), "why": why})
         s.lines = lines
@@ -1980,10 +1965,7 @@ class Importer:
         squeeze = lambda x: re.sub(r"\s+", "", x)  # noqa: E731
         if squeeze(got) == squeeze(expr) or squeeze(expr).endswith("." + squeeze(got)):
             return
-        try:
-            v = cxf.evaluate(expr, {}, self.item)
-        except CxfError:
-            v = None
+        v = self.settle(expr, {})
         if isinstance(v, bool) and got == ("true" if v else "false") or isinstance(v, str) and got.rpartition(".")[2] == v:
             return
         if isinstance(v, float) and num(got) is not None and abs(num(got) - v) <= 1e-11 * max(abs(v), 1e-300):
@@ -1991,10 +1973,7 @@ class Importer:
                                                            "kept beside it")
             return
         if isinstance(v, list):
-            try:
-                w = cxf.evaluate(got, {}, self.item)
-            except CxfError:
-                w = None
+            w = self.settle(got, {})
             if shape_of(v) == shape_of(w):
                 pairs = list(zip(flatten(v), flatten(w)))
                 if all(type(x) is type(y) and (x == y or isinstance(x, float) and abs(x - y) <= 1e-11 * abs(x)) for x, y in pairs):
