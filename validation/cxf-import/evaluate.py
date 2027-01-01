@@ -5,7 +5,7 @@
 #
 """Work out what CXF sequences give, from the CDL definitions of their blocks, and write it as cases for ImportRun.fan.
 
-  python -X utf8 evaluate.py <cases.json to write> <lib> <file.jsonld>...
+  python -X utf8 evaluate.py [--lines] <cases.json to write> <lib> <file.jsonld>...
 
 It shares no code with the importer, the generator or the resolver: it reads the JSON-LD, the values, the conditions and
 the wires by itself, and each block below is the equations of its CDL class written again in Python. So a value both this
@@ -15,6 +15,9 @@ have (flat nodes, dotted ids), and stops at anything else.
 Inputs hold between steps of 60 s. They are drawn around the numbers a sequence compares with, from the seed, of a few
 tried, at which the most of its Boolean signals take both values. A value a division by zero leaves undefined is not
 written as a case; the count is printed.
+
+--lines takes a moving average of the straight lines between the steps, as Haxall's comp does, and not of a signal that
+holds between them.
 """
 import json
 import math
@@ -23,7 +26,7 @@ import random
 import re
 import sys
 
-STEP, STEPS, SEEDS = 60.0, 600, 40
+STEP, STEPS, SEEDS = 60.0, 600, 42                      # a sequence with a longer delay gets more steps, and fewer seeds
 NAN = float("nan")
 TOKEN = re.compile(r"\s*(?:(\d+\.?\d*(?:[eE][-+]?\d+)?|\.\d+)|([A-Za-z_][\w.]*)|(==|<>|<=|>=|[-+*/^(),<>!{}]))")
 # Named constants of Guideline 36 the files use, by their last two names
@@ -200,6 +203,18 @@ def average(p, s, i, t):
     return (past[-1][1] - then) / (p["delta"] if back >= -1e-9 else t - past[0][0] + 1e-3)
 
 
+def average_of_lines(p, s, i, t):
+    past, u = s.setdefault("past", []), i["u"]          # (time, integral up to it, value at it)
+    past.append((t, past[-1][1] + (past[-1][2] + u) / 2 * (t - past[-1][0]) if past else 0.0, u))
+    back, then = t - p["delta"], 0.0
+    k = sum(x[0] <= back + 1e-9 for x in past)
+    if k:
+        t0, sum0, u0 = past[k - 1]
+        slope = (past[k][2] - u0) / (past[k][0] - t0) if k < len(past) else 0.0
+        then = sum0 + (u0 + slope * (back - t0) / 2) * (back - t0)
+    return (past[-1][1] - then) / (p["delta"] if back >= -1e-9 else t - past[0][0] + 1e-10)
+
+
 def latch(p, s, i, t):
     up, off = rose(s, "u", i["u"]), rose(s, "c", i["clr"])
     if up or off or "y" not in s:
@@ -304,7 +319,7 @@ class Sequence:
         self.node = {n["@id"]: n for n in graph}
         held = {k["@id"] for n in graph for k in many(n.get("S231:containsBlock"))}
         self.top = next(n["@id"] for n in graph if "S231:containsBlock" in n and n["@id"] not in held)
-        self.blocks, self.off, self.numbers = {}, set(), [0.0]
+        self.blocks, self.off, self.numbers, self.longest = {}, set(), [0.0], 0.0
         self.walk(self.top, {})
         self.ins = {self.short(r["@id"]): r["@id"] for r in many(self.node[self.top].get("S231:hasInput")) if r["@id"] not in self.off}
         self.outs = {self.short(r["@id"]): r["@id"] for r in many(self.node[self.top].get("S231:hasOutput")) if r["@id"] not in self.off}
@@ -367,6 +382,7 @@ class Sequence:
                 if "S231:value" in self.node.get(q, {}) and q.startswith(k + ".") and cls != "Utilities.Assert":
                     binds[q[len(k) + 1:]] = self.value(q, env)
             self.blocks[k] = (cls, binds)
+            self.longest = max([self.longest] + [v for a, v in binds.items() if re.search("[dD]uration|Time$|Period|delta", a)])
             self.numbers += [v for a, v in binds.items() if isinstance(v, float) and not re.search("[dD]uration|Time|Period|delta", a)]
 
     def origin(self, nid):
@@ -419,16 +435,21 @@ class Sequence:
             out.append(now)
         return out
 
+    def steps(self):
+        return max(STEPS, int(2.5 * self.longest / STEP))
+
     def draw(self, rnd):
         """Inputs for a run: levels around the numbers the sequence compares with, each held for a while."""
         levels = sorted({x for v in self.numbers for x in (v, v * 1.3 + 1, v * 0.7 - 1)} | {20.0, 23.5, 55.0, 0.4})
         kinds = {n: json.dumps(self.node[i].get("@type")) for n, i in self.ins.items()}
-        out, now = [], {}
-        for k in range(STEPS):
+        out, now, rate = [], {}, {n: rnd.choice([0.003, 0.02, 0.02, 0.4]) * STEPS / self.steps() for n in kinds}
+        true, few = rnd.choice([0.5, 0.7, 0.95]), {n: rnd.sample(levels, min(2, len(levels))) for n in kinds}
+        levels = {n: rnd.choice([levels, few[n]]) for n in kinds}
+        for k in range(self.steps()):
             for n, kind in kinds.items():
-                if k == 0 or rnd.random() < 0.02:
-                    now[n] = (rnd.random() < 0.7 if "Boolean" in kind else rnd.randint(0, 7) if "Integer" in kind else
-                              round(rnd.choice(levels) + rnd.uniform(-1, 1), 3))
+                if k == 0 or rnd.random() < rate[n]:
+                    now[n] = (rnd.random() < true if "Boolean" in kind else rnd.randint(0, 7) if "Integer" in kind else
+                              round(rnd.choice(levels[n]) + rnd.uniform(-1, 1), 3))
             out.append(dict(now))
         return out
 
@@ -436,7 +457,7 @@ class Sequence:
 def best(seq, name):
     """The seeded run that moves the most Boolean signals."""
     found = None
-    for seed in range(SEEDS):
+    for seed in range(max(4, SEEDS * STEPS // seq.steps())):
         inputs = seq.draw(random.Random("%s %d" % (name, seed)))
         trace = seq.run(inputs)
         seen = {}
@@ -451,7 +472,11 @@ def best(seq, name):
 
 
 def main():
-    out, lib, files = sys.argv[1], sys.argv[2], sys.argv[3:]
+    args = sys.argv[1:]
+    if args[:1] == ["--lines"]:
+        BLOCKS["Reals.MovingAverage"] = average_of_lines
+        args = args[1:]
+    out, lib, files = args[0], args[1], args[2:]
     cases, skipped, signals, still, undefined = [], [], [0, 0], [], 0
     for f in files:
         try:

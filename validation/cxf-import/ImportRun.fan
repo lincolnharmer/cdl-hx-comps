@@ -52,7 +52,9 @@ class ImportRun
     g := CdlResolver(ns).resolve(qname, Etc.makeDict(params))
     try CompSpace.uninstall; catch (Err e) {}
     cs := CompSpace(ns).install
-    start := DateTime.fromIso("2026-10-31T00:00:00Z")
+    // CDL samples at the multiples of a period in absolute time, which the comps count from 1 Jan 1970. This start is a
+    // multiple of 21 days after it, so time 0 of a case is a sample of every period used: to a day, 3 days and 7 days
+    start := DateTime.fromIso("2026-10-22T00:00:00Z")
     cx := RunCx(start)
     Actor.locals[ActorContext.actorLocalsKey] = cx
     cs.loadXeto(CdlResolver.toXeto(ns, g)).start
