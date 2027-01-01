@@ -303,7 +303,11 @@ internal class ParamEnv
   {
     if (expr == null) return
     b := Expression.eval(expr.toStr, env, lib.dottedFunc)
-    checkOne(n, v, b as Float, isMin, " (= $expr)")
+    if (b isnot List) { checkOne(n, v, b as Float, isMin, " (= $expr)"); return }
+    // a bound for each element
+    if (!Sig.same(Values.shapeOf(b), Values.shapeOf(v))) throw CdlResolveErr("$label: parameter $n has shape ${Values.shapeOf(v)}, and its bound $expr ${Values.shapeOf(b)}")
+    vs := Values.flat(v)
+    Values.flat(b).each |x, i| { checkOne(n, vs[i], x as Float, isMin, " (= $expr)") }
   }
 
 //////////////////////////////////////////////////////////////////////////

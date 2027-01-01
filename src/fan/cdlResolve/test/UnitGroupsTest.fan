@@ -162,6 +162,45 @@ class UnitGroupsTest : ResolveTestBase
            sq: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"sq", cdlOf:@kw.cdl::cdl-RealsMultiply> { inA: <link:"dT">, inB: <link:"q"> }
            les: kw.cdl.comps::LessThanHys? <cdlInstance, cdlName:"les", cdlOf:@kw.cdl::cdl-RealsLess> { inA: <link:"pro.out">, inB: <link:"sq.out"> }
          }
+         Sqr: kw.cdl::CdlBlock {
+           p: hx.comps::StatusNumber? <cdlInput, cdlName:"p", cdlType:"Real", cdlUnit:"Pa", quantity:"pressure">
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"gre.out">
+           sqr: kw.cdl.comps::SquareRoot? <cdlInstance, cdlName:"sqr", cdlOf:@kw.cdl::cdl-RealsSqrt> { inA: <link:"p"> }
+           gre: kw.cdl.comps::GreaterThanHys? <cdlInstance, cdlName:"gre", cdlOf:@kw.cdl::cdl-RealsGreaterThreshold> { inA: <link:"sqr.out">, inB: <link:"gre_t.out"> }
+           gre_t: hx.comps::NumberConst? <cdlFeed:"gre.t"> { out: hx.comps::StatusNumber { val: 5 } }
+         }
+         SqrPro: kw.cdl::CdlBlock {
+           p: hx.comps::StatusNumber? <cdlInput, cdlName:"p", cdlType:"Real", cdlUnit:"Pa", quantity:"pressure">
+           v: hx.comps::StatusNumber? <cdlInput, cdlName:"V", cdlType:"Real", cdlUnit:"m³/s", quantity:"volumetricFlow">
+           y: hx.comps::StatusBool? <cdlOutput, cdlName:"y", cdlType:"Boolean", transient, readonly, link:"gre.out">
+           pro: kw.cdl.comps::Multiply? <cdlInstance, cdlName:"pro", cdlOf:@kw.cdl::cdl-RealsMultiply> { inA: <link:"p">, inB: <link:"v"> }
+           sqr: kw.cdl.comps::SquareRoot? <cdlInstance, cdlName:"sqr", cdlOf:@kw.cdl::cdl-RealsSqrt> { inA: <link:"pro.out"> }
+           gre: kw.cdl.comps::GreaterThanHys? <cdlInstance, cdlName:"gre", cdlOf:@kw.cdl::cdl-RealsGreaterThreshold> { inA: <link:"sqr.out">, inB: <link:"gre_t.out"> }
+           gre_t: hx.comps::NumberConst? <cdlFeed:"gre.t"> { out: hx.comps::StatusNumber { val: 5 } }
+         }
+         Who: kw.cdl::CdlBlock {
+           tA: hx.comps::StatusNumber? <cdlInput, cdlName:"TA", cdlType:"Real", cdlUnit:"K", quantity:"temperature">
+           y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Integer", transient, readonly, link:"rou.out">
+           rou: kw.cdl.comps::Round? <cdlInstance, cdlName:"rou", cdlOf:@kw.cdl::cdl-ConversionsRealToInteger> { in: <link:"tA"> }
+         }
+         Tot: kw.cdl::CdlBlock {
+           q: hx.comps::StatusNumber? <cdlInput, cdlName:"q", cdlType:"Real", cdlUnit:"W", quantity:"power">
+           r: hx.comps::StatusBool? <cdlInput, cdlName:"r", cdlType:"Boolean">
+           y0: hx.comps::StatusNumber? <cdlInput, cdlName:"y0", cdlType:"Real", cdlUnit:"J/kg">
+           y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", cdlUnit:"J/kg", transient, readonly, link:"int.out">
+           int: kw.cdl.comps::Integrator? <cdlInstance, cdlName:"int", cdlOf:@kw.cdl::cdl-RealsIntegratorWithReset> { in: <link:"q">, inReset: <link:"r">, inResetVal: <link:"y0"> }
+         }
+         Slew: kw.cdl::CdlBlock {
+           tA: hx.comps::StatusNumber? <cdlInput, cdlName:"TA", cdlType:"Real", cdlUnit:"K", quantity:"temperature">
+           y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", cdlUnit:"K", quantity:"temperature", transient, readonly, link:"ram.out">
+           ram: kw.cdl.comps::SlewRateLimit? <cdlInstance, cdlName:"ram", cdlOf:@kw.cdl::cdl-RealsLimitSlewRate> { in: <link:"tA">, raisingSlewRate: 0.01 }
+         }
+         Ent: kw.cdl::CdlBlock {
+           tA: hx.comps::StatusNumber? <cdlInput, cdlName:"TA", cdlType:"Real", cdlUnit:"K", quantity:"temperature">
+           phi: hx.comps::StatusNumber? <cdlInput, cdlName:"phi", cdlType:"Real", cdlUnit:"1", unitless>
+           y: hx.comps::StatusNumber? <cdlOutput, cdlName:"y", cdlType:"Real", cdlUnit:"J/kg", transient, readonly, link:"ent.out">
+           ent: kw.cdl.comps::SpecificEnthalpy? <cdlInstance, cdlName:"ent", cdlOf:@kw.cdl::cdl-PsychrometricsSpecificEnthalpy_TDryBulPhi> { inDryBulb: <link:"tA">, inRelHumidity: <link:"phi"> }
+         }
          G13: kw.cdl::CdlBlock {
            u1: hx.comps::StatusNumber? <cdlInput, cdlName:"u1", cdlType:"Real", cdlUnit:"1", unitless>
            u2: hx.comps::StatusNumber? <cdlInput, cdlName:"u2", cdlType:"Real", cdlUnit:"1", unitless>
@@ -396,6 +435,35 @@ class UnitGroupsTest : ResolveTestBase
   {
     resolve(lib, "ProTwo")
     verifyRefuses(["different factors"], |->Obj?| { return resolve(lib, "ProTwo", Etc.dict0, pu(["V": "gal/min"])) })
+  }
+
+  ** Wrong behaviour caught: a block whose output has no unit rule given a
+  ** converted value, and its result read as if it came from the SI one: the
+  ** root of 0.1 psi compared with a limit meant for the root of 689 Pa.
+  Void testConvertedValueThroughABlockWithNoUnitRuleRefuses()
+  {
+    [["Sqr", "p", "psi", "sqr (SquareRoot)"], ["SqrPro", "V", "gal/min", "sqr (SquareRoot)"], ["Who", "TA", "°F", "rou (Round)"],
+     ["Tot", "q", "kW", "int (Integrator)"], ["Tot", "y0", "kJ/kg", "int (Integrator)"], ["Slew", "TA", "°F", "ram (SlewRateLimit)"],
+     ["Ent", "y", "kJ/kg", "ent (SpecificEnthalpy)"]].each |x|
+    {
+      resolve(lib, x[0])
+      verifyRefuses([x[3], "no unit rule", "converted to"], |->Obj?| { return resolve(lib, x[0], Etc.dict0, pu([x[1]: x[2]])) })
+    }
+  }
+
+  ** Wrong behaviour caught: a psychrometric block, which reads the unit of
+  ** its temperature, refused or wrong with the temperature in °F.
+  Void testEnthalpyReadsTheUnitOfItsTemperature()
+  {
+    Float[] h := ["°F", "K"].map |u->Float|
+    {
+      cs := load(resolve(lib, "Ent", Etc.dict0, pu(["TA": u])))
+      (cs.root.get("phi") as Comp).set("curVal", StatusNumber(Number(0.5f), Status.ok))
+      (cs.root.get("tA") as Comp).set("curVal", StatusNumber(u == "K" ? Number(300f, Unit("K")) : Number(80.33f, Unit("°F")), Status.ok))
+      execute(cs, 2)
+      return num(((Comp)cs.root.get("y"))["in"]).toFloat
+    }
+    verify((h[0] - h[1]).abs < 1e-6f * h[1].abs && h[1] > 1e4f, "$h")
   }
 
   ** Wrong behaviour caught: a product of a temperature and a flow accepted

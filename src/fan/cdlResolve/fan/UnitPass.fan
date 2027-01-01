@@ -88,6 +88,7 @@ internal class UnitPass
     points
     placeConsts(reads)
     products
+    unruled
     materialize
     pointUnitsShown
   }
@@ -213,6 +214,35 @@ internal class UnitPass
           throw CdlResolveErr("${fc.path} (${fc.spec.name}): a ratio of temperatures that are not both differences changes when converted to ${dispOf[ra].symbol}")
       }
       if (!ok) throw CdlResolveErr("${fc.path} (${fc.spec.name}): a ${r.op} of values in " + (siOf[ra] ?: "an unknown unit") + " and " + (siOf[rb] ?: "an unknown unit") + " touches a unit group converted to a point unit, and the result has no unit to convert into")
+    }
+  }
+
+  ** A block whose output has no unit rule (a root, an exponential, an
+  ** integral) works out another number from a converted value, and nothing
+  ** downstream can tell: a limit on it was written for the number the SI
+  ** value gives. So no value may be converted on either side of one. The
+  ** psychrometric blocks read the unit of their temperature, so only their
+  ** output counts. A slew rate is in the unit of the input per second, and
+  ** has no rule either.
+  private Void unruled()
+  {
+    g.comps.each |fc|
+    {
+      path := fc.cls?.get("cdlClass") as Str
+      if (path == null || fc.synth != null || fc.compound != null || isConst(fc)) return
+      r := rules[fc.name]
+      ruled := r.keep.flatten.addAll(r.ins)
+      Str[] slots := fc.links.keys.findAll |slot| { !ruled.contains(slot) && fc.spec.slot(slot, false)?.type?.qname == "hx.comps::StatusNumber" }
+      if (path.contains(".Psychrometrics.")) slots = path.contains("Enthalpy") ? ["out"] : Str[,]
+      else if (!slots.isEmpty) slots.add("out")
+      else if (fc.vals.containsKey("raisingSlewRate")) slots = ["in"]
+      slots.each |slot|
+      {
+        n := node(fc.name, slot)
+        disp := dispOf[ufind(n)]
+        if (disp == null && (siOf[ufind(n)] != null || scale(n, fc.name) == 1f)) return
+        throw CdlResolveErr("${fc.path} (${fc.spec.name}): it has no unit rule, and its $slot is converted to " + (disp?.symbol ?: "point units") + ", which would change what it works out; keep that point in SI")
+      }
     }
   }
 
