@@ -1,0 +1,138 @@
+{
+ "note": "The unit decisions of the plant classes (MBL master a81f60ac), in the shape quantities.json explains. plant.py adds them to quantities.json's.",
+ "decisions": {
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Controller.TDif": {
+   "quantity": "temperatureDifferential",
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Controller.TOffsetDis": {
+   "quantity": "temperatureDifferential",
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Controller.TOffsetEna": {
+   "quantity": "temperatureDifferential",
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Controller.dTChiMaxLif": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Controller.dTChiMinLif": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Controller.faiSafTDif": {
+   "quantity": "temperatureDifferential",
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Controller.largeTDif": {
+   "quantity": "temperatureDifferential",
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Controller.locDt": {
+   "quantity": "temperatureDifferential",
+   "why": "Offset temperature for lockout chiller: added to TChiLocOut, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Controller.smallTDif": {
+   "quantity": "temperatureDifferential",
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Generic.ChillerLifts.yLifMax": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Generic.ChillerLifts.yLifMin": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Generic.PlantEnable.Enable.TChiLocOut": {
+   "unit": "K",
+   "quantity": "temperature",
+   "why": "Outdoor air lockout temperature, compared with TOut. Declared with no unit; the plant controller declares the value it binds here in K, displayUnit degC"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.Processes.Subsequences.DownStart.yChiWatMinFloSet": {
+   "unit": "m³/s",
+   "why": "Chilled water minimum flow setpoint, driven by FlowSetpoint.yChiWatMinFloSet, declared m3/s. Declared with no unit"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.SetpointController.TDif": {
+   "quantity": "temperatureDifferential",
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity and displayUnit degC, which MBL otherwise writes on an absolute temperature"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.SetpointController.TDifHys": {
+   "quantity": "temperatureDifferential",
+   "why": "Hysteresis deadband for temperature: a difference. Declared K with no quantity and displayUnit degC, which MBL otherwise writes on an absolute temperature"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.SetpointController.faiSafTDif": {
+   "quantity": "temperatureDifferential",
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity and displayUnit degC, which MBL otherwise writes on an absolute temperature"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.SetpointController.largeTDif": {
+   "quantity": "temperatureDifferential",
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity and displayUnit degC, which MBL otherwise writes on an absolute temperature"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.SetpointController.smallTDif": {
+   "quantity": "temperatureDifferential",
+   "why": "The MBL description calls it an offset between two temperatures, so it is a difference. MBL master a81f60ac declares it K with no quantity and displayUnit degC, which MBL otherwise writes on an absolute temperature"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.Subsequences.Initial.wseDt": {
+   "unit": "K",
+   "quantity": "temperatureDifferential",
+   "why": "Offset for checking the waterside economizer leaving water temperature, added to a temperature in K. Declared with no unit"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.Controller.minChiLif": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.Controller.yLifMax": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.Controller.yLifMin": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.FanSpeed.Controller.minChiLif": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.FanSpeed.Controller.yLifMax": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.FanSpeed.Controller.yLifMin": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.FanSpeed.ReturnWaterTemperature.Controller.yLifMax": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.FanSpeed.ReturnWaterTemperature.Controller.yLifMin": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.FanSpeed.ReturnWaterTemperature.Subsequences.Setpoint.yLifMax": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.FanSpeed.ReturnWaterTemperature.Subsequences.Setpoint.yLifMin": {
+   "quantity": "temperatureDifferential",
+   "why": "LIFT is the condenser water return temperature less the chilled water supply temperature, so a difference. Declared K with no quantity"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.WaterLevel.watLev": {
+   "unit": "m",
+   "why": "A water level. Declared with no unit; the plant controller declares the value it passes here in m"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.WaterLevel.watLevMax": {
+   "unit": "m",
+   "why": "A water level. Declared with no unit; the plant controller declares the value it passes here in m"
+  },
+  "Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Towers.WaterLevel.watLevMin": {
+   "unit": "m",
+   "why": "A water level. Declared with no unit; the plant controller declares the value it passes here in m"
+  }
+ },
+ "pointUnits": {},
+ "literalUnits": {},
+ "unitOverrides": {}
+}

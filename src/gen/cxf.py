@@ -138,7 +138,8 @@ def resolve_class(raw, scope, known):
 
 # ---- expression grammar: numbers, booleans, names, + - * /, not, and, or, comparisons, parentheses, unary minus,
 # ---- enum literals, the two array functions fill(v, n) and size(a, 1), the array literal {..}, the matrix literal
-# ---- [..;..], the range a:b, fill(v, n1, n2) and size(a, 2). Anything else refuses, quoting the expression. An
+# ---- [..;..], the range a:b, fill(v, n1, n2) and size(a, 2), a subscript of a name (v[i], m[i,j], m[i,:]), the
+# ---- comprehension {e for i in r, j in q}, sum, min and max. Anything else refuses, quoting the expression. An
 # ---- environment value is a float, a Boolean, an enum item name, a list of floats or Booleans (a one-dimensional
 # ---- array parameter) or a list of such lists of one length (a two-dimensional one).
 
@@ -162,7 +163,8 @@ def _tokens(src):
     return out
 
 
-KEYWORDS = ("true", "false", "not", "and", "or", "if", "then", "else", "elseif")
+KEYWORDS = ("true", "false", "not", "and", "or", "if", "then", "else", "elseif", "for", "in")
+FUNCTIONS = ("fill", "size", "sum", "min", "max")
 # The grammar's accepted and refused expressions live in src/fan/cdlResolve/test/res/expression-cases.json, the one
 # table both evaluators (this one and the resolver's) are tested against.
 
@@ -171,6 +173,7 @@ class _Parser:
     def __init__(self, src, env, enum_item):
         self.src, self.env, self.enum_item = src, env, enum_item
         self.toks, self.i = _tokens(src), 0
+        self.dead = False                # reading the branch an if does not take
 
     def fail(self, why):
         raise CxfError("%s in expression %r" % (why, self.src))
@@ -212,7 +215,8 @@ class _Parser:
     def expr(self):
         """Modelica's if-expression, `if c then a else b`, binding looser than everything else: a branch extends as
         far as it can, so `if c then 1 else 2 + 3` takes 2 + 3 on else, and an if inside an operator needs
-        parentheses, as in Modelica. Both branches are evaluated, and the condition must be a Boolean. `elseif`
+        parentheses, as in Modelica. Both branches are read, and the condition must be a Boolean; an element an
+        array lacks is no error in the branch not taken (`if i == 0 then 0 else sum(m[i])`). `elseif`
         refuses: no expression in the G36 libraries at MBL 14.0.0 uses it."""
         if not self.at("name", "if"):
             return self.or_()
@@ -221,14 +225,20 @@ class _Parser:
         if not self.at("name", "then"):
             self.fail("if without then")
         self.take()
-        a = self.expr()
+        a = self.branch(c)
         if self.at("name", "elseif"):
             self.fail("elseif, which no G36 expression uses")
         if not self.at("name", "else"):
             self.fail("if without else")
         self.take()
-        b = self.expr()
+        b = self.branch(not c)
         return a if c else b
+
+    def branch(self, taken):
+        dead, self.dead = self.dead, self.dead or not taken
+        v = self.expr()
+        self.dead = dead
+        return v
 
     def or_(self):
         v = self.and_()
@@ -327,13 +337,15 @@ class _Parser:
         if k == "name":
             if v in ("true", "false"):
                 return v == "true"
-            if v in ("not", "and", "or", "if", "then", "else", "elseif"):
+            if v in KEYWORDS:
                 self.fail("misplaced " + v)
             if self.at("op", "("):
                 if v == "fill":
                     return self.fill()
                 if v == "size":
                     return self.size()
+                if v in ("sum", "min", "max"):
+                    return self.reduce(v)
                 self.fail("function call")
             if "." in v:
                 item = self.enum_item(v)
@@ -342,7 +354,7 @@ class _Parser:
                 return item
             if v not in self.env:
                 self.fail("unknown name " + v)
-            return self.env[v]
+            return self.subscript(v) if self.at("op", "[") else self.env[v]
         self.fail("unexpected token %r" % (v,))
 
 
@@ -358,8 +370,115 @@ class _Parser:
         self.take()
         return out
 
+    def subscript(self, name):
+        """name[i], name[i,j], name[i,:]: elements from 1; `:` takes a whole dimension and a range several elements.
+        One subscript of a matrix takes its row."""
+        self.take()
+        subs = []
+        while True:
+            if self.at("op", ":"):
+                self.take()
+                subs.append(None)
+            else:
+                subs.append(self.expr())
+            if self.at("op", ","):
+                self.take()
+                continue
+            if not self.at("op", "]"):
+                self.fail("missing ]")
+            self.take()
+            break
+
+        def pick(a, sub):
+            if not isinstance(a, list):
+                self.fail("a subscript of %s past its dimensions" % name)
+            if sub is None:
+                return a
+            if isinstance(sub, list):
+                return [pick(a, x) for x in sub]
+            k = self.number(sub)
+            if self.dead and a:
+                return a[0]
+            if k != int(k) or not 1 <= k <= len(a):
+                self.fail("%s has no element %r" % (name, sub))
+            return a[int(k) - 1]
+        out = pick(self.env[name], subs[0])
+        if len(subs) == 1:
+            return out
+        if len(subs) > 2:
+            self.fail("more than two subscripts")
+        return pick(out, subs[1]) if isinstance(subs[0], float) else [pick(r, subs[1]) for r in out]
+
+    def reduce(self, name):
+        """sum(a), min(a) and max(a) over every element of an array, and min(x, y) and max(x, y) of two numbers."""
+        a = self.args()
+        if len(a) == 1 and isinstance(a[0], list):
+            xs = [y for x in a[0] for y in (x if isinstance(x, list) else [x])]
+        elif len(a) == 2 and name != "sum":
+            xs = a
+        else:
+            self.fail("%s takes an array%s" % (name, "" if name == "sum" else ", or two numbers"))
+        xs = [self.number(x) for x in xs]
+        if not xs and name != "sum":
+            self.fail("%s of no elements" % name)
+        return float(sum(xs)) if name == "sum" else min(xs) if name == "min" else max(xs)
+
+    def for_at(self):
+        """The index of the `for` of the brace just opened, or None: its first token at depth 0 before the }."""
+        depth = 0
+        for k in range(self.i, len(self.toks)):
+            kind, v = self.toks[k]
+            if kind == "op" and v in "({[":
+                depth += 1
+            elif kind == "op" and v in ")}]":
+                depth -= 1
+                if depth < 0:
+                    return None
+            elif depth == 0 and (kind, v) == ("name", "for"):
+                return k
+        return None
+
+    def comprehension(self, at):
+        """{e for i in r, j in q}: e for each value of the iterators, the last of them the outer dimension, as
+        Modelica nests them. The opening { is taken and `at` is the index of `for`."""
+        start, self.i, its = self.i, at + 1, []
+        while True:
+            k, name = self.take()
+            if k != "name" or "." in name or name in KEYWORDS or not self.at("name", "in"):
+                self.fail("an iterator is a name, then in, then a range")
+            self.take()
+            vals = self.expr()
+            if not isinstance(vals, list):
+                self.fail("the iterator %s runs over something other than a list" % name)
+            its.append((name, vals))
+            if not self.at("op", ","):
+                break
+            self.take()
+        if not self.at("op", "}"):
+            self.fail("missing }")
+        end, env = self.i + 1, self.env
+
+        def nest(n):
+            if n == 0:
+                self.i = start
+                v = self.expr()
+                if self.i != at:
+                    self.fail("one element stands before for")
+                return v
+            out = []
+            for x in its[n - 1][1]:
+                self.env = dict(self.env, **{its[n - 1][0]: x})
+                out.append(nest(n - 1))
+            return out
+        out = nest(len(its))
+        self.i, self.env = end, env
+        return out
+
     def brace(self):
-        """{e1, e2, ...}: a list, nested once for two dimensions; the opening { is taken."""
+        """{e1, e2, ...}: a list, nested once for two dimensions, or a comprehension; the opening { is taken."""
+        at = self.for_at()
+        if at is not None:
+            return self.shaped(self.comprehension(at))
         out = []
         if self.at("op", "}"):
             self.take()
@@ -371,6 +490,10 @@ class _Parser:
         if not self.at("op", "}"):
             self.fail("missing }")
         self.take()
+        return self.shaped(out)
+
+    def shaped(self, out):
+        """A list as written, refused when it is ragged, mixed or deeper than two."""
         if any(isinstance(x, list) for x in out):
             if not all(isinstance(x, list) for x in out):
                 self.fail("array literal mixing rows and scalars")
@@ -409,14 +532,14 @@ class _Parser:
         return rows
 
     def fill(self):
-        """fill(v, n): n copies of v, v a number or a Boolean, n a whole number >= 0; fill(v, n1, n2): n1 rows of n2
+        """fill(v, n): n copies of v, v a number, a Boolean or an enumeration item, n a whole number >= 0; fill(v, n1, n2): n1 rows of n2
         copies."""
         a = self.args()
         if len(a) not in (2, 3):
             self.fail("fill takes two or three arguments")
         v, ns = a[0], a[1:]
-        if not isinstance(v, (bool, float)):
-            self.fail("fill of something other than a number or a Boolean")
+        if isinstance(v, list):
+            self.fail("fill of something other than a number, a Boolean or an enumeration item")
         for n in ns:
             n = self.number(n)
             if n < 0 or n != int(n):
@@ -453,19 +576,18 @@ class _Parser:
         return float(len(a[0]))
 
 def names(src):
-    """Every name an expression mentions, dotted or not, in order of first appearance (keywords and literals
-    excluded). Refuses an expression outside the grammar, as evaluate does."""
-    out = []
-    for kind, v in _tokens(src):
-        if kind == "name" and v not in KEYWORDS and v not in out:
+    """Every name an expression mentions, dotted or not, in order of first appearance (keywords, literals and the
+    iterators of a comprehension excluded). Refuses an expression outside the grammar, as evaluate does."""
+    out, toks = [], _tokens(src)
+    its = {v for (k, v), nxt in zip(toks, toks[1:]) if k == "name" and nxt == ("name", "in")}
+    for kind, v in toks:
+        if kind == "name" and v not in KEYWORDS and v not in out and v not in its and v not in FUNCTIONS:
             out.append(v)
     return out
 
 
 def evaluate(src, env, enum_item):
     """Evaluate a CDL expression. env maps CDL names to a float, a bool, an enum item name or a list."""
-    if re.search(r"[A-Za-z0-9_)\]}]\s*\[", src):
-        raise CxfError("array subscript in expression %r" % src)      # a [ after a value; a matrix literal's [ opens
     return _Parser(src, env, enum_item).parse()
 
 

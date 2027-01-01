@@ -8,6 +8,8 @@ Tests marked `inputs` read three things that are not in the repo:
 - the generator's source directory (cxf_source.py), which regen_cxf.sh rebuilds from MBL with modelica-json;
 - MBL's CDL .mo files, which mbl_fetch.py downloads at MBL's release commit into its cache;
 - MBL_DIR, a modelica-buildings clone at the pinned commit, which the round-trip tests read MBL's .mo from.
+Tests marked `plant_inputs` read those and the plant lib's own two: the source directory regen_plant.sh rebuilds, and
+MBL_PLANT_DIR, a modelica-buildings clone at the commit stamp_plant.json pins.
 When any of them is missing or does not verify, the marked tests skip, and the run ends with a line naming what is
 missing and how to get it, which prints even under -q. Every other test runs either way. A test that reads an input
 but carries no mark fails without the inputs, so a missing mark shows up rather than passing unrun.
@@ -29,14 +31,14 @@ _PROBLEMS = []
 _SKIPPED = []
 
 
-def _mbl_dir_problem():
-    d = os.environ.get("MBL_DIR")
-    commit = json.loads((HERE / "stamp.json").read_text(encoding="utf-8"))["mblCommit"]
+def _mbl_dir_problem(var="MBL_DIR", stamp="stamp.json"):
+    d = os.environ.get(var)
+    commit = json.loads((HERE / stamp).read_text(encoding="utf-8"))["mblCommit"]
     if not d or not (pathlib.Path(d) / "Buildings").is_dir():
-        return "set MBL_DIR to a modelica-buildings clone at %s" % commit
+        return "set %s to a modelica-buildings clone at %s" % (var, commit)
     head = subprocess.run(["git", "-C", d, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     if head != commit:
-        return "MBL_DIR %s is at %s, not %s" % (d, head or "no commit", commit)
+        return "%s %s is at %s, not %s" % (var, d, head or "no commit", commit)
     return None
 
 
@@ -57,21 +59,35 @@ def input_problems():
     return problems
 
 
+def plant_problems():
+    """input_problems for the plant lib's own inputs."""
+    problems = []
+    try:
+        cxf_source.verify_plant()
+    except cxf_source.SourceError as e:
+        problems.append(str(e).splitlines()[0])
+    p = _mbl_dir_problem("MBL_PLANT_DIR", "stamp_plant.json")
+    return problems + [p] * bool(p)
+
+
 def pytest_configure(config):
+    config.addinivalue_line("markers", "plant_inputs: reads the plant's generator source and MBL_PLANT_DIR as well")
     config.addinivalue_line("markers", "inputs: reads the generator source, the MBL .mo cache or MBL_DIR")
 
 
 def pytest_collection_modifyitems(config, items):
-    marked = [item for item in items if item.get_closest_marker("inputs")]
-    if not marked:
-        return
-    _PROBLEMS[:] = input_problems()
-    if not _PROBLEMS:
-        return
-    skip = pytest.mark.skip(reason="the generator's inputs are missing: " + "; ".join(_PROBLEMS))
-    for item in marked:
-        item.add_marker(skip)
-    _SKIPPED[:] = marked
+    both = [item for item in items if item.get_closest_marker("plant_inputs")]
+    marked = [item for item in items if item.get_closest_marker("inputs")] + both
+    found = input_problems() if marked else []
+    more = plant_problems() if both else []
+    for group, problems in ((marked, found), (both, more)):
+        if not problems:
+            continue
+        skip = pytest.mark.skip(reason="the generator's inputs are missing: " + "; ".join(problems))
+        for item in group:
+            item.add_marker(skip)
+        _PROBLEMS.extend(problems)
+        _SKIPPED.extend(i for i in group if i not in _SKIPPED)
 
 
 def pytest_terminal_summary(terminalreporter):

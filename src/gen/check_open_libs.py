@@ -82,6 +82,7 @@ OPEN_META = {
     "kw.cdl.g36.common": (),
     "kw.cdl.g36.ahu": (),
     "kw.cdl.g36.terminal": (),
+    "kw.cdl.g36.plant": (),
 }
 ALL_OPEN = generate.OPEN_LIBS
 # The hand-written lib that holds the comps hx.comps lacks, and the pod it is bound to.

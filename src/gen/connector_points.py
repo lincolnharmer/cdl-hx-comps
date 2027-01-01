@@ -14,11 +14,12 @@ import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE / "connector-points.json"
+PLANT = HERE / "connector-points-plant.json"     # the same table for the composites of kw.cdl.g36.plant
 # The scopes cdlPointScope may carry: the unit itself, the air handler upstream of it (optionally one deck), the
 # zone, or one element of an array of them.
 SCOPES = ("self", "upstreamAir", "upstreamAir(coldDeck)", "upstreamAir(hotDeck)", "zone", "perZone", "perReliefFan",
           "perSupplyFan")
 
 
-def load():
-    return json.loads(OUT.read_text(encoding="utf-8"))
+def load(plant=False):
+    return json.loads((PLANT if plant else OUT).read_text(encoding="utf-8"))

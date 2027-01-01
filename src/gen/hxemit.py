@@ -120,10 +120,11 @@ _CONSTANTS = {}
 
 
 def package_constants():
-    """Every G36 package constant's dotted name -> its value (Types.OperationModes.occupied is 1): design-time
-    constants, so a binding written in them alone is a literal."""
+    """Every G36 package constant's dotted name -> its value (Types.OperationModes.occupied is 1), and those of
+    CDL.Constants (eps, small): design-time constants, so a binding written in them alone is a literal."""
     if not _CONSTANTS:
         _CONSTANTS.update(g.constant_names(g.load_constants(g.cxf_source.source_root())))
+        _CONSTANTS.update(g.CDL_CONSTANTS)
     return _CONSTANTS
 
 
@@ -203,10 +204,10 @@ def status_typed(lines):
 
 # ---- point meta ----
 
-def point_index():
-    """(composite spec name, slot) -> (meta dict, scope) from the reviewed connector-to-point table."""
+def point_index(plant=False):
+    """(composite spec name, slot) -> (meta dict, scope) from the reviewed connector-to-point table, or the plant's."""
     out = {}
-    for x in connector_points.load()["connectors"]:
+    for x in connector_points.load(plant)["connectors"]:
         out[(x["composite"], x["slot"])] = (x.get("meta") or {}, x.get("scope"))
     return out
 

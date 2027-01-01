@@ -144,9 +144,13 @@ def g36_text(root=ROOT):
     return "\n".join((root / generate.LIBS / lib / "g36.xeto").read_text(encoding="utf-8") for lib in generate.G36_LIBS)
 
 
+# What one run writes without the plant lib, whose own regeneration test_plant.py checks.
+AIR_FILES = [f for f in generate.generated_files() + generate.lib_xeto_files() if generate.PLANT_LIB + "/" not in f]
+
+
 def _regen(tmp_path):
     out = tmp_path / "out"
-    generate.main(["--out", str(out), "--no-fetch"])
+    generate.main(["--out", str(out), "--no-fetch", "--no-plant"])
     return out
 
 
@@ -155,7 +159,7 @@ def test_byte_stable_regeneration(tmp_path, mbl_cdl):
     # Wrong behavior caught: a hand edit to a generated file, or a generator that is not deterministic. Each open
     # lib's lib.xeto pragma is generated too: check_open_libs.py accepts only that form.
     out = _regen(tmp_path)
-    for rel in generate.generated_files() + generate.lib_xeto_files() + [generate.BOUNDS_REPORT, generate.UNITS_REPORT]:
+    for rel in AIR_FILES + [generate.BOUNDS_REPORT, generate.UNITS_REPORT]:
         assert (out / rel).read_bytes() == (ROOT / rel).read_bytes(), rel + " differs from a fresh regeneration"
 
 
@@ -164,9 +168,9 @@ def test_two_regenerations_are_byte_identical(tmp_path, mbl_cdl):
     # Wrong behavior caught: output that depends on set or dict iteration order (propagate_bounds walks sets of
     # candidate paths), which a single comparison against the checked-in files could pass by luck.
     a, b = tmp_path / "a", tmp_path / "b"
-    generate.main(["--out", str(a), "--no-fetch"])
-    generate.main(["--out", str(b), "--no-fetch"])
-    for rel in generate.generated_files() + [generate.BOUNDS_REPORT]:
+    generate.main(["--out", str(a), "--no-fetch", "--no-plant"])
+    generate.main(["--out", str(b), "--no-fetch", "--no-plant"])
+    for rel in AIR_FILES + [generate.BOUNDS_REPORT]:
         assert (a / rel).read_bytes() == (b / rel).read_bytes(), rel
 
 
@@ -687,7 +691,7 @@ def _has_unitless(line):
 @pytest.fixture(scope="module")
 def regen(tmp_path_factory, mbl_cdl):
     out = tmp_path_factory.mktemp("units") / "out"
-    generate.main(["--out", str(out), "--no-fetch"])
+    generate.main(["--out", str(out), "--no-fetch", "--no-plant"])
     return {"kw.cdl": [l for l in (out / generate.LIBS / "kw.cdl/blocks.xeto").read_text(encoding="utf-8").splitlines() if SLOT_LINE.match(l)],
             "kw.cdl.g36": [l for l in g36_text(out).splitlines() if SLOT_LINE.match(l)]}
 
@@ -843,10 +847,15 @@ def test_every_generated_header_names_the_pinned_mbl():
     stamp = json.loads((HERE / "stamp.json").read_text(encoding="utf-8"))
     assert stamp == {"mbl": "14.0.0", "mblCommit": "ad48324b74e9751e2e49dac5fe3c4dcb546755a2",
                      "modelicaJson": "5460add3b273286157412d8f5992493bd48ab061"}
-    want = "MBL 14.0.0 (ad48324b)"
+    plant = json.loads((HERE / "stamp_plant.json").read_text(encoding="utf-8"))
+    assert plant == {"mbl": "master", "mblDate": "2026-12-23",
+                     "mblCommit": "a81f60acc3fbf98909a3437970e68d2475cb419c",
+                     "modelicaJson": "194db6d0dcebc41fbfe37662176eaa7728260b1c"}
     for rel in generate.generated_files():
+        want = "MBL master (a81f60ac)" if "kw.cdl.g36.plant/" in rel else "MBL 14.0.0 (ad48324b)"
         lines = (ROOT / rel).read_text(encoding="utf-8").splitlines()
         heads = [l for l in lines if l.startswith("// GENERATED")]
+        heads = heads[1:] if "kw.cdl.g36.plant/" in rel else heads     # the file's own line also names the date
         assert heads and all(want in l for l in heads), (rel, [l for l in heads if want not in l][:3])
     for lib in generate.OPEN_LIBS:
         for f in (LIBS / lib).glob("*"):
@@ -854,8 +863,8 @@ def test_every_generated_header_names_the_pinned_mbl():
                 assert "12.1.0" not in f.read_text(encoding="utf-8"), f
 
 
-def _legal_lines(commit):
-    html = subprocess.run(["git", "-C", str(MBL_DIR), "show", commit + ":Buildings/legal.html"],
+def _legal_lines(commit, mbl=None):
+    html = subprocess.run(["git", "-C", str(mbl or MBL_DIR), "show", commit + ":Buildings/legal.html"],
                           capture_output=True, check=True).stdout.decode("utf-8")
     text = re.sub(r"<[^>]+>", "", html).replace("\r", "")
     return [" ".join(l.split()) for l in text.splitlines() if l.strip()]
@@ -868,7 +877,7 @@ def test_every_open_lib_notice_reproduces_mbl_license_at_the_pin():
     stamp = json.loads((HERE / "stamp.json").read_text(encoding="utf-8"))
     legal = _legal_lines(stamp["mblCommit"])
     assert "Modelica Buildings Library. Copyright (c) 1998-2026" in legal
-    for lib in generate.OPEN_LIBS:
+    for lib in [l for l in generate.OPEN_LIBS if l != generate.PLANT_LIB]:    # test_plant.py holds the plant's
         notice = " ".join((LIBS / lib / "NOTICE").read_text(encoding="utf-8").split())
         missing = [l for l in legal if l not in notice]
         assert missing == [], (lib, missing[:3])
@@ -1302,7 +1311,7 @@ def test_every_g36_enumeration_equals_mbl_source(cls):
 @pytest.fixture(scope="module")
 def bounds_regen(tmp_path_factory, mbl_cdl):
     out = tmp_path_factory.mktemp("bounds") / "out"
-    generate.main(["--out", str(out), "--no-fetch"])
+    generate.main(["--out", str(out), "--no-fetch", "--no-plant"])
     return out
 
 
@@ -1727,19 +1736,19 @@ def test_fill_and_size_evaluate(src, env, want):
     ("size(k, 2)", {"k": [1.0]}),         # dimension other than 1
     ("size(n, 1)", {"n": 2.0}),           # not a list
     ("size(fill(1, 2), 1)", {}),          # not a name
-    ("max(a, b)", {"a": 1.0, "b": 2.0}),  # any other function
+    ("abs(a)", {"a": 1.0}),               # any other function
     ("k + 1", {"k": [1.0]}),              # a list in arithmetic
     ("-k", {"k": [1.0]}),
     ("k > 1", {"k": [1.0]}),              # a list in a comparison
     ("k == k", {"k": [1.0]}),
     ("not k", {"k": [True]}),             # a list in logic
     ("k and true", {"k": [True]}),
-    ("k[1]", {"k": [1.0]}),               # subscripts refuse
+    ("k[2]", {"k": [1.0]}),               # past the last element
     ("{{{1}}}", {}),                      # an array literal nested past two dimensions
 ])
 def test_fill_and_size_refuse_what_they_must(src, env):
     """Red when the evaluator accepts a malformed fill or size, another function, a list where a number or a
-    Boolean is needed, a subscript or a literal nested past two dimensions, or refuses without quoting the
+    Boolean is needed, an element an array lacks or a literal nested past two dimensions, or refuses without quoting the
     expression."""
     with pytest.raises(cxf.CxfError) as e:
         cxf.evaluate(src, env, _no_enum)
@@ -1920,14 +1929,13 @@ def test_two_dimensional_forms_evaluate(src, env, want):
     ("1.5:3", {}),                        # a bound that is not whole
     ("size(k, 2)", {"k": [1.0]}),         # one dimension asked for its second
     ("size(m, 3)", {"m": [[1.0]]}),       # a third dimension
-    ("k[1]", {"k": [1.0]}),               # subscripts still refuse
-    ("m[1,2]", {"m": [[1.0, 2.0]]}),
+    ("m[1,3]", {"m": [[1.0, 2.0]]}),      # past the last column
     ("{1,2} + 1", {}),                    # a list in arithmetic
     ("m == m", {"m": [[1.0]]}),           # a list in a comparison
 ])
 def test_two_dimensional_forms_refuse_what_they_must(src, env):
     """Red when a ragged, over-deep or mixed literal, a stepped or fractional range, a size past the second
-    dimension, a subscript or a list in arithmetic is accepted, or the refusal does not quote the expression."""
+    dimension, an element a matrix lacks or a list in arithmetic is accepted, or the refusal does not quote the expression."""
     with pytest.raises(cxf.CxfError) as e:
         cxf.evaluate(src, env, lambda n: None)
     assert repr(src) in str(e.value) or src in str(e.value)
@@ -2265,22 +2273,20 @@ def test_the_array_fixture_writes_its_element_links_as_element_slots(tmp_path):
 
 # ---- classes under OBC.Utilities ----
 
-def test_a_utilities_class_is_held_by_common_and_named_from_obc():
-    """Red when a class under OBC.Utilities resolves to no lib, lands in a lib that ahu, terminal or a later G36 lib
-    cannot depend on, or takes a spec name a G36 package could also produce; or when the rule reaches CDL.Utilities
+def test_a_utilities_class_is_held_by_the_lib_that_uses_it_and_named_from_obc():
+    """Red when a class under OBC.Utilities resolves to no lib, lands in a lib other than the plant lib (the only
+    lib with a class that uses one), or takes a spec name a G36 package could also produce; or when the rule reaches CDL.Utilities
     or a G36 class."""
     pid = OBC + "Utilities.PIDWithEnable"
-    assert generate.held(pid) and generate.spec_ref(pid) == "kw.cdl.g36.common::ObcUtilitiesPidWithEnable"
+    assert generate.held(pid) and generate.spec_ref(pid) == "kw.cdl.g36.plant::ObcUtilitiesPidWithEnable"
     assert generate.spec_ref(generate.CDL_PREFIX + "Utilities.Assert") == "kw.cdl::UtilitiesAssert"
     assert generate.spec_ref(OBC + "ASHRAE.G36.Generic.TrimAndRespond") == "kw.cdl.g36.common::GenericTrimAndRespond"
     assert not generate.held(generate.CDL_PREFIX + "Utilities.Assert")
-    for lib in ("kw.cdl.g36.ahu", "kw.cdl.g36.terminal"):
-        assert "kw.cdl.g36.common" in generate.OPEN_DEPENDS[lib]
     with pytest.raises(cxf.CxfError, match="is not a G36 class"):
         generate.g36_lib(OBC + "Other.Block")
 
 
-def test_a_composite_that_instantiates_a_utilities_class_names_it_in_common():
+def test_a_composite_that_instantiates_a_utilities_class_names_it_in_its_lib():
     """Red when a composite's child of an OBC.Utilities class crashes emit_class or names a spec in no lib, or when
     the Utilities class itself is emitted under another name than the one its users reference."""
     pid = generate.ClassInfo(OBC + "Utilities.PIDWithEnable", "composite", "")
@@ -2293,8 +2299,8 @@ def test_a_composite_that_instantiates_a_utilities_class_names_it_in_common():
     top.edges = [("set", "conPID.u_s"), ("conPID.y", "y")]
     classes = {pid.path: pid, top.path: top}
     text = "\n".join(generate.emit_class(top, classes, STAMP))
-    assert "conPID: kw.cdl.g36.common::ObcUtilitiesPidWithEnable? <" in text, text
-    generate.check_lib_refs("kw.cdl.g36.ahu", text)
+    assert "conPID: kw.cdl.g36.plant::ObcUtilitiesPidWithEnable? <" in text, text
+    generate.check_lib_refs("kw.cdl.g36.plant", text)
     own = generate.emit_class(pid, classes, STAMP)
     assert any(line.startswith("ObcUtilitiesPidWithEnable: kw.cdl::CdlBlock <") for line in own), own
 

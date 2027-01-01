@@ -37,12 +37,15 @@ def test_the_g36_libs_depend_on_hx_comps_kw_cdl_and_the_ph_point_libs():
     assert generate.OPEN_DEPENDS["kw.cdl.g36.common"] == want
     for lib in ("kw.cdl.g36.ahu", "kw.cdl.g36.terminal"):
         assert generate.OPEN_DEPENDS[lib] == want + ("kw.cdl.g36.common",)
+    # the plant lib carries the shared classes it uses, from its own MBL commit, so it reads nothing from common
+    assert generate.OPEN_DEPENDS["kw.cdl.g36.plant"] == want
 
 
-def test_the_generated_set_is_the_four_libs():
+def test_the_generated_set_is_the_five_libs():
     # Wrong behavior caught: a lib dropped from, or added to, the generated set, or ahu and terminal depending on
     # each other.
-    assert generate.OPEN_LIBS == ("kw.cdl", "kw.cdl.g36.common", "kw.cdl.g36.ahu", "kw.cdl.g36.terminal")
+    assert generate.OPEN_LIBS == ("kw.cdl", "kw.cdl.g36.common", "kw.cdl.g36.ahu", "kw.cdl.g36.terminal",
+                                  "kw.cdl.g36.plant")
     assert "kw.cdl.g36.terminal" not in generate.OPEN_DEPENDS["kw.cdl.g36.ahu"]
     assert "kw.cdl.g36.ahu" not in generate.OPEN_DEPENDS["kw.cdl.g36.terminal"]
 
@@ -278,7 +281,7 @@ def test_the_generated_vocabulary_is_kw_cdls_65_tags_and_none_in_g36():
 
 
 @pytest.mark.parametrize("where", ["kw.cdl/meta.xeto", "kw.cdl.g36.common/g36.xeto", "kw.cdl.g36.ahu/g36.xeto",
-                                   "kw.cdl.g36.terminal/g36.xeto"])
+                                   "kw.cdl.g36.terminal/g36.xeto", "kw.cdl.g36.plant/g36.xeto"])
 def test_a_meta_tag_outside_the_generated_vocabulary_is_refused(tree, where):
     _add_meta(tree / where, "cdlAcmeFlag")
     lib = where.split("/")[0]
