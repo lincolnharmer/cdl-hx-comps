@@ -21,6 +21,8 @@ The Fantom pod `cdlComps` (`src/fan/cdlComps`) holds the comps of `kw.cdl.comps`
 
 The Fantom pod `cdlResolve` (`src/fan/cdlResolve`) is the resolver. It turns one configured Guideline 36 sequence and its parameter values into a single flat graph of comps that runs as is. See [Resolver](src/xeto/kw.cdl.doc/Resolver.md). It also writes a composite back as CXF, the JSON-LD form of ASHRAE Standard 231: `cdlExport("kw.cdl.g36.common::GenericTimeSuppression")`.
 
+`src/gen/cxf_import.py` goes the other way. It turns CXF that another tool wrote into a Xeto lib to review and install, with a report of what it mapped, refused and assumed. It binds no points and checks no sequence for safety. See [Import](src/xeto/kw.cdl.doc/Import.md).
+
 # Model
 
 Every CDL elementary block the libraries run is a comp of `hx.comps` or `kw.cdl.comps`, a link, a small composite of comps, or an array class that expands onto comps. Five classes with no comp and no Guideline 36 use are refused by name. `kw.cdl` holds one `CdlClass` instance per class, recording which comp runs it and what CDL calls the comp's slots. A Guideline 36 sequence is a composite whose children are typed as those comps and linked on their slot names, while its own parameters and connectors keep their CDL names. Each connector that reads or writes a building point names its Project Haystack point spec. A composite still carries CDL expressions, conditions and array sizes, which resolve when a sequence is instantiated for one piece of equipment.
@@ -134,6 +136,7 @@ git -C ../modelica-json-plant checkout 194db6d0dcebc41fbfe37662176eaa7728260b1c
 MBL_DIR=$PWD/../mbl MJ_DIR=$PWD/../modelica-json bash src/gen/regen_cxf.sh    # rebuild and check the inputs
 MBL_PLANT_DIR=$PWD/../mbl-plant MJ_PLANT_DIR=$PWD/../modelica-json-plant bash src/gen/regen_plant.sh
 python3 -X utf8 src/gen/generate.py                                             # write the libraries and reports
+python3 -X utf8 src/gen/class_facts.py                                          # write the facts cxf_import.py reads
 git status --short src                                                          # a regeneration changes nothing
 python3 -X utf8 src/gen/check_open_libs.py                                      # depends, notices, names
 MBL_DIR=$PWD/../mbl MBL_PLANT_DIR=$PWD/../mbl-plant python3 -X utf8 -m pytest src/gen -q -p no:cacheprovider    # the generator's tests
@@ -145,6 +148,8 @@ The tests that read the source directory, the `.mo` cache or `MBL_DIR` are marke
 - `FAN_HOME` holds a Haxall toolchain: the xeto compiler's reading of the depends, and the xetolib packaging check.
 - `CDL_FAN_WORK` names a work directory that holds the built `cdlComps` pod and `kw.cdl.comps`, such as this repo after [Building](#building), beside `FAN_HOME`: the comp semantics check. `CDL_BASH` names the shell that runs it, `bash` by default (Git Bash on Windows).
 - `HX_COMPS_SRC` names `src/xeto/hx.comps` of a haxall checkout at tag `v4.0.7`: the check of `hx_comps_index.json`.
+- `CDL_EXPORTS` names a directory of the 116 Guideline 36 sequences as CXF, which `validation/cxf-import/export.sh` makes: the round trip of export and import.
+- `src/gen/cxf_corpora.py`, run once, fetches two public projects at pinned commits: the importer's tests on their files. `KW_CDL_CXF_CACHE` moves them from `~/.cache/kw-cdl/cxf`.
 - `HAYSTACK_XETO_SRC` names a Project Haystack xeto checkout's `src/xeto` at commit `23be968cdf07dd23ce59c69a159608084c363451`: the checks of `xeto_names.json` and `ph_tags.json`.
 
 # Documentation
@@ -154,6 +159,8 @@ Browse the markdown documentation in this repo: [kw.cdl.doc](src/xeto/kw.cdl.doc
 # Validation
 
 [validation/mbl-g36](validation/mbl-g36/README.md) replays MBL's Guideline 36 validation models through the resolver on a stock Haxall 4.0.7, the air-side controllers and every chiller plant model, and compares every output with MBL's reference results. It downloads MBL at run time. No MBL results are kept in this repo.
+
+[validation/cxf-import](validation/cxf-import/README.md) imports CXF from two public projects and runs it on the component engine: five sequences against values worked out by hand, and 165 against a second evaluation written from the CDL definitions.
 
 # License
 

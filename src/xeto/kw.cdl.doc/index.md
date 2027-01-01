@@ -13,6 +13,7 @@
 # Instantiation
 
 - [Resolver](Resolver.md): Turning one configured composite into a flat comp graph, with a runnable example
+- [Import](Import.md): Turning another tool's CXF into a Xeto lib
 
 # Legal
 

@@ -1,0 +1,146 @@
+{
+  "@context": {
+    "S231": "http://data.ashrae.org/S231#",
+    "qudt": "http://qudt.org/schema/qudt/",
+    "cdl": "http://example.org#Buildings.Controls.OBC.CDL.",
+    "brick": "https://brickschema.org/schema/Brick#",
+    "brickClass": {
+      "@id": "urn:example:brickClass",
+      "@type": "@id"
+    }
+  },
+  "@id": "urn:example:supply_air_high",
+  "@type": "S231:Block",
+  "S231:description": "The supply air stays too warm for its setpoint while the fan runs",
+  "S231:hasInput": [
+    {
+      "@id": "urn:example:supply_air_high.TSup",
+      "@type": "S231:RealInput",
+      "qudt:hasUnit": {
+        "@id": "http://qudt.org/vocab/unit/K"
+      },
+      "brickClass": "brick:Supply_Air_Temperature_Sensor",
+      "S231:isConnectedTo": [
+        {
+          "@id": "urn:example:supply_air_high.error.u1"
+        }
+      ]
+    },
+    {
+      "@id": "urn:example:supply_air_high.TSupSet",
+      "@type": "S231:RealInput",
+      "qudt:hasUnit": {
+        "@id": "http://qudt.org/vocab/unit/K"
+      },
+      "brickClass": "brick:Supply_Air_Temperature_Setpoint",
+      "S231:isConnectedTo": [
+        {
+          "@id": "urn:example:supply_air_high.error.u2"
+        }
+      ]
+    },
+    {
+      "@id": "urn:example:supply_air_high.uFan",
+      "@type": "S231:BooleanInput",
+      "brickClass": "brick:Fan_On_Off_Status",
+      "S231:isConnectedTo": [
+        {
+          "@id": "urn:example:supply_air_high.running.u2"
+        }
+      ]
+    }
+  ],
+  "S231:hasOutput": [
+    {
+      "@id": "urn:example:supply_air_high.yFault",
+      "@type": "S231:BooleanOutput"
+    }
+  ],
+  "S231:hasParameter": [
+    {
+      "@id": "urn:example:supply_air_high.delay",
+      "@type": "S231:Parameter",
+      "S231:isOfDataType": {
+        "@id": "S231:Real"
+      },
+      "S231:value": 600,
+      "qudt:hasUnit": {
+        "@id": "http://qudt.org/vocab/unit/SEC"
+      }
+    }
+  ],
+  "S231:containsBlock": [
+    {
+      "@id": "urn:example:supply_air_high.error",
+      "@type": "cdl:Reals.Subtract",
+      "S231:hasOutput": [
+        {
+          "@id": "urn:example:supply_air_high.error.y",
+          "S231:isConnectedTo": [
+            {
+              "@id": "urn:example:supply_air_high.tooWarm.u"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "@id": "urn:example:supply_air_high.tooWarm",
+      "@type": "cdl:Reals.GreaterThreshold",
+      "S231:hasParameter": [
+        {
+          "@id": "urn:example:supply_air_high.tooWarm.t",
+          "S231:value": 3
+        },
+        {
+          "@id": "urn:example:supply_air_high.tooWarm.h",
+          "S231:value": 0.5
+        }
+      ],
+      "S231:hasOutput": [
+        {
+          "@id": "urn:example:supply_air_high.tooWarm.y",
+          "S231:isConnectedTo": [
+            {
+              "@id": "urn:example:supply_air_high.running.u1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "@id": "urn:example:supply_air_high.running",
+      "@type": "cdl:Logical.And",
+      "S231:hasOutput": [
+        {
+          "@id": "urn:example:supply_air_high.running.y",
+          "S231:isConnectedTo": [
+            {
+              "@id": "urn:example:supply_air_high.lasting.u"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "@id": "urn:example:supply_air_high.lasting",
+      "@type": "cdl:Logical.TrueDelay",
+      "S231:hasParameter": [
+        {
+          "@id": "urn:example:supply_air_high.lasting.delayTime",
+          "S231:value": "delay"
+        }
+      ],
+      "S231:hasOutput": [
+        {
+          "@id": "urn:example:supply_air_high.lasting.y",
+          "S231:isConnectedTo": [
+            {
+              "@id": "urn:example:supply_air_high.yFault"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

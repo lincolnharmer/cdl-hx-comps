@@ -1,0 +1,6 @@
+{
+  "quantities": {
+    "Multizone_vav_plant_requests.TAirSup": "temperature",
+    "Multizone_vav_plant_requests.TAirSupSet": "temperature"
+  }
+}

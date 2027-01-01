@@ -133,6 +133,8 @@ Every comp an expansion makes carries the instance's path.
 
 # Export
 
+To read CXF, see [Import](Import.md).
+
 `cdlExport(qname)` writes one composite as CXF, the JSON-LD form of ASHRAE Standard 231, from its spec alone. In Fantom it is `CdlExport(ns).export(spec)`. It needs no parameter values, because the composite keeps its expressions, conditions and sizes.
 
 ```

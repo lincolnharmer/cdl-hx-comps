@@ -30,6 +30,8 @@ class Decl:
         self.name, self.type, self.prefix, self.protected, self.final = name, type_, prefix, protected, final
         self.enable = self.group = self.tab = self.value_in_reference = None
         self.unit = self.quantity = self.displayUnit = None     # Modelica text, e.g. "K"; fill("K", n) on an array reads as "K"
+        self.min = self.max = None      # the text of an array's bound, `fill(0, n)` read as 0: CXF drops it
+        self.strings = {}               # an instance's modifiers that are string literals, which CXF strips of '
 
 
 def class_path(doc):
@@ -159,15 +161,24 @@ def read(doc):
 
 def _attrs(path, d, mod):
     """unit and quantity from a declaration's own modification, as written: a string literal, or fill(literal, n)
-    for an array (CXF drops the unit of an array connector; the round trip checks it against MBL)."""
+    for an array (CXF drops the unit of an array connector; the round trip checks it against MBL). Also an array's
+    bounds, fill(0, n), and an instance's string modifiers."""
     for cm in mod.get("class_modification", []):
         e = (cm.get("element_modification_or_replaceable") or {}).get("element_modification") or {}
-        if e.get("name") not in ("unit", "quantity", "displayUnit"):
-            continue
         ex = ((e.get("modification") or {}).get("expression") or {}).get("simple_expression")
-        if isinstance(ex, dict) and set(ex) == {"function_call"} and ex["function_call"].get("name") == "fill":
+        fill = isinstance(ex, dict) and set(ex) == {"function_call"} and ex["function_call"].get("name") == "fill"
+        if e.get("name") not in ("unit", "quantity", "displayUnit") and not (fill and e.get("name") in ("min", "max")):
+            if isinstance(ex, str) and ex.startswith('"') and e.get("name"):
+                d.strings[e["name"]] = _string(ex, "%s.%s(%s)" % (path, d.name, e["name"]))
+            continue
+        if fill:
             args = ex["function_call"].get("arguments") or []
             ex = args[0].get("name") if args and isinstance(args[0], dict) else None
+        if e["name"] in ("min", "max"):
+            if not isinstance(ex, str):
+                raise CxfError("%s.%s: %s is a fill of something that is not read" % (path, d.name, e["name"]))
+            setattr(d, e["name"], ex.strip())
+            continue
         setattr(d, e["name"], _string(ex, "%s.%s %s" % (path, d.name, e["name"])))
 
 

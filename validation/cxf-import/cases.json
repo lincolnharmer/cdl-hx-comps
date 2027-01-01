@@ -1,0 +1,67 @@
+{
+  "note": "Inputs hold until the next time given. Each expected value is worked out by hand in README.md.",
+  "import": [
+    {
+      "file": "example.jsonld",
+      "lib": "try.example",
+      "answers": "example-answers.json"
+    },
+    {
+      "project": "open-control-library",
+      "file": "faults/erv/ERV-0001/graph.cxf.jsonld",
+      "lib": "try.erv_0001"
+    },
+    {
+      "project": "open-control-library",
+      "file": "faults/sys/SYS-0010/graph.cxf.jsonld",
+      "lib": "try.sys_0010"
+    },
+    {
+      "project": "open-control-library",
+      "file": "faults/hw/HW-0012/graph.cxf.jsonld",
+      "lib": "try.hw_0012"
+    },
+    {
+      "project": "open-control-engine",
+      "file": "third_party/modelica-buildings-cdl/cxf/Buildings/Controls/OBC/ASHRAE/G36/Generic/TimeSuppression.jsonld",
+      "lib": "try.time_suppression"
+    }
+  ],
+  "cases": [
+    {
+      "spec": "try.example::Supply_air_high",
+      "params": {},
+      "step": 60,
+      "in": {"0": {"TSup": 288.15, "TSupSet": 286.15, "uFan": true}, "300": {"TSup": 290.15}, "960": {"TSup": 288.95}, "1020": {"TSup": 288.55}, "1200": {"TSup": 291.15}, "1500": {"uFan": false}, "1560": {"uFan": true}},
+      "expect": {"0": {"yFault": false}, "840": {"yFault": false}, "900": {"yFault": true}, "960": {"yFault": true}, "1020": {"yFault": false}, "1800": {"yFault": false}, "2100": {"yFault": false}, "2160": {"yFault": true}}
+    },
+    {
+      "spec": "try.erv_0001::Erv_0001",
+      "params": {},
+      "step": 60,
+      "in": {"0": {"Recovery_Leaving_Outside_Air_Temperature_Sensor": 10, "Outside_Air_Temperature_Sensor__Energy_Recovery_Ventilation_Unit": 0, "Exhaust_Air_Temperature_Sensor": 20, "Enable_Status": true}, "1860": {"Recovery_Leaving_Outside_Air_Temperature_Sensor": 15}, "1920": {"Exhaust_Air_Temperature_Sensor": 4}, "1980": {"Exhaust_Air_Temperature_Sensor": 20, "Recovery_Leaving_Outside_Air_Temperature_Sensor": 11}, "3840": {"Enable_Status": false}},
+      "expect": {"0": {"yFault": false, "yTempDeltaOk": true}, "1740": {"yFault": false}, "1800": {"yFault": true}, "1860": {"yFault": false, "yTempDeltaOk": true}, "1920": {"yFault": false, "yTempDeltaOk": false}, "3720": {"yFault": false, "yTempDeltaOk": true}, "3780": {"yFault": true}, "3840": {"yFault": false}}
+    },
+    {
+      "spec": "try.sys_0010::Sys_0010",
+      "params": {},
+      "step": 60,
+      "in": {"0": {"Sensor__subject": 22}, "300": {"Sensor__subject": 40}, "600": {"Sensor__subject": 25}, "660": {"Sensor__subject": 40}, "900": {"Sensor__subject": 50}},
+      "expect": {"0": {"yFault": false, "yHistoryOk": false}, "60": {"yFault": false, "yHistoryOk": false}, "120": {"yFault": false, "yHistoryOk": true}, "240": {"yFault": false}, "300": {"yFault": true}, "360": {"yFault": false}, "600": {"yFault": true}, "660": {"yFault": true}, "720": {"yFault": false}, "900": {"yFault": false}}
+    },
+    {
+      "spec": "try.hw_0012::Hw_0012",
+      "params": {},
+      "step": 60,
+      "in": {"0": {"Active_Boiler_Stage_Count": 2, "Hot_Water_Plant_Load_Fraction": 0.2}, "960": {"Hot_Water_Plant_Load_Fraction": 1.2}, "1020": {"Hot_Water_Plant_Load_Fraction": 0.2, "Active_Boiler_Stage_Count": 1}, "1080": {"Hot_Water_Plant_Load_Fraction": -0.1, "Active_Boiler_Stage_Count": 3}},
+      "expect": {"0": {"yFault": false, "yLoadOk": true, "yLowLoad": true, "yExcessStages": true}, "840": {"yFault": false}, "900": {"yFault": true}, "960": {"yFault": false, "yLoadOk": false, "yLowLoad": false, "yExcessStages": true}, "1020": {"yFault": false, "yLoadOk": true, "yLowLoad": true, "yExcessStages": false}, "1080": {"yLoadOk": false, "yLowLoad": true, "yExcessStages": true}, "2100": {"yFault": false}}
+    },
+    {
+      "spec": "try.time_suppression::TimeSuppression",
+      "params": {},
+      "step": 60,
+      "in": {"0": {"TSet": 295.15, "TZon": 294.15}, "600": {"TSet": 296.15}, "3000": {"TSet": 300.15}},
+      "expect": {"0": {"yAftSup": true}, "540": {"yAftSup": true}, "600": {"yAftSup": false}, "1680": {"yAftSup": false}, "1740": {"yAftSup": true}, "2940": {"yAftSup": true}, "3000": {"yAftSup": false}, "4800": {"yAftSup": false}, "4860": {"yAftSup": true}}
+    }
+  ]
+}
