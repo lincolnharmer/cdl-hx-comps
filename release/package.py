@@ -30,6 +30,7 @@ PODS = ("cdlComps", "cdlResolve")
 LIBS = ("kw.cdl", "kw.cdl.comps", "kw.cdl.doc", "kw.cdl.g36.ahu", "kw.cdl.g36.common", "kw.cdl.g36.plant",
         "kw.cdl.g36.terminal", "kw.cdl.resolve")
 DOCS = {"INSTALL.txt": "release/INSTALL.txt", "LICENSE": "LICENSE", "CHANGELOG.md": "CHANGELOG.md",
+        "KnownIssues.md": "src/xeto/kw.cdl.doc/KnownIssues.md",
         "NOTICE": "src/xeto/kw.cdl/NOTICE", "NOTICE-plant": "src/xeto/kw.cdl.g36.plant/NOTICE",
         "run_sequence.fan": "examples/run_sequence.fan"}
 
@@ -131,6 +132,7 @@ def main(argv=None):
         files = collect(ROOT, when)
     except ValueError as e:
         sys.exit("refused: %s" % e)
+    files["cdl-hx-comps-%s/INSTALL.txt" % version()] += ("\nBuilt from commit %s\n" % git("rev-parse", "HEAD")).encode("ascii")
     bad = [x for n, b in files.items() for x in leaks(n, b, machine_words())]
     bad += ["%s is in %s already" % (n, s) for s in a.stock for n in files if (pathlib.Path(s) / n).exists()]
     if bad:

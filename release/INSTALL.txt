@@ -17,11 +17,13 @@ Install
 
 Then read
   https://github.com/lincolnharmer/cdl-hx-comps
-  It says how to enable the libraries in a project, what was checked and what was not. Read its Known issues page
-  before you run a sequence on equipment. Nothing here has run on a real building.
+  It says how to enable the libraries in a project, what was checked and what was not. Read KnownIssues.md in this
+  folder before you run a sequence on equipment. Nothing here has run on a real building. The rest of the
+  documentation is markdown inside lib/xeto/kw.cdl.doc.xetolib, which is a zip file.
 
 Remove
-  Delete lib/fan/cdlComps.pod, lib/fan/cdlResolve.pod, lib/xeto/kw.cdl*.xetolib and this folder.
+  In each project that has the libraries, take them out with libRemove. Stop the server. Then delete
+  lib/fan/cdlComps.pod, lib/fan/cdlResolve.pod, lib/xeto/kw.cdl*.xetolib and this folder.
 
 Licenses
   LICENSE        Academic Free License 3.0, for kW Engineering's work and for the files taken from Haxall, which are

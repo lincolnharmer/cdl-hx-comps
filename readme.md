@@ -38,17 +38,17 @@ The sequences are MBL's as written, its bugs included. Two are known to matter: 
 
 # Installing
 
-The [release](https://github.com/lincolnharmer/cdl-hx-comps/releases/tag/v0.8.0) has two files: `cdl-hx-comps-0.8.0.zip`, which holds everything below, and `SHA256SUMS`, its checksum.
+The [release](https://github.com/lincolnharmer/cdl-hx-comps/releases/tag/v0.8.0) has two files: `cdl-hx-comps-0.8.0.zip`, which holds everything below, and `SHA256SUMS`. To check the download, get both and run `sha256sum -c SHA256SUMS`.
 
 | In the zip | What it is |
 |-|-|
 | `lib/fan/cdlComps.pod`, `lib/fan/cdlResolve.pod` | The two Fantom pods |
 | `lib/xeto/kw.cdl*.xetolib` | The eight Xeto libraries of the table above |
-| `cdl-hx-comps-0.8.0/` | `INSTALL.txt`, the license and notices, the changelog, and the example `run_sequence.fan` |
+| `cdl-hx-comps-0.8.0/` | `INSTALL.txt`, the license and notices, the changelog, the page of known issues, and the example `run_sequence.fan` |
 
-Unzip it over the directory of your Haxall or SkySpark, the one that holds `bin` and `lib`. It adds these files and replaces none.
+Unzip it over the directory of your Haxall or SkySpark, the one that holds `bin` and `lib`. It adds these files and replaces none. Stop the server first if it runs.
 
-1. Get Haxall 4.0.7, or skip this step and use your SkySpark 4.0.7. Stop a server that is running.
+1. Get Haxall 4.0.7, or skip this step and use your SkySpark 4.0.7.
 
    ```
    curl -LO https://github.com/haxall/haxall/releases/download/v4.0.7/haxall-4.0.7.zip
@@ -66,13 +66,15 @@ Unzip it over the directory of your Haxall or SkySpark, the one that holds `bin`
    unzip cdl-hx-comps-0.8.0.zip -d $FAN_HOME
    ```
 
+   Over an earlier copy of these files, use `unzip -o`.
+
 3. Run the example. It resolves one small Guideline 36 sequence, runs it and prints its output. It needs no server.
 
    ```
    $FAN_HOME/bin/fan $FAN_HOME/cdl-hx-comps-0.8.0/run_sequence.fan
    ```
 
-   It prints these three lines last. [Resolver](src/xeto/kw.cdl.doc/Resolver.md#running-a-graph) explains them.
+   After a line or two of Haxall's own, it prints these three. [Resolver](src/xeto/kw.cdl.doc/Resolver.md#running-a-graph) explains them.
 
    ```
    0 s  TSet 295.15 K  yAftSup true
@@ -90,11 +92,13 @@ Expand-Archive cdl-hx-comps-0.8.0.zip -DestinationPath $env:FAN_HOME
 
 On a Mac, unzip in Terminal as above. Dragging the `lib` folder in Finder replaces the one you have.
 
-To remove the release, delete the files the table lists.
+To remove the release, first take the libraries out of each project that has them, with `libRemove(["kw.cdl.resolve", ...])` and every `kw.cdl` name you enabled. Then stop the server and delete the files the table lists. A project that still names a deleted library logs an error at each start.
 
 ## In a project
 
-Start the server, then enable the libraries in a project, in Axon. This leaves out those the project already has, because `libAdd` refuses the whole list for one of them:
+Start the server. On SkySpark, open a project. A stock Haxall has one project, its database: `bin/hx init mydb` makes one and asks for a user and a port, `bin/hx run mydb` starts it, and its Axon shell is at `http://localhost:8080/`.
+
+Then enable the libraries, in Axon, as an administrator. It answers `added`. This leaves out those the project already has, because `libAdd` refuses the whole list for one of them:
 
 ```
 libAdd(["hx.comps", "ph.points", "ph.points.x", "kw.cdl.comps", "kw.cdl", "kw.cdl.g36.common",
@@ -103,6 +107,26 @@ libAdd(["hx.comps", "ph.points", "ph.points.x", "kw.cdl.comps", "kw.cdl", "kw.cd
 ```
 
 After that, `cdlResolve("kw.cdl.g36.common::GenericTimeSuppression", {})` returns a sequence as a graph, and `cdlExport("kw.cdl.g36.common::GenericTimeSuppression")` returns it as CXF.
+
+A whole controller needs parameters. This resolves a multiple-zone air handler:
+
+```
+cdlResolve("kw.cdl.g36.ahu::AhusMultiZoneVavController",
+  {eneStd:"ASHRAE90_1", venStd:"ASHRAE62_1", ashCliZon:"Zone_4B", minOADes:"DedicatedDampersAirflow",
+   buiPreCon:"ReliefDamper", ecoHigLimCon:"FixedDryBulb"}
+  .set("VUncDesOutAir_flow", 0.05).set("VDesTotOutAir_flow", 0.05))
+```
+
+The two `set` calls are there because an Axon dict literal takes no name that starts with a capital. This lists a controller's parameters, with the type, unit and default of each:
+
+```
+specSlots(spec("kw.cdl.g36.ahu::AhusMultiZoneVavController")).findAll(s => s.has("cdlParam"))
+  .vals.map(s => {name: s["cdlName"], type: s["cdlType"], unit: s["cdlUnit"], val: s["val"], doc: s["doc"]}).toGrid
+```
+
+A parameter with no default that you leave out is refused by name. So is a value that is not one of an enumeration's, and the message lists those it has.
+
+The documentation is also in the release, as markdown inside `lib/xeto/kw.cdl.doc.xetolib`, which is a zip file.
 
 To run a graph under the server takes one Fantom function. The repo has an example to copy: see [Running under a server](src/xeto/kw.cdl.doc/Resolver.md#running-under-a-server).
 
@@ -242,4 +266,4 @@ Browse the markdown documentation in this repo: [kw.cdl.doc](src/xeto/kw.cdl.doc
 
 # License
 
-kW Engineering's work is licensed under the Academic Free License version 3.0 ([LICENSE](LICENSE)). So are the files `kw.cdl.comps` and `cdlComps` take from Haxall, which keep SkyFoundry's copyright line. Each library's `NOTICE` reproduces the MBL license, which covers the MBL names, defaults and descriptions the specs carry.
+kW Engineering's work is licensed under the Academic Free License version 3.0 ([LICENSE](LICENSE)). So are the files `kw.cdl.comps` and `cdlComps` take from Haxall, which keep SkyFoundry's copyright line. The `NOTICE` of each library that carries MBL's material reproduces the MBL license, which covers the MBL names, defaults and descriptions the specs carry.

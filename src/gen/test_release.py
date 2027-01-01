@@ -76,7 +76,7 @@ def built(tmp_path):
 def test_a_packaged_pod_names_no_build_machine(built):
     # Wrong behavior caught: a release pod that tells the world who built it and on what machine.
     files = package.collect(built, WHEN)
-    assert len(files) == 16
+    assert len(files) == 17
     for p in package.PODS:
         meta = package.props(files["lib/fan/%s.pod" % p], "meta.props")
         assert (meta["build.host"], meta["build.user"], meta["build.ts"]) == ("release", "release", "2027-01-02T03:04:06Z UTC")

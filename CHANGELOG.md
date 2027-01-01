@@ -2,7 +2,7 @@
 
 ## 0.8.0
 
-2 January 2027. Alpha. The first release.
+January 2027. Alpha. The first release.
 
 - The CDL elementary blocks of ANSI/ASHRAE Standard 231-2026 on the component engine of a stock Haxall 4.0.7 or SkySpark 4.0.7 (`kw.cdl`, `kw.cdl.comps`, pod `cdlComps`).
 - LBNL's Guideline 36 sequences: air handlers, fan coils and terminal units from the Modelica Buildings Library 14.0.0, and a primary-only chiller plant from a later commit (`kw.cdl.g36.*`).

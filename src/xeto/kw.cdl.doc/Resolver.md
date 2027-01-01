@@ -57,6 +57,8 @@ For example:
 cdlResolve("kw.cdl.g36.common::GenericTimeSuppression", {})
 ```
 
+The [readme](https://github.com/lincolnharmer/cdl-hx-comps#in-a-project) resolves an air handler and lists a controller's parameters.
+
 An Axon dict literal refuses a name that starts with a capital, and many CDL names do. Build such a dict with `set`:
 
 ```

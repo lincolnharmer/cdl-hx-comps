@@ -16,7 +16,7 @@ A resolved sequence mixes the two libraries. Points, constants, the two conversi
 
 | Comps | Why |
 |-|-|
-| `AccumTimer`, `ArcTangent2`, `Assert`, `BoolEdge`, `BoolHold`, `BoolPulse`, `CdlPid`, `Counter`, `Derivative`, `DewPoint`, `FirstOrderHold`, `FlooredModulus`, `GreaterThanHys`, `Hysteresis`, `Integrator`, `LessThanHys`, `Limiter`, `Line`, `MovingAverage`, `NumberChange`, `Proof`, `Round`, `SampleTrigger`, `Sampler`, `SetResetLatch`, `SlewRateLimit`, `SpecificEnthalpy`, `Stage`, `Timer`, `Toggle`, `TriggeredMax`, `TriggeredMovingMean`, `TriggeredSampler`, `UnitDelay`, `VariablePulse`, `WetBulb`, `ZeroOrderHold` | Haxall 4.0.7 has no such comp |
+| `AccumTimer`, `ArcTangent2`, `Assert`, `BoolEdge`, `BoolHold`, `BoolPulse`, `CdlPid`, `Counter`, `Derivative`, `DewPoint`, `FirstOrderHold`, `FlooredModulus`, `GreaterThanHys`, `Hysteresis`, `Integrator`, `LessThanHys`, `Limiter`, `Line`, `MovingAverage`, `NumberChange`, `Proof`, `Round`, `SampleTrigger`, `Sampler`, `SetResetLatch`, `SlewRateLimit`, `SpecificEnthalpy`, `SortRank`, `Stage`, `Timer`, `Toggle`, `TriggeredMax`, `TriggeredMovingMean`, `TriggeredSampler`, `UnitDelay`, `VariablePulse`, `WetBulb`, `ZeroOrderHold` | Haxall 4.0.7 has no such comp |
 | `BoolDelay` | Haxall 4.0.7 has the comp, and it does nothing |
 | `Add`, `Multiply`, `Average` | The stock comps drop the unit of their inputs |
 | `Maximum`, `Minimum`, `Subtract`, `Divide`, and the one-input math comps | The stock comps lose their links on a null input (below). Of these, the two-input and four-input ones also read an invalid input, or raise an error on units that do not fit, where these leave the input out or report a fault. |
