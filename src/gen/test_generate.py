@@ -1877,14 +1877,14 @@ def test_an_element_node_carrying_a_value_refuses_by_name(tmp_path):
 
 
 @pytest.mark.inputs
-def test_a_two_dimensional_instance_array_refuses_by_name(tmp_path):
+def test_a_two_dimensional_instance_array_keeps_both_dimensions(tmp_path):
     """Red when gaiBlo[nZon,2] is read as a one-dimensional vectorized instance."""
     docs = _probe_docs()
     _node(docs, "ArrSum.jsonld", "ArrSum.gaiBlo").update({"S231:numberDimensions": 2,
                                                           "S231:sizeOfDimensions": "(nZon,2)"})
-    with pytest.raises(cxf.CxfError,
-                       match=r"Probe.ArrSum: instance gaiBlo has 2 dimensions; a vectorized instance has one"):
-        _load_probe(tmp_path, docs)
+    template, allc = _load_probe(tmp_path, docs)
+    inst = allc["Probe.ArrSum"].inst("gaiBlo")
+    assert (inst.dims, inst.size) == (2, ("nZon", "2"))
 
 
 @pytest.mark.inputs

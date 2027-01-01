@@ -18,7 +18,7 @@ all                  own 27 min 12 max  const 6 min 0 max  via 109 min 13 max  w
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.SetPoints.ChilledWaterSupply.dpChiWatMax min = dpChiWatMin
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.Subsequences.PartLoadRatios.varSpeStaMax min = varSpeStaMin
 
-## Connector bounds written as an expression of the class's parameters, emitted as cdlMinExpr/cdlMaxExpr on a composite's connector and left out of an elementary class's: 26
+## Connector bounds written as an expression of the class's parameters, emitted as cdlMinExpr/cdlMaxExpr on a composite's connector and left out of an elementary class's: 27
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Economizers.Controller.uChiSta max = nSta
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Economizers.Controller.uIni max = nSta
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Economizers.Subsequences.Tuning.y max = maxTunPar
@@ -39,6 +39,7 @@ all                  own 27 min 12 max  const 6 min 0 max  via 109 min 13 max  w
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.Subsequences.Change.uAvaDow max = nSta
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.Subsequences.Change.uAvaUp max = nSta
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.Subsequences.ChillerIndices.u max = nSta
+  Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.Subsequences.Configurator.yTyp max = nSta
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.Subsequences.PartLoadRatios.u max = nSta
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.Subsequences.PartLoadRatios.uDown max = nSta
   Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Staging.SetPoints.Subsequences.PartLoadRatios.uUp max = nSta

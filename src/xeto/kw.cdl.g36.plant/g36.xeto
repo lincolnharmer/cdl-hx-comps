@@ -687,7 +687,7 @@ PlantsChillersController: kw.cdl::CdlBlock <cdlClass:"Buildings.Controls.OBC.ASH
   // True: chiller is enabled
   uChi: List? <cdlInput, cdlName:"uChi", cdlType:"Boolean", cdlArraySize:"(nChi)", cdlPointSpec:ph.points::CoolRunSensor, cdlPointScope:"perChiller">
   // Chilled water isolation valve position feedback
-  uChiWatIsoVal: List? <cdlInput, cdlName:"uChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"have_modPosChiVal and chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlArraySize:"(nChi)", cdlPointSpec:ph.points.x::ChilledWaterValveModulatingSensor, cdlPointUnit:"%", cdlPointScale:"0.01", cdlPointScope:"perChiller">
+  uChiWatIsoVal: List? <cdlInput, cdlName:"uChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"have_modPosChiVal and chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)", cdlPointSpec:ph.points.x::ChilledWaterValveModulatingSensor, cdlPointUnit:"%", cdlPointScale:"0.01", cdlPointScope:"perChiller">
   // True: chilled water pump proven on status
   uChiWatPum: List? <cdlInput, cdlName:"uChiWatPum", cdlType:"Boolean", cdlArraySize:"(nChiWatPum)">
   // True: chiller requires the chilled water
@@ -725,13 +725,13 @@ PlantsChillersController: kw.cdl::CdlBlock <cdlClass:"Buildings.Controls.OBC.ASH
   // Chilled water pump speed setpoint
   yChiPumSpe: hx.comps::StatusNumber? <cdlOutput, cdlName:"yChiPumSpe", cdlType:"Real", cdlUnit:"1", unitless, cdlMin:"0", cdlMax:"1", transient, readonly, link:"disChi.yChiWatPumSpe">
   // Chilled water isolation valve position setpoint
-  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlArraySize:"(nChi)", transient, readonly, cdlPointSpec:ph.points.x::ChilledWaterValveModulatingCmd, cdlPointUnit:"%", cdlPointScale:"0.01", cdlPointScope:"perChiller", link:"disChi.yChiWatIsoVal">
+  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)", transient, readonly, cdlPointSpec:ph.points.x::ChilledWaterValveModulatingCmd, cdlPointUnit:"%", cdlPointScale:"0.01", cdlPointScope:"perChiller", link:"disChi.yChiWatIsoVal">
   // Chilled water minimum flow setpoint
   yChiWatMinFloSet: hx.comps::StatusNumber? <cdlOutput, cdlName:"yChiWatMinFloSet", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlMin:"0", transient, readonly, link:"chiMinFloSet.out">
   // Chilled water pump enable command
   yChiWatPum: List? <cdlOutput, cdlName:"yChiWatPum", cdlType:"Boolean", cdlCondition:"have_heaChiWatPum", cdlArraySize:"(nChiWatPum)", transient, readonly, link:"disChi.yChiWatPum">
   // Condenser water isolation valve commanded position
-  yConWatIsoVal: List? <cdlOutput, cdlName:"yConWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"(not have_airCoo) and have_heaConWatPum and not (not need_heaPreCon or not have_fixSpeConWatPum and not have_WSE)", cdlArraySize:"(nChi)", transient, readonly, link:"disChi.yConWatIsoVal">
+  yConWatIsoVal: List? <cdlOutput, cdlName:"yConWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"(not have_airCoo) and have_heaConWatPum and not (not need_heaPreCon or not have_fixSpeConWatPum and not have_WSE)", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)", transient, readonly, link:"disChi.yConWatIsoVal">
   // Condenser water pump enable command
   yConWatPum: List? <cdlOutput, cdlName:"yConWatPum", cdlType:"Boolean", cdlCondition:"not have_airCoo", cdlArraySize:"(nConWatPum)", transient, readonly, link:"disChi.yConWatPum">
   // Condenser water pump speed setpoint
@@ -1315,7 +1315,7 @@ PlantsChillersEconomizersController: kw.cdl::CdlBlock <cdlClass:"Buildings.Contr
   // Chiller isolation valve commanded setpoint: true- commanded on
   u1ChiIsoVal: List? <cdlInput, cdlName:"u1ChiIsoVal", cdlType:"Boolean", cdlCondition:"have_priOnl and have_parChi", cdlArraySize:"(nChi)">
   // Measured chiller isolation valve position
-  uChiIsoVal: List? <cdlInput, cdlName:"uChiIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"have_priOnl and have_parChi and have_modPosChiVal and chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlArraySize:"(nChi)">
+  uChiIsoVal: List? <cdlInput, cdlName:"uChiIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"have_priOnl and have_parChi and have_modPosChiVal and chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)">
   // Current chiller stage
   uChiSta: hx.comps::StatusNumber? <cdlInput, cdlName:"uChiSta", cdlType:"Integer", cdlMin:"0", cdlMaxExpr:"nSta">
   // Initial chiller stage (at plant enable)
@@ -2117,7 +2117,7 @@ PlantsChillersGenericPlantEnableDisableChillers: kw.cdl::CdlBlock <cdlClass:"Bui
   // Chiller commanded on
   uChi: List? <cdlInput, cdlName:"uChi", cdlType:"Boolean", cdlArraySize:"(nChi)">
   // Chiller chilled water isolation valve position
-  uChiWatIsoVal: List? <cdlInput, cdlName:"uChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlArraySize:"(nChi)">
+  uChiWatIsoVal: List? <cdlInput, cdlName:"uChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)">
   // Chilled water pump commanded status
   uChiWatPum: List? <cdlInput, cdlName:"uChiWatPum", cdlType:"Boolean", cdlArraySize:"(nChiWatPum)">
   // Chilled water pump speed
@@ -2125,7 +2125,7 @@ PlantsChillersGenericPlantEnableDisableChillers: kw.cdl::CdlBlock <cdlClass:"Bui
   // Chilled water request status for each chiller
   uChiWatReq: List? <cdlInput, cdlName:"uChiWatReq", cdlType:"Boolean", cdlArraySize:"(nChi)">
   // Chiller condenser water isolation valve position
-  uConWatIsoVal: List? <cdlInput, cdlName:"uConWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"not have_airCoo", cdlArraySize:"(nChi)">
+  uConWatIsoVal: List? <cdlInput, cdlName:"uConWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"not have_airCoo", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)">
   // Condenser water pump commanded status
   uConWatPum: List? <cdlInput, cdlName:"uConWatPum", cdlType:"Boolean", cdlCondition:"not have_airCoo", cdlArraySize:"(nConWatPum)">
   // Condenser water pump speed
@@ -2139,13 +2139,13 @@ PlantsChillersGenericPlantEnableDisableChillers: kw.cdl::CdlBlock <cdlClass:"Bui
   // Condenser water isolation valve commanded setpoint
   y1ConWatIsoVal: List? <cdlOutput, cdlName:"y1ConWatIsoVal", cdlType:"Boolean", cdlCondition:"not have_airCoo", cdlArraySize:"(nChi)", transient, readonly, link:"logSwi1.out">
   // Chiller chilled water isolation valve position setpoints
-  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlArraySize:"(nChi)", transient, readonly, cdlPointSpec:ph.points.x::ChilledWaterValveModulatingCmd, cdlPointUnit:"%", cdlPointScale:"0.01", cdlPointScope:"perChiller", link:"swi4.out">
+  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)", transient, readonly, cdlPointSpec:ph.points.x::ChilledWaterValveModulatingCmd, cdlPointUnit:"%", cdlPointScale:"0.01", cdlPointScope:"perChiller", link:"swi4.out">
   // Chilled water pump commanded status: true-commanded on
   yChiWatPum: List? <cdlOutput, cdlName:"yChiWatPum", cdlType:"Boolean", cdlArraySize:"(nChiWatPum)", transient, readonly, link:"chiWatPum1.out">
   // Chilled water pump speed
   yChiWatPumSpe: hx.comps::StatusNumber? <cdlOutput, cdlName:"yChiWatPumSpe", cdlType:"Real", cdlUnit:"1", unitless, cdlMin:"0", cdlMax:"1", transient, readonly, link:"swi2.out">
   // Chiller condenser water isolation valve position setpoints
-  yConWatIsoVal: List? <cdlOutput, cdlName:"yConWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"not have_airCoo", cdlArraySize:"(nChi)", transient, readonly, link:"swi1.out">
+  yConWatIsoVal: List? <cdlOutput, cdlName:"yConWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"not have_airCoo", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)", transient, readonly, link:"swi1.out">
   // Condenser water pump commanded status: true-commanded on
   yConWatPum: List? <cdlOutput, cdlName:"yConWatPum", cdlType:"Boolean", cdlCondition:"not have_airCoo", cdlArraySize:"(nConWatPum)", transient, readonly, link:"conWatPum.out">
   // Condenser water pump speed
@@ -4798,7 +4798,7 @@ PlantsChillersStagingProcessesDown: kw.cdl::CdlBlock <cdlClass:"Buildings.Contro
   // Chiller head pressure control enabling status
   yChiHeaCon: List? <cdlOutput, cdlName:"yChiHeaCon", cdlType:"Boolean", cdlCondition:"not have_airCoo", cdlArraySize:"(nChi)", transient, readonly, link:"disHeaCon.yChiHeaCon">
   // Chilled water isolation valve position setpoint
-  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlArraySize:"(nChi)", transient, readonly, link:"isoValPos.out">
+  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)", transient, readonly, link:"isoValPos.out">
   // Chilled water minimum flow setpoint
   yChiWatMinFloSet: hx.comps::StatusNumber? <cdlOutput, cdlName:"yChiWatMinFloSet", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlMin:"0", transient, readonly, link:"chiWatMinSet.out">
   // Number of operating condenser water pumps
@@ -5109,7 +5109,7 @@ PlantsChillersStagingProcessesSubsequencesChwIsoVal: kw.cdl::CdlBlock <cdlClass:
   // Status of chilled water isolation valve control: true=completed change of the isolation valve position
   yChaChiWatIsoVal: hx.comps::StatusBool? <cdlOutput, cdlName:"yChaChiWatIsoVal", cdlType:"Boolean", transient, readonly, link:"lat2.out", cdlAltLink:"and5.out">
   // Chiller chilled water isolation valve position setpoint
-  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"valTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlArraySize:"(nChi)", transient, readonly, link:"swi1.out">
+  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"valTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)", transient, readonly, link:"swi1.out">
   // Output the absolute
   abs1: kw.cdl.comps::AbsValue? <cdlInstance, cdlName:"abs1", cdlOf:@kw.cdl::cdl-RealsAbs, cdlArraySize:"(nChi)", cdlProtected> {
     inA: <link:"sub.out">
@@ -5710,7 +5710,7 @@ PlantsChillersStagingProcessesSubsequencesDownStart: kw.cdl::CdlBlock <cdlClass:
   // Chiller head pressure control enabling status
   yChiHeaCon: List? <cdlOutput, cdlName:"yChiHeaCon", cdlType:"Boolean", cdlCondition:"not have_airCoo", cdlArraySize:"(nChi)", transient, readonly, link:"heaPreCon.out">
   // Chilled water isolation valve position setpoint
-  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlArraySize:"(nChi)", transient, readonly, link:"isoValPos.out">
+  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)", transient, readonly, link:"isoValPos.out">
   // Chilled water minimum flow setpoint
   yChiWatMinFloSet: hx.comps::StatusNumber? <cdlOutput, cdlName:"yChiWatMinFloSet", cdlType:"Real", cdlUnitInferred:"m³/s", quantity:"volumetricFlow", transient, readonly, link:"minChiWatSet.yChiWatMinFloSet">
   // Release demand limit
@@ -6811,7 +6811,7 @@ PlantsChillersStagingProcessesSubsequencesUpEnd: kw.cdl::CdlBlock <cdlClass:"Bui
   // Chiller head pressure control enabling status
   yChiHeaCon: List? <cdlOutput, cdlName:"yChiHeaCon", cdlType:"Boolean", cdlCondition:"not have_airCoo", cdlArraySize:"(nChi)", transient, readonly, link:"logSwi3.out">
   // Chilled water isolation valve position setpoint
-  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlArraySize:"(nChi)", transient, readonly, link:"isoValPos.out">
+  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)", transient, readonly, link:"isoValPos.out">
   // Chilled water minimum flow setpoint
   yChiWatMinSet: hx.comps::StatusNumber? <cdlOutput, cdlName:"yChiWatMinSet", cdlType:"Real", cdlUnit:"m³/s", quantity:"volumetricFlow", transient, readonly, link:"chiWatByp.out">
   // Logical and
@@ -7152,7 +7152,7 @@ PlantsChillersStagingProcessesUp: kw.cdl::CdlBlock <cdlClass:"Buildings.Controls
   // Chiller head pressure control enabling status
   yChiHeaCon: List? <cdlOutput, cdlName:"yChiHeaCon", cdlType:"Boolean", cdlCondition:"not have_airCoo", cdlArraySize:"(nChi)", transient, readonly, link:"logSwi.out">
   // Chilled water isolation valve position setpoint
-  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlArraySize:"(nChi)", transient, readonly, link:"chiWatIsoVal.out">
+  yChiWatIsoVal: List? <cdlOutput, cdlName:"yChiWatIsoVal", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"chiIsoValTyp == Buildings.Controls.OBC.ASHRAE.G36.Plants.Chillers.Types.Actuator.Modulating", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)", transient, readonly, link:"chiWatIsoVal.out">
   // Chilled water minimum flow setpoint
   yChiWatMinFloSet: hx.comps::StatusNumber? <cdlOutput, cdlName:"yChiWatMinFloSet", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlMin:"0", transient, readonly, link:"swi1.out">
   // Number of operating condenser water pumps
@@ -8282,7 +8282,7 @@ PlantsChillersStagingSetPointsSubsequencesConfigurator: kw.cdl::CdlBlock <cdlCla
   // Unload stage capacities vector
   yMinCap: List? <cdlOutput, cdlName:"yMinCap", cdlType:"Real", cdlUnit:"W", cdlQuantityKind:"HeatFlowRate", unit:"W", cdlArraySize:"(nSta)", transient, readonly, link:"staMinCaps.y">
   // Chiller stage types vector
-  yTyp: List? <cdlOutput, cdlName:"yTyp", cdlType:"Integer", cdlArraySize:"(nSta)", transient, readonly, link:"reaToInt.out">
+  yTyp: List? <cdlOutput, cdlName:"yTyp", cdlType:"Integer", cdlMaxExpr:"nSta", cdlArraySize:"(nSta)", transient, readonly, link:"reaToInt.out">
   // Absolute values
   abs: kw.cdl.comps::AbsValue? <cdlInstance, cdlName:"abs", cdlOf:@kw.cdl::cdl-RealsAbs, cdlProtected> {
     inA: <link:"multiMax.y">
@@ -8777,7 +8777,7 @@ PlantsChillersStagingSetPointsSubsequencesPartLoadRatios: kw.cdl::CdlBlock <cdlC
   // Minimum chiller lift
   uLifMin: hx.comps::StatusNumber? <cdlInput, cdlName:"uLifMin", cdlType:"Real", cdlUnit:"K", cdlQuantityKind:"TemperatureDifference", cdlDelta, cdlCondition:"anyVsdCen">
   // Design chiller stage types
-  uTyp: List? <cdlInput, cdlName:"uTyp", cdlType:"Integer", cdlArraySize:"(nSta)">
+  uTyp: List? <cdlInput, cdlName:"uTyp", cdlType:"Integer", cdlMin:"1", cdlMax:"3", cdlArraySize:"(nSta)">
   // Next available stage up
   uUp: hx.comps::StatusNumber? <cdlInput, cdlName:"uUp", cdlType:"Integer", cdlMin:"0", cdlMaxExpr:"nSta">
   // Design capacity of the next available stage up
@@ -9617,7 +9617,7 @@ PlantsChillersTowersController: kw.cdl::CdlBlock <cdlClass:"Buildings.Controls.O
   // True: plant is just enabled
   uEnaPla: hx.comps::StatusBool? <cdlInput, cdlName:"uEnaPla", cdlType:"Boolean">
   // Maximum cooling tower speed setpoint from each chiller head pressure control loop
-  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlArraySize:"(nChi)">
+  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)">
   // Plant enabling status
   uPla: hx.comps::StatusBool? <cdlInput, cdlName:"uPla", cdlType:"Boolean">
   // Vector of tower cell proven on status: true=running tower cell
@@ -9804,7 +9804,7 @@ PlantsChillersTowersFanSpeedController: kw.cdl::CdlBlock <cdlClass:"Buildings.Co
   // Current condenser water pump status
   uConWatPum: List? <cdlInput, cdlName:"uConWatPum", cdlType:"Boolean", cdlArraySize:"(nConWatPum)">
   // Maximum cooling tower speed setpoint from each chiller head pressure control loop
-  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlArraySize:"(nChi)">
+  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)">
   // Plant enabling status
   uPla: hx.comps::StatusBool? <cdlInput, cdlName:"uPla", cdlType:"Boolean">
   // Cooling tower cell operating status: true=running tower cell
@@ -10288,7 +10288,7 @@ PlantsChillersTowersFanSpeedReturnWaterTemperatureController: kw.cdl::CdlBlock <
   // Current condenser water pump status
   uConWatPum: List? <cdlInput, cdlName:"uConWatPum", cdlType:"Boolean", cdlArraySize:"(nConWatPum)">
   // Maximum cooling tower speed setpoint from each chiller head pressure control loop
-  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlArraySize:"(nChi)">
+  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)">
   // Plant enabling status
   uPla: hx.comps::StatusBool? <cdlInput, cdlName:"uPla", cdlType:"Boolean">
   // Cooling tower speed when the waterside economizer is enabled
@@ -10462,7 +10462,7 @@ PlantsChillersTowersFanSpeedReturnWaterTemperatureSubsequencesCoupled: kw.cdl::C
   // Current condenser water pump status
   uConWatPum: List? <cdlInput, cdlName:"uConWatPum", cdlType:"Boolean", cdlArraySize:"(nConWatPum)">
   // Maximum cooling tower speed setpoint from each chiller head pressure control loop
-  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlArraySize:"(nChi)">
+  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)">
   // Fan speed setpoint of each cooling tower cell
   ySpeSet: hx.comps::StatusNumber? <cdlOutput, cdlName:"ySpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlMin:"0", cdlMax:"1", transient, readonly, link:"swi.out">
   // Check if there is any condenser water pump is proven on
@@ -10547,7 +10547,7 @@ PlantsChillersTowersFanSpeedReturnWaterTemperatureSubsequencesEnable: kw.cdl::Cd
   // Measured tower fan speed
   uFanSpe: hx.comps::StatusNumber? <cdlInput, cdlName:"uFanSpe", cdlType:"Real", cdlUnit:"1", unitless, cdlMin:"0", cdlMax:"1">
   // Maximum cooling tower speed setpoint from each chiller head pressure control loop
-  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlArraySize:"(nChi)">
+  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)">
   // Cooling tower operating status: true=running tower cell
   uTow: List? <cdlInput, cdlName:"uTow", cdlType:"Boolean", cdlArraySize:"(nTowCel)">
   // Tower fan status: true=enable any number of fans; false=disable all fans
@@ -10780,7 +10780,7 @@ PlantsChillersTowersFanSpeedReturnWaterTemperatureSubsequencesLessCoupled: kw.cd
   // Current condenser water pump status
   uConWatPum: List? <cdlInput, cdlName:"uConWatPum", cdlType:"Boolean", cdlArraySize:"(nConWatPum)">
   // Maximum cooling tower speed setpoint from each chiller head pressure control loop
-  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlArraySize:"(nChi)">
+  uMaxSpeSet: List? <cdlInput, cdlName:"uMaxSpeSet", cdlType:"Real", cdlUnit:"1", unitless, cdlCondition:"need_heaPreCon", cdlMin:"0", cdlMax:"1", cdlArraySize:"(nChi)">
   // Plant enabling status
   uPla: hx.comps::StatusBool? <cdlInput, cdlName:"uPla", cdlType:"Boolean">
   // Condenser water supply temperature setpoint

@@ -1021,8 +1021,6 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
         binds, finals, units = {}, set(), {}
         iname = local(iid).rsplit(".", 1)[1]
         _, isize, idims = _array(doc, inode, path, iname, design)
-        if design and idims == 2:
-            raise CxfError("%s: instance %s has 2 dimensions; a vectorized instance has one" % (path, iname))
         for child in doc.ids(inode, "hasInstance"):
             if "[" in local(child).rsplit(".", 1)[1]:
                 # An indexed leaf (u[1]) is an endpoint modelica-json lists, never a modifier.
@@ -1061,9 +1059,10 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
 
 
 def _quoted(bind, decl, name, path):
-    """A string modifier with the single quotes CXF strips from it, from the json output: `'triAmo'`."""
+    """A string modifier with the single quotes CXF strips from it, from the json output: `'triAmo'`. The plant's
+    modelica-json leaves them."""
     text = decl.strings.get(name) if decl is not None else None
-    if text is None or "'" not in text:
+    if text is None or "'" not in text or bind == (None, text):
         return bind
     if bind[0] is not None or bind[1] != text.replace("'", ""):
         raise CxfError("%s: %s.%s is %r in the CXF and %r in the json output" % (path, decl.name, name, bind[1], text))
@@ -2000,7 +1999,11 @@ def emit_param(p, slot, classes, cls):
                           bool(getattr(p, "uinferred", None)), getattr(p, "uvia", None),
                           quantity_mbl=getattr(p, "quantity_mbl", None))
         meta += ["cdlProtected"] * p.protected + ["cdlFinal"] * p.final
+        # a List takes no minVal, so a bound that is a number goes out as the expression it is
         meta += bound_meta(p)
+        for side, n in (("Min", p.vmin), ("Max", p.vmax)):
+            if n is not None:
+                meta.append("cdl%sExpr:%s" % (side, xs(fmt_num(n))))
         if p.expr is not None:
             meta.append("cdlDefault:" + xs(p.expr))
         meta += dialog_meta(p)

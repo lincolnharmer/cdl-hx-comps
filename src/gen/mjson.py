@@ -216,7 +216,7 @@ def _cdl(path, d, em):
 def _string(ex, where):
     if not (isinstance(ex, str) and len(ex) >= 2 and ex[0] == ex[-1] == '"'):
         raise CxfError("%s: %r is not a string literal" % (where, ex))
-    return json.loads(ex)
+    return json.loads(ex, strict=False)                 # Modelica takes a line break inside a string as it is
 
 
 # ---- the enable expression, rendered to the CDL expression text CdlExprParser and cxf.evaluate read ----
