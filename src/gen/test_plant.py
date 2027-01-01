@@ -50,10 +50,44 @@ def _source(cls):
 @pytest.mark.plant_inputs
 @pytest.mark.parametrize("cls", CLASSES)
 def test_a_plant_class_reads_back_as_mbl_wrote_it(cls, loaded):
-    # Wrong behavior caught: a connector, parameter, default, unit, component, connection, condition or final binding
-    # that differs between the .mo and the lib. The reader of the .mo shares no code with the generator.
+    # Wrong behavior caught: a connector, parameter, default, unit, component, connection or final binding that differs
+    # between the .mo and the lib. The reader of the .mo shares no code with the generator. It does not compare array
+    # sizes or a connector's condition, which the next test does.
     classes, _, mapped = loaded
     assert g.compare(_source(cls), hxemit.parse_mapped(TEXT, cls, mapped, classes)) == []
+
+
+@pytest.mark.plant_inputs
+def test_every_array_size_and_condition_is_mbls(monkeypatch):
+    # Wrong behavior caught: a connector or component that lost its condition, so it is there in every arrangement, or
+    # an array sized by another parameter.
+    def norm(x):
+        x = re.sub(r"\s+", "", x or "")
+        return x[1:-1] if x.startswith("(") and mo_reader._balanced(x, 0)[1] == len(x) else x
+    seen, decl = {}, mo_reader._decl
+
+    def spy(stmt):
+        d = decl(stmt)
+        if d and not {"parameter", "constant"} & set(d[0]) and "." in d[1]:
+            size = re.match(r"[\w.]+\s+\w+\s*\[([^\]]*)\]", stmt)
+            seen[d[2]] = (norm(d[5]), norm(size and size.group(1)))
+        return d
+    monkeypatch.setattr(mo_reader, "_decl", spy)
+    n = collections.Counter()
+    for cls, body in re.findall(r'(?ms)^\w+: kw\.cdl::CdlBlock <.*?cdlClass:"([^"]+)".*?\{\n(.*?)^\}', TEXT):
+        seen.clear()
+        mo_reader.read(pathlib.Path(MBL).joinpath(*cls.split(".")).with_suffix(".mo").read_text(encoding="utf-8"), cls)
+        got, elements = {}, set()
+        for meta in re.findall(r"(?m)^  \w+: [^<\n]*<((?:cdlInput|cdlOutput|cdlInstance)\b.*)", body):
+            name, cond, size = (re.search(k + r':"([^"]*)"', meta) for k in ("cdlName", "cdlCondition", "cdlArraySize"))
+            if "[" in name.group(1):
+                elements.add(name.group(1).split("[")[0])
+            else:
+                got[name.group(1)] = (norm(cond and cond.group(1)), norm(size and size.group(1)))
+        assert {k: v for k, v in seen.items() if k not in elements} == got, cls
+        n.update(elements=len(elements), sizes=sum(v[1] != "" for v in got.values()),
+                 conditions=sum(v[0] != "" for v in got.values()))
+    assert n == {"sizes": 502, "conditions": 585, "elements": 12}
 
 
 @pytest.mark.plant_inputs
