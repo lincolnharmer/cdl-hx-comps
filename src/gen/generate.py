@@ -1978,7 +1978,8 @@ def emit_param(p, slot, classes, cls):
     if p.raw_size is not None:
         # An array parameter (for example MultiSum's k): typed as a List and never compiled.
         meta = ["cdlParam", "cdlName:" + xs(p.name), "cdlType:" + xs(_cdl_type(p.dtype)),
-                "cdlArraySize:" + xs(p.raw_size)]
+                # a parameter with no size of its own (staMat[:,:]): the plant lib says how many dimensions it has
+                "cdlArraySize:" + xs(p.raw_size or ("(%s)" % ",".join(":" * p.dims) if held(cls) and g36_lib(cls) == PLANT_LIB else ""))]
         meta += unit_meta(cls, p.name, p.unit, p.qkind, getattr(p, "qinferred", None),
                           bool(getattr(p, "uinferred", None)), getattr(p, "uvia", None),
                           quantity_mbl=getattr(p, "quantity_mbl", None))

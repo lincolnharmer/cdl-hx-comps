@@ -19,6 +19,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
+import connector_points  # noqa: E402
 import cxf  # noqa: E402
 import cxf_source  # noqa: E402
 import generate as g  # noqa: E402
@@ -116,6 +117,21 @@ def test_the_notice_reproduces_mbls_license_at_the_plants_pin():
     assert stamp["mblCommit"][:8] in notice
 
 
+def test_the_plants_point_meta_is_its_table():
+    # Wrong behavior caught: a point spec dropped, moved to another connector, or written on one the table calls a gap;
+    # a connector of the plant missing from the table; or a spec outside Project Haystack's point libs.
+    rows = connector_points.load(plant=True)["connectors"]
+    assert collections.Counter((r["class"], "spec" in r) for r in rows) == {
+        ("point", True): 55, ("point", False): 126, ("signal", False): 519, ("unclear", False): 6}
+    got = {}
+    for spec, body in re.findall(r"(?ms)^(\w+): kw\.cdl::CdlBlock <.*?\{\n(.*?)^\}", TEXT):
+        for slot, meta in re.findall(r"(?m)^  (\w+): [^<\n]*<(cdl(?:In|Out)put, [^\n]*)", body):
+            m = re.search(r'cdlPointSpec:(\S+?), (?:cdlPointUnit:"%(?:RH)?", cdlPointScale:"0\.01", )?cdlPointScope:"(\w+)"', meta)
+            got[(spec, slot)] = m and m.groups()
+    assert got == {(r["composite"], r["slot"]): (r["spec"], r["scope"]) if "spec" in r else None for r in rows}
+    assert {r["spec"].split("::")[0] for r in rows if "spec" in r} == {"ph.points", "ph.points.x"}
+
+
 def test_a_missing_class_is_refused_by_name(tmp_path):
     # Wrong behavior caught: modelica-json failing on one class, and the lib shipping without it.
     with pytest.raises(cxf.CxfError, match=r"Generic\.TrimAndRespond: no cxf"):
@@ -126,16 +142,25 @@ def _doc(*nodes):
     return {"@graph": [dict(n) for n in nodes]}
 
 
-def test_older_form_reads_the_three_spellings():
+def test_older_form_reads_the_four_spellings():
     # Wrong behavior caught: an enumeration or an array element of the newer CXF read as something else.
     d = plant.older_form(_doc({"@id": "a", "@type": "S231:EnumerationDatatype"},
                               {"@id": "p", "S231:isOfDataType": {"@id": "S231:Buildings.X.Y"}},
                               {"@id": "ex:C.sub", "@type": "S231:Block"},
                               {"@id": "http://example.org#C.sub%5B1%5D", "@type": "S231:Block", "S231:label": "sub[1]",
-                               "S231:isConnectedTo": {"@id": "q"}}))["@graph"]
+                               "S231:isConnectedTo": {"@id": "q"}},
+                              {"@id": "m", "S231:value": '"Say \\"no\\"."'}, {"@id": "e", "S231:value": 'f("a", "b")'}))["@graph"]
     assert d[0]["@type"] == "S231:EnumerationType"
     assert d[1]["S231:isOfDataType"] == {"@id": "ex:Buildings.X.Y"}
     assert d[3] == {"@id": "http://example.org#C.sub%5B1%5D", "S231:isConnectedTo": {"@id": "q"}}
+    assert (d[4]["S231:value"], d[5]["S231:value"]) == ('Say "no".', 'f("a", "b")')
+
+
+def test_no_message_carries_its_quote_marks():
+    # Wrong behavior caught: an alarm message that reads "The water level ..." with the quote marks of the Modelica
+    # literal in it, which the round trip strips on both sides and so cannot see.
+    messages = re.findall(r'(?m)^    message: (".*")$', TEXT)
+    assert len(messages) == 14 and not [m for m in messages if m.startswith('"\\"')]
 
 
 def test_older_form_refuses_an_element_of_another_type():

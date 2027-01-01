@@ -259,8 +259,8 @@ def point_meta(spec, ci, names, points):
             if getattr(conn, "point_unit", None):
                 if pu != [conn.point_unit]:
                     raise CxfError("%s.%s: counted in %s, and its point specs carry %s" % (spec, slot, conn.point_unit, pu))
-            elif pu == ["%"]:
-                m += ["cdlPointUnit:" + g.xs("%"), "cdlPointScale:" + g.xs("0.01")]
+            elif pu in (["%"], ["%RH"]):
+                m += ["cdlPointUnit:" + g.xs(pu[0]), "cdlPointScale:" + g.xs("0.01")]
             elif pu != ["None"]:
                 raise CxfError("%s.%s: a unit \"1\" connector on points in %s, with no pointUnits decision"
                                % (spec, slot, pu))

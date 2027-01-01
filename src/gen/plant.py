@@ -85,11 +85,16 @@ def pin(run, src, mbl):
     print("pinned %d plant classes" % len(todo))
 
 
+# a whole string literal, not an expression that holds one
+STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.S)
+
+
 def older_form(doc):
     """One CXF document of the plant's modelica-json in the form the pinned 14.0.0 one writes and the generator reads.
-    Three spellings changed; the content did not:
+    Four spellings changed; the content did not:
     - an enumeration is an EnumerationDatatype, where it was an EnumerationType;
     - the type of a parameter declared by a CDL enumeration is S231:Buildings..., where it was ex:Buildings...;
+    - a string value keeps its quote marks, where it had none;
     - one element of an array instance a connect names, sub[1], is a node with a type, a label and its connectors,
       where it was named by the connect alone. Each such node repeats the type of the instance it belongs to, which
       is checked here, and then only its connections stay. Anything else on one refuses in the generator."""
@@ -101,6 +106,9 @@ def older_form(doc):
         t = n.get("S231:isOfDataType")
         if t is not None and t["@id"].startswith("S231:Buildings."):
             n["S231:isOfDataType"] = {"@id": "ex:" + t["@id"][len("S231:"):]}
+        v = n.get("S231:value")
+        if isinstance(v, str) and STRING.fullmatch(v):
+            n["S231:value"] = re.sub(r"\\(.)", r"\1", v[1:-1])
         if "[" in nid:
             whole = nodes.get(nid[:nid.index("[")] if nid.endswith("]") else "")
             if whole is not None and "@type" in n and n["@type"] != whole.get("@type"):
