@@ -968,12 +968,12 @@ GenericTrimAndRespond: kw.cdl::CdlBlock <cdlClass:"Buildings.Controls.OBC.ASHRAE
   }
   // Generate alarm message
   assMes: kw.cdl.comps::Assert? <cdlInstance, cdlName:"assMes", cdlOf:@kw.cdl::cdl-UtilitiesAssert, cdlFinalBind:"message", cdlProtected> {
-    message: "Trim amount triAmo and respond amount resAmo must have opposite signs."
+    message: "Trim amount 'triAmo' and respond amount 'resAmo' must have opposite signs."
     in: <link:"lesThr1.out">
   }
   // Generate alarm message
   assMes2: kw.cdl.comps::Assert? <cdlInstance, cdlName:"assMes2", cdlOf:@kw.cdl::cdl-UtilitiesAssert, cdlFinalBind:"message", cdlProtected> {
-    message: "Respond amount resAmo and maximum respond amount maxRes must have same sign."
+    message: "Respond amount 'resAmo' and maximum respond amount 'maxRes' must have same sign."
     in: <link:"greThr2.out">
   }
   // Difference between ignored request number and the real request number

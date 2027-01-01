@@ -2177,13 +2177,13 @@ AhusMultiZoneVavSetPointsOutdoorAirFlowAshrae62_1SumZone: kw.cdl::CdlBlock <cdlC
   // Groups operation mode
   uOpeMod: List? <cdlInput, cdlName:"uOpeMod", cdlType:"Integer", cdlArraySize:"(nGro)">
   // Adjusted area component breathing zone flow rate
-  vAdjAreBreZon_flow: List? <cdlInput, cdlName:"VAdjAreBreZon_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlArraySize:"(nZon)">
+  vAdjAreBreZon_flow: List? <cdlInput, cdlName:"VAdjAreBreZon_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlMin:"0", cdlArraySize:"(nZon)">
   // Adjusted population component breathing zone flow rate
-  vAdjPopBreZon_flow: List? <cdlInput, cdlName:"VAdjPopBreZon_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlArraySize:"(nZon)">
+  vAdjPopBreZon_flow: List? <cdlInput, cdlName:"VAdjPopBreZon_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlMin:"0", cdlArraySize:"(nZon)">
   // Minimum outdoor airflow setpoint
-  vMinOA_flow: List? <cdlInput, cdlName:"VMinOA_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlArraySize:"(nZon)">
+  vMinOA_flow: List? <cdlInput, cdlName:"VMinOA_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlMin:"0", cdlArraySize:"(nZon)">
   // Measured zone primary airflow rates
-  vZonPri_flow: List? <cdlInput, cdlName:"VZonPri_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlArraySize:"(nZon)">
+  vZonPri_flow: List? <cdlInput, cdlName:"VZonPri_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlMin:"0", cdlArraySize:"(nZon)">
   // Maximum zone outdoor air fraction
   uOutAirFra_max: hx.comps::StatusNumber? <cdlOutput, cdlName:"uOutAirFra_max", cdlType:"Real", cdlUnit:"1", unitless, cdlMin:"0", transient, readonly, link:"mulMax.y">
   // Sum of the adjusted area component breathing zone flow rate
@@ -2405,9 +2405,9 @@ AhusMultiZoneVavSetPointsOutdoorAirFlowTitle24SumZone: kw.cdl::CdlBlock <cdlClas
   // Groups operation mode
   uOpeMod: List? <cdlInput, cdlName:"uOpeMod", cdlType:"Integer", cdlArraySize:"(nGro)">
   // Zone absolute minimum outdoor airflow setpoint
-  vZonAbsMin_flow: List? <cdlInput, cdlName:"VZonAbsMin_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlArraySize:"(nZon)">
+  vZonAbsMin_flow: List? <cdlInput, cdlName:"VZonAbsMin_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlMin:"0", cdlArraySize:"(nZon)">
   // Zone design minimum outdoor airflow setpoint
-  vZonDesMin_flow: List? <cdlInput, cdlName:"VZonDesMin_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlArraySize:"(nZon)">
+  vZonDesMin_flow: List? <cdlInput, cdlName:"VZonDesMin_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlMin:"0", cdlArraySize:"(nZon)">
   // Sum of the zone absolute minimum outdoor airflow setpoint
   vSumZonAbsMin_flow: hx.comps::StatusNumber? <cdlOutput, cdlName:"VSumZonAbsMin_flow", cdlType:"Real", cdlUnit:"m³/s", cdlQuantityKind:"VolumeFlowRate", quantity:"volumetricFlow", cdlMin:"0", transient, readonly, link:"mulSum.y">
   // Sum of the zone design minimum outdoor airflow setpoint
@@ -2897,11 +2897,11 @@ AhusMultiZoneVavSetPointsReliefFanGroup: kw.cdl::CdlBlock <cdlClass:"Buildings.C
   // Relief fan current alarm index
   uRelFanAla: List? <cdlInput, cdlName:"uRelFanAla", cdlType:"Integer", cdlArraySize:"(nRelFan)">
   // Damper commanded position
-  yDam: List? <cdlOutput, cdlName:"yDam", cdlType:"Real", cdlUnit:"1", unitless, cdlArraySize:"(nRelFan)", transient, readonly, cdlPointSpec:ph.points.x::ExhaustAirDamperModulatingCmd, cdlPointUnit:"%", cdlPointScale:"0.01", cdlPointScope:"perReliefFan", link:"mul.out">
+  yDam: List? <cdlOutput, cdlName:"yDam", cdlType:"Real", cdlUnit:"1", unitless, cdlMin:"0", cdlMax:"1", cdlArraySize:"(nRelFan)", transient, readonly, cdlPointSpec:ph.points.x::ExhaustAirDamperModulatingCmd, cdlPointUnit:"%", cdlPointScale:"0.01", cdlPointScope:"perReliefFan", link:"mul.out">
   // Building static pressure difference, relative to ambient (positive if pressurized)
   yDpBui: hx.comps::StatusNumber? <cdlOutput, cdlName:"yDpBui", cdlType:"Real", cdlUnit:"Pa", cdlQuantityKind:"Pressure", cdlQuantity:"PressureDifference", quantity:"pressure", transient, readonly, link:"movMea.out">
   // Relief fan commanded speed
-  yRelFan: List? <cdlOutput, cdlName:"yRelFan", cdlType:"Real", cdlUnit:"1", unitless, cdlArraySize:"(nRelFan)", transient, readonly, link:"pro3.out">
+  yRelFan: List? <cdlOutput, cdlName:"yRelFan", cdlType:"Real", cdlUnit:"1", unitless, cdlMax:"1", cdlArraySize:"(nRelFan)", transient, readonly, link:"pro3.out">
   // Find absolute value
   abs1: kw.cdl.comps::AbsValue? <cdlInstance, cdlName:"abs1", cdlOf:@kw.cdl::cdl-RealsAbs, cdlArraySize:"(nRelFan)"> {
     inA: <link:"sub1.out">
@@ -6241,11 +6241,11 @@ AhusSingleZoneVavSetPointsReliefFanGroup: kw.cdl::CdlBlock <cdlClass:"Buildings.
   // Relief fan current alarm index
   uRelFanAla: List? <cdlInput, cdlName:"uRelFanAla", cdlType:"Integer", cdlArraySize:"(nRelFan)">
   // Relief damper commanded position
-  yDam: List? <cdlOutput, cdlName:"yDam", cdlType:"Real", cdlUnit:"1", unitless, cdlArraySize:"(nRelFan)", transient, readonly, cdlPointSpec:ph.points.x::ExhaustAirDamperModulatingCmd, cdlPointUnit:"%", cdlPointScale:"0.01", cdlPointScope:"perReliefFan", link:"mul.out">
+  yDam: List? <cdlOutput, cdlName:"yDam", cdlType:"Real", cdlUnit:"1", unitless, cdlMin:"0", cdlMax:"1", cdlArraySize:"(nRelFan)", transient, readonly, cdlPointSpec:ph.points.x::ExhaustAirDamperModulatingCmd, cdlPointUnit:"%", cdlPointScale:"0.01", cdlPointScope:"perReliefFan", link:"mul.out">
   // Building static pressure difference, relative to ambient (positive if pressurized)
   yDpBui: hx.comps::StatusNumber? <cdlOutput, cdlName:"yDpBui", cdlType:"Real", cdlUnit:"Pa", cdlQuantityKind:"Pressure", cdlQuantity:"PressureDifference", quantity:"pressure", transient, readonly, link:"movMea.out">
   // Relief fan commanded speed
-  yRelFan: List? <cdlOutput, cdlName:"yRelFan", cdlType:"Real", cdlUnit:"1", unitless, cdlArraySize:"(nRelFan)", transient, readonly, link:"pro3.out">
+  yRelFan: List? <cdlOutput, cdlName:"yRelFan", cdlType:"Real", cdlUnit:"1", unitless, cdlMax:"1", cdlArraySize:"(nRelFan)", transient, readonly, link:"pro3.out">
   // Find absolute value
   abs1: kw.cdl.comps::AbsValue? <cdlInstance, cdlName:"abs1", cdlOf:@kw.cdl::cdl-RealsAbs, cdlArraySize:"(nRelFan)"> {
     inA: <link:"sub1.out">

@@ -230,6 +230,7 @@ class ExportTest : ResolveTestBase
     n := nodes(g)
     verifyEq(n[""]["S231:label"], "TimeSuppression")
     verifyEq(n[".chaRat"]["LBL:unit"], "s/K")
+    verifyEq(n[".chaRat"]["S231:hasUnit"], "s/K")
     verifyEq(n[".gai"]["@type"], "ex:Buildings.Controls.OBC.CDL.Reals.MultiplyByParameter")
     verifyEq(n[".gai.k"]["S231:value"], "chaRat")
     verifyEq(refs(n[".gai"], "hasInstance").sort, ["gai.k", "gai.u", "gai.y"])

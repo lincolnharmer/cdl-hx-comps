@@ -60,6 +60,7 @@ Version 0.8.0, alpha, not released.
 What is here:
 - the four generated libraries and `kw.cdl.comps`, compiled on Haxall 4.0.7;
 - the generator, which regenerates the four libraries from MBL 14.0.0 (`src/gen`);
+- an importer for other tools' CXF (`src/gen/cxf_import.py`). See [Import](Import.md);
 - the resolver, `cdlResolve`, which turns one configured composite into a runnable comp graph. See [Resolver](Resolver.md);
 - a validation of the resolved air-side Guideline 36 controllers against MBL's own validation results. See [Resolver](Resolver.md#validation);
 - this documentation.

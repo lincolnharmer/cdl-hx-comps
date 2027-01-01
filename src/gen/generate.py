@@ -970,7 +970,10 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
             ci.conns[-1].point_unit = point_unit(path, cname, unit)
             if ci.conns[-1].point_unit and unit is None:
                 ci.conns[-1].unit = ci.conns[-1].uinferred = "1"
-            ci.conns[-1].raw_bounds = (doc.get(c, "min"), doc.get(c, "max"))
+            lo, hi = doc.get(c, "min"), doc.get(c, "max")
+            if raw_size is not None and d is not None:      # CXF drops an array's bounds, min=fill(0, n)
+                lo, hi = d.min if lo is None else lo, d.max if hi is None else hi
+            ci.conns[-1].raw_bounds = (lo, hi)
     for full, ctype in sorted(HAND_CONNECTORS.items()):
         owner, _, name = full.rpartition(".")
         if owner != path:
@@ -1015,7 +1018,7 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
                 units[local(child).rsplit(".", 1)[1]] = _unit(cn, doc)
             if cn is not None and doc.get(cn, "value") is not None:
                 name = local(child).rsplit(".", 1)[1]
-                binds[name] = literal(doc.get(cn, "value"))
+                binds[name] = _quoted(literal(doc.get(cn, "value")), (decls or {}).get(iname), name, path)
                 if doc.get(cn, "isFinal"):
                     finals.add(name)
         ci.insts.append(Inst(iname, cls, binds, doc.get(inode, "conditionalExpression"),
@@ -1038,6 +1041,16 @@ def read_class(doc, cid, known, enums, decls=None, design=False, bases=None, jcl
             for b in as_list(doc.get(n, pred)):
                 ci.edges.append((local(nid)[len(prefix):], local(b["@id"])[len(prefix):]))
     return ci
+
+
+def _quoted(bind, decl, name, path):
+    """A string modifier with the single quotes CXF strips from it, from the json output: `'triAmo'`."""
+    text = decl.strings.get(name) if decl is not None else None
+    if text is None or "'" not in text:
+        return bind
+    if bind[0] is not None or bind[1] != text.replace("'", ""):
+        raise CxfError("%s: %s.%s is %r in the CXF and %r in the json output" % (path, decl.name, name, bind[1], text))
+    return None, text
 
 
 def orient(ci, classes):
@@ -1506,6 +1519,9 @@ def _paren(e):
 KEYWORDS = {"and", "or", "not", "true", "false"}
 
 
+GUARD_LIMIT = 20000         # characters of a lifted guard; one that triples at each level of nesting does not lift
+
+
 def lift_guard(expr, inst, sub_ci, depth=0):
     """A condition written in the names of `sub_ci` (an instance's own class), rewritten in the names of the class
     that holds `inst`: each parameter of sub_ci becomes what the instance binds it to, or its default where it is not
@@ -1538,7 +1554,7 @@ def lift_guard(expr, inst, sub_ci, depth=0):
         return n
 
     out = IDENT.sub(one, expr.strip())
-    return None if failed else out
+    return None if failed or len(out) > GUARD_LIMIT else out
 
 
 CONSTANT_TYPES = {"Integer": "Number", "Real": "Number", "Boolean": "Bool"}
@@ -1636,12 +1652,12 @@ def unresolved_names(classes, paths, consts):
 def fmt_num(v):
     if isinstance(v, bool):
         return "true" if v else "false"
-    return str(int(v)) if float(v).is_integer() and abs(v) < 1e15 else repr(float(v))
+    return str(int(v)) if float(v).is_integer() and abs(v) < 2 ** 53 else repr(float(v))
 
 
 def xs(s):
     """A Xeto string literal: a literal may not span lines, so a line break is written as its escape."""
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n") + '"'
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t") + '"'
 
 
 def header(cls, stamp):
@@ -1960,7 +1976,7 @@ def emit_param(p, slot, classes, cls):
     if p.raw_size is not None:
         # An array parameter (for example MultiSum's k): typed as a List and never compiled.
         meta = ["cdlParam", "cdlName:" + xs(p.name), "cdlType:" + xs(_cdl_type(p.dtype)),
-                "cdlArraySize:" + xs(p.raw_size)]
+                "cdlArraySize:" + xs(p.raw_size)] + ["cdlProtected"] * bool(p.protected) + ["cdlFinal"] * bool(p.final)
         if p.expr is not None:
             meta.append("cdlDefault:" + xs(p.expr))
         meta += dialog_meta(p)
@@ -2053,7 +2069,13 @@ def emit_conn(c, slot, link, cls, alt=None):
     return lines
 
 
+# Class path -> qualified spec name, for a class that is in none of the generated libs (cxf_import.py fills it)
+OTHER_SPECS = {}
+
+
 def spec_ref(cls):
+    if cls in OTHER_SPECS:
+        return OTHER_SPECS[cls]
     if cls.startswith(CDL_PREFIX):
         return "kw.cdl::" + spec_name(cls, CDL_PREFIX)
     return g36_lib(cls) + "::" + held_name(cls)

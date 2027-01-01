@@ -8,6 +8,7 @@ Shared by generate.py, classmap.py, hxemit.py and mjson.py. mo_reader.py shares 
 the round trip in test_generate.py checks this code against MBL's own source.
 """
 import json
+import math
 import pathlib
 import re
 import sys
@@ -157,6 +158,8 @@ def _tokens(src):
         if not m:
             raise CxfError("expression outside the grammar: %r" % src)
         num, name, op = m.groups()
+        if num and float(num) == float("inf"):
+            raise CxfError("the number %s in expression %r is too large" % (num, src))
         out.append(("num", float(num)) if num else ("name", name) if name else ("op", op))
         pos = m.end()
     return out
@@ -165,6 +168,9 @@ def _tokens(src):
 KEYWORDS = ("true", "false", "not", "and", "or", "if", "then", "else", "elseif")
 # The grammar's accepted and refused expressions live in src/fan/cdlResolve/test/res/expression-cases.json, the one
 # table both evaluators (this one and the resolver's) are tested against.
+
+
+MAX_ELEMENTS = 1000000      # of an array an expression makes
 
 
 class _Parser:
@@ -257,6 +263,8 @@ class _Parser:
         if self.at("op", "<", "<=", ">", ">=", "==", "<>"):
             op = self.take()[1]
             r = self.range_()
+            if type(v) is not type(r) and not isinstance(v, list) and not isinstance(r, list) and op in ("==", "<>"):
+                self.fail("compares unlike values")
             if op == "==":
                 return self.scalar(v) == self.scalar(r)
             if op == "<>":
@@ -277,6 +285,8 @@ class _Parser:
             a, b = self.number(v), self.number(r)
             if a != int(a) or b != int(b):
                 self.fail("range bounds %r:%r are not whole numbers" % (a, b))
+            if b - a >= MAX_ELEMENTS:
+                self.fail("range of more than %d elements" % MAX_ELEMENTS)
             return [float(x) for x in range(int(a), int(b) + 1)]
         return v
 
@@ -421,6 +431,8 @@ class _Parser:
             n = self.number(n)
             if n < 0 or n != int(n):
                 self.fail("fill count %r is not a whole number >= 0" % n)
+        if math.prod(ns) > MAX_ELEMENTS:
+            self.fail("fill of more than %d elements" % MAX_ELEMENTS)
         if len(ns) == 2:
             return [[v] * int(ns[1]) for _ in range(int(ns[0]))]
         return [v] * int(ns[0])

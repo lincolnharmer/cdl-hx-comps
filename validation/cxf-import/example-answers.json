@@ -1,0 +1,6 @@
+{
+  "quantities": {
+    "Supply_air_high.TSup": "temperature",
+    "Supply_air_high.TSupSet": "temperature"
+  }
+}

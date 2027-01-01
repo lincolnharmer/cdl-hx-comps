@@ -30,6 +30,7 @@ import cxf_source  # noqa: E402
 SRC = cxf_source.source_root()
 
 import check_open_libs  # noqa: E402
+import jsonld  # noqa: E402
 import generate  # noqa: E402
 import mbl_fetch  # noqa: E402
 import mo_reader  # noqa: E402
@@ -359,6 +360,7 @@ def _modelica_json_output(names, read):
 # The one exception: the array fixtures under src/gen/testdata/arrays, CXF modelica-json wrote for two small models
 # kW Engineering wrote. They define classes in their own package, Probe, and name CDL classes only.
 FIXTURES = "src/gen/testdata/arrays/"
+IMPORT_EXAMPLE = "validation/cxf-import/example.jsonld"     # written by hand, for the importer's page
 FIXTURE_FILES = ["src/gen/testdata/arrays/ArrSum.jsonld", "src/gen/testdata/arrays/ArrWrap.jsonld"]
 
 
@@ -367,13 +369,39 @@ def test_no_modelica_json_output_is_kept_in_the_repo():
     # to the repo, when they are rebuilt on each machine and only their sha256 is kept (source_manifest.json).
     tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, check=True, text=True).stdout
     found = _modelica_json_output(tracked.splitlines(), lambda n: (ROOT / n).read_text(encoding="utf-8"))
-    assert [n for n in found if not n.startswith(FIXTURES)] == []
+    assert [n for n in found if not n.startswith(FIXTURES)] == [IMPORT_EXAMPLE]
     # The exception stays the two named files, and they define no MBL class.
     assert sorted(n for n in found if n.startswith(FIXTURES)) == FIXTURE_FILES
     for n in FIXTURE_FILES:
         doc = json.loads((ROOT / n).read_text(encoding="utf-8"))
         blocks = [x["@id"] for x in doc["@graph"] if x.get("@type") in ("S231:Block", "S231:ElementaryBlock")]
         assert blocks and all(b.startswith("ex:Probe.") for b in blocks), (n, blocks)
+    # The importer's example is written by hand: one class of its own, and no class path of MBL's as an @id.
+    assert _written_by_hand(ROOT / IMPORT_EXAMPLE)
+
+
+def _written_by_hand(path):
+    """Whether every node a CXF file says anything of is the importer's example's, however its ids are spelled, and the file
+    is as small as one a person writes."""
+    graph, _ = jsonld.read([path])
+    said = [n for n, props in graph.nodes.items() if props]
+    return bool(said) and all(n.startswith("urn:example:supply_air_high") for n in said) and path.stat().st_size < 6000
+
+
+def test_the_one_cxf_exception_is_its_file_and_its_content(tmp_path):
+    # Wrong behavior caught: CXF made from MBL kept in the repo under the example's name, under its ids, or beside it.
+    text = (ROOT / IMPORT_EXAMPLE).read_text(encoding="utf-8")
+    f = tmp_path / "example.jsonld"
+    doc = json.loads(text)
+    context = doc.pop("@context")
+    for more in ([], [{"@id": "http://example.org#Buildings.X", "@type": "S231:Block"}], [{"@id": "cdl:Reals.Add", "S231:label": "Add"}]):
+        f.write_text(json.dumps({"@context": context, "@graph": [doc] + more}, separators=(",", ":")), encoding="utf-8")
+        assert _written_by_hand(f) == (not more)
+    f.write_text(json.dumps({"@context": context, "@graph": [doc] + [
+        {"@id": "urn:example:supply_air_high.b%d" % i, "S231:label": "Buildings"} for i in range(100)]}), encoding="utf-8")
+    assert not _written_by_hand(f)
+    names = [IMPORT_EXAMPLE, "validation/cxf-import/other.jsonld", "src/gen/example.jsonld", "validation/cxf-import/sub/example.jsonld"]
+    assert _modelica_json_output(names, lambda n: text) == names    # the guard sees each; the repo's test lets the first pass
 
 
 def test_the_modelica_json_guard_finds_cxf_and_json_output(tmp_path):
@@ -808,3 +836,25 @@ def test_a_noinput_class_with_no_basis_is_caught():
     planted = _replace_head(blocks_text(), "LogicalPre", ', cdlState:"stateful", cdlStateInit:"noInput", '
                                                          'cdlStateBasis:"pre"')
     assert any(b.startswith(CDL + "Logical.Pre: cdlStateInitBasis None") for b in fact_violations(planted))
+
+
+def test_no_test_has_an_id_windows_cannot_take():
+    # Wrong behavior caught: a test named by its whole input. Windows refuses an environment variable over 32,767
+    # characters, which is where pytest puts the name, and a directory with a quote, a colon or a star in it.
+    out = subprocess.run([sys.executable, "-m", "pytest", str(HERE), "--collect-only", "-q", "-p", "no:cacheprovider"],
+                         capture_output=True, text=True, encoding="utf-8").stdout
+    ids = [x.partition("::")[2] for x in out.splitlines() if "::" in x]
+    assert len(ids) > 800
+    assert [x for x in ids if len(x) > 200 or not x.isascii() or not x.isprintable()] == []
+
+
+def test_the_shell_scripts_keep_their_line_ends_on_windows(tmp_path):
+    # Wrong behavior caught: a checkout on Windows whose bash scripts end their lines in CRLF and stop at the first.
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    shutil.copy(ROOT / ".gitattributes", tmp_path)
+    (tmp_path / "a.sh").write_bytes(b"true\n")
+    git = ["git", "-C", str(tmp_path), "-c", "core.autocrlf=true"]
+    subprocess.run(git + ["add", "a.sh", ".gitattributes"], check=True, capture_output=True)
+    (tmp_path / "a.sh").unlink()
+    subprocess.run(git + ["checkout", "a.sh"], check=True, capture_output=True)
+    assert (tmp_path / "a.sh").read_bytes() == b"true\n"

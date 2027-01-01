@@ -192,7 +192,7 @@ class CdlExport
   private Void unit(Str:Obj? n, Str? u)
   {
     if (u == null) return
-    if (u == "s/K") { n["LBL:unit"] = u; return }  // QUDT has no such unit
+    if (u == "s/K") { n["S231:hasUnit"] = u; n["LBL:unit"] = u; return }  // QUDT has no such unit
     n["qudt:hasUnit"] = ref("unit:" + (qudtUnits[u] ?: throw err("unit $u of " + n["@id"] + " has no QUDT term here")))
   }
 
