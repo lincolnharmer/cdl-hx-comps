@@ -623,7 +623,7 @@ def test_a_link_in_the_directory_is_never_followed(tmp_path):
 def readme_libs():
     """The libs the readme tells a person to enable."""
     text = (HERE.parents[1] / "readme.md").read_text(encoding="utf-8")
-    return set(re.findall(r'"([a-z.]+)"', re.search(r"libAdd\(\[(.*?)\]\)", text, re.S).group(1)))
+    return set(re.findall(r'"([a-z.]+)"', re.search(r"libAdd\(\[(.*?)\]", text, re.S).group(1)))
 
 
 def test_the_lib_names_every_lib_it_uses(tmp_path):
