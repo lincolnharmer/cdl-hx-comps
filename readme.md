@@ -2,7 +2,7 @@
 
 These Xeto libraries model the Control Description Language (CDL) of ANSI/ASHRAE Standard 231-2026 and LBNL's Guideline 36 sample library, which writes the ASHRAE Guideline 36 sequences in CDL. They run on a stock [Haxall](https://haxall.io/) 4.0.7 or SkySpark 4.0.7, where CDL runs on the component engine of `hx.comps`.
 
-**0.8.0 is an alpha release.** Names, slots and behavior can change in the next one. See [Status](#status) for what was checked and what was not, and read [Known issues](src/xeto/kw.cdl.doc/KnownIssues.md) before you run a sequence on equipment.
+**[Download 0.8.0](https://github.com/lincolnharmer/cdl-hx-comps/releases/tag/v0.8.0)**, an alpha release, and see [Installing](#installing). Names, slots and behavior can change in the next one. See [Status](#status) for what was checked and what was not, and read [Known issues](src/xeto/kw.cdl.doc/KnownIssues.md) before you run a sequence on equipment.
 
 The specs are generated from the Modelica Buildings Library (MBL), LBNL's reference implementation of CDL, read through modelica-json: MBL 14.0.0, and for the chiller plant a later commit of its master branch. The generator is in this repo, under `src/gen`. See [Regenerating](#regenerating).
 
@@ -29,7 +29,7 @@ The Fantom pod `cdlResolve` (`src/fan/cdlResolve`) is the resolver. It turns one
 
 Every CDL elementary block the libraries run is a comp of `hx.comps` or `kw.cdl.comps`, a link, a small composite of comps, or an array class that expands onto comps. Five classes with no comp and no Guideline 36 use are refused by name. `kw.cdl` holds one `CdlClass` instance per class, recording which comp runs it and what CDL calls the comp's slots. A Guideline 36 sequence is a composite whose children are typed as those comps and linked on their slot names, while its own parameters and connectors keep their CDL names. Each connector that reads or writes a building point names its Project Haystack point spec. A composite still carries CDL expressions, conditions and array sizes, which resolve when a sequence is instantiated for one piece of equipment.
 
-The sequences are MBL's as written, its bugs included. Two are known to matter: the economizer high limit works backwards, and cool-down and setup trade supply air temperatures. Read [Known issues](src/xeto/kw.cdl.doc/KnownIssues.md) before you run an air handler sequence on equipment.
+The sequences are MBL's as written, its bugs included. On the air side two are known to matter: the economizer high limit works backwards, and cool-down and setup trade supply air temperatures. The chiller plant has three smaller ones. Read [Known issues](src/xeto/kw.cdl.doc/KnownIssues.md) before you run a sequence on equipment.
 
 # Requirements
 
